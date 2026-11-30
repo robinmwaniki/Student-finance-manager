@@ -46,6 +46,23 @@
     </section>
 
     <section class="card settings-card">
+        <h2>Notification delivery</h2>
+        <p class="settings-help">In-app notifications always remain enabled. Choose which categories may also be sent to your verified email address. Email requires a configured mail transport and a running queue worker.</p>
+        <form method="POST" action="{{ route('settings.notifications.update') }}">
+            @csrf
+            @method('PUT')
+            <label class="settings-check"><input type="checkbox" name="email[bill_reminders]" value="1" @checked(old('email.bill_reminders', $notificationPreferences['email']['bill_reminders']))><span>Email bill reminders<small>Due-soon and overdue bill reminders.</small></span></label>
+            <label class="settings-check"><input type="checkbox" name="email[budget_alerts]" value="1" @checked(old('email.budget_alerts', $notificationPreferences['email']['budget_alerts']))><span>Email budget alerts<small>When a budget reaches one of its configured thresholds.</small></span></label>
+            <label class="settings-check"><input type="checkbox" name="email[recurring_processing]" value="1" @checked(old('email.recurring_processing', $notificationPreferences['email']['recurring_processing']))><span>Email recurring transaction updates<small>Processing results and recurring schedule notices.</small></span></label>
+            <label class="settings-check"><input type="checkbox" name="email[account_security]" value="1" @checked(old('email.account_security', $notificationPreferences['email']['account_security']))><span>Email account and security notices<small>Important account activity and security events.</small></span></label>
+            @unless($user->email_verified_at)
+                <p class="settings-help" style="margin-top:12px">Verify your email address before email notifications can be delivered. Your in-app notifications are unaffected.</p>
+            @endunless
+            <div class="settings-actions"><button class="btn" type="submit">Save notification settings</button></div>
+        </form>
+    </section>
+
+    <section class="card settings-card">
         <h2>Appearance & dashboard</h2>
         <p class="settings-help">Choose a theme and decide which optional cards appear on your financial overview. Your choices are saved to your account and apply on your next page load.</p>
         <form method="POST" action="{{ route('settings.preferences.update') }}">
