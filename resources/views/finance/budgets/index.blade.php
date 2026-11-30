@@ -31,6 +31,7 @@
         <div class="field"><label for="category">Category</label><input id="category" name="category" maxlength="50" value="{{ old('category', $editBudget?->category) }}" placeholder="e.g. Food" required></div>
         <div class="field"><label for="amount">Monthly limit (KES)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $editBudget?->amount) }}" required></div>
         <div class="field"><label for="date">Budget date</label><input id="date" name="date" type="date" value="{{ old('date', $editBudget?->date?->format('Y-m-d') ?? ($month.'-01')) }}" required></div>
+        <div class="field"><label for="alert_thresholds">Alert thresholds (%)</label><input id="alert_thresholds" name="alert_thresholds" type="text" inputmode="numeric" maxlength="32" pattern="\s*\d{1,3}(?:\s*,\s*\d{1,3}){0,4}\s*" value="{{ old('alert_thresholds', implode(',', $editBudget?->alert_thresholds ?? [50, 80, 100])) }}" placeholder="50,80,100" aria-describedby="alert-threshold-help" required><small id="alert-threshold-help" class="muted">Enter up to five unique thresholds from 1 to 500, separated by commas. Defaults: 50, 80, 100.</small></div>
         <div><button class="btn" type="submit">{{ $editBudget ? 'Save changes' : '+ Add budget' }}</button>
             @if($editBudget)<a class="btn btn-light" href="{{ route('budgets.index', ['month' => $month]) }}">Cancel</a>@endif
         </div>
@@ -57,7 +58,7 @@
         </form>
     </div>
     <div class="table-wrap"><table>
-        <thead><tr><th>Category</th><th>Budget (KES)</th><th>Spent (KES)</th><th>Remaining (KES)</th><th>Usage</th><th>Date</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Category</th><th>Budget (KES)</th><th>Spent (KES)</th><th>Remaining (KES)</th><th>Usage</th><th>Alerts</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody>
         @forelse($budgets as $budget)
             @php($usage = $budget->utilization)
@@ -66,11 +67,11 @@
                 <td>{{ number_format((float) $budget->spent, 2) }}</td>
                 <td style="color:{{ $budget->remaining < 0 ? '#b42318' : '#087443' }}">KES {{ number_format($budget->remaining, 2) }}</td>
                 <td style="min-width:130px"><div style="height:7px;background:#edf0f5;border-radius:9px;overflow:hidden"><div style="height:100%;width:{{ min(100, max(0, $usage)) }}%;background:{{ $usage >= 100 ? '#b42318' : ($usage >= 80 ? '#d97706' : '#25845b') }};border-radius:9px"></div></div><small>{{ number_format($usage, 1) }}%{{ $usage >= 100 ? ' · Over budget' : ($usage >= 80 ? ' · Near limit' : '') }}</small></td>
-                <td>{{ $budget->date?->format('d M Y') ?? '—' }}</td>
+                <td>{{ implode('%, ', $budget->alert_thresholds ?? [50, 80, 100]) }}%</td><td>{{ $budget->date?->format('d M Y') ?? '—' }}</td>
                 <td><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn btn-light btn-small" href="{{ route('budgets.index', ['month' => $month, 'edit' => $budget->id]) }}">Edit</a>
                     <form method="POST" action="{{ route('budgets.destroy', $budget) }}" onsubmit="return confirm('Delete this budget?')">@csrf @method('DELETE')<input type="hidden" name="lock_version" value="{{ $budget->lock_version }}"><button class="btn btn-danger btn-small" type="submit">Delete</button></form></div></td>
             </tr>
-        @empty<tr><td colspan="7" class="muted">No budget categories recorded for this month.</td></tr>@endforelse
+        @empty<tr><td colspan="8" class="muted">No budget categories recorded for this month.</td></tr>@endforelse
         </tbody>
     </table></div>
     {{ $budgets->links('pagination::simple-tailwind') }}
