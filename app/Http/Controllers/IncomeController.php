@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TransactionTaxonomyService $taxonomy): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
@@ -43,17 +43,17 @@ class IncomeController extends Controller
             'month' => $month,
             'total' => $total,
             'submissionToken' => (string) Str::uuid(),
-            'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
+            'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),\n            'categories' => $taxonomy->activeCategories($request->user(), 'income'),\n            'tags' => $taxonomy->activeTags($request->user()),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(Request $request, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
             'offline_owner_id' => ['sometimes', 'integer'],
             'wallet_id' => ['nullable', 'integer'],
-            'source' => ['required', 'string', 'max:100'],
+            'source' => ['required', 'string', 'max:100'],\n            'category' => ['nullable', 'string', 'max:50'],\n            'category' => ['nullable', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
@@ -69,7 +69,7 @@ class IncomeController extends Controller
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
         abort_unless($wallet, 404);
-        unset($data['submission_token'], $data['wallet_id']);
+        $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);\n        $data['category_id'] = $category?->id;\n        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);\n        unset($data['submission_token'], $data['wallet_id']);
 
         $record = $request->user()->income()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
 
@@ -80,7 +80,7 @@ class IncomeController extends Controller
         return back()->with('success', 'Income record saved.');
     }
 
-    public function update(Request $request, int $income): RedirectResponse
+    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -90,7 +90,7 @@ class IncomeController extends Controller
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $request->user()->income()->whereKey($income)->firstOrFail();
+        $request->user()->income()->whereKey($income)->firstOrFail();\n        $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);\n        $data['category_id'] = $category?->id;\n        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
