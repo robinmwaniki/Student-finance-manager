@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Services\BudgetThresholdAlertService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -223,4 +224,13 @@ class BudgetThresholdAlertsTest extends TestCase
 
         $this->assertDatabaseCount('user_notifications', 3);
     }
+    private function makeUser(?string $email = null): User
+    {
+        return User::create([
+            'fullname' => 'Budget Alert Test User',
+            'email' => $email ?? 'budget-alert-'.Str::uuid().'@example.test',
+            'password' => 'StrongPassword123',
+        ]);
+    }
+
 }
