@@ -151,7 +151,7 @@ class WalletManagementTest extends TestCase
         ]);
 
         $aggregateQueries = [];
-        \\Illuminate\\Support\\Facades\\DB::listen(function ($query) use (&$aggregateQueries): void {
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$aggregateQueries): void {
             if (str_contains(strtolower($query->sql), 'sum(')) {
                 $aggregateQueries[] = $query->sql;
             }
