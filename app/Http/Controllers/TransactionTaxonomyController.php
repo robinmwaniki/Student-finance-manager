@@ -31,7 +31,7 @@ class TransactionTaxonomyController extends Controller
     {
         $data = $request->validate([
             'type' => ['required', 'in:income,expense'],
-            'name' => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/'],
             'color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'icon' => ['nullable', 'string', 'max:32'],
         ]);
