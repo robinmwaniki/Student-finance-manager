@@ -143,6 +143,38 @@ income,2026-11-01,Salary,1000.00
         $this->assertDatabaseHas('expenses', ['user_id' => $user->id, 'amount' => '500.00']);
     }
 
+    public function test_unmatched_import_category_requires_explicit_confirmation_before_writing(): void
+    {
+        $user = $this->makeUser();
+        $csv = "type,date,description,amount,category\n".
+            "expense,2026-11-02,School books,850.00,Learning materials\n";
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
+        ]);
+        $previewUrl = $response->headers->get('Location');
+        $this->get($previewUrl)->assertOk()->assertSee('Unmatched categories need review');
+
+        $this->post($previewUrl.'/confirm')->assertSessionHasErrors('confirm_unmatched_categories');
+        $this->assertDatabaseCount('expenses', 0);
+
+        $this->post($previewUrl.'/confirm', [
+            'categories' => [0 => 'Food & Groceries'],
+            'confirm_unmatched_categories' => '1',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertDatabaseHas('expenses', [
+            'user_id' => $user->id,
+            'category' => 'Food & Groceries',
+            'amount' => '850.00',
+        ]);
+        $this->assertDatabaseHas('transaction_categories', [
+            'user_id' => $user->id,
+            'type' => 'expense',
+            'normalized_name' => 'food & groceries',
+        ]);
+    }
+
     private function makeUser(string $email = 'importer@example.test'): User
     {
         static $counter = 0;
