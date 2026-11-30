@@ -128,6 +128,43 @@ class WalletManagementTest extends TestCase
         $this->assertDatabaseCount('wallet_transfers', 0);
     }
 
+    public function test_wallet_index_aggregates_balances_in_the_wallet_query_instead_of_per_wallet_queries(): void
+    {
+        $user = $this->makeUser();
+        $main = $user->wallets()->where('is_default', true)->firstOrFail();
+        $main->update(['opening_balance' => '100.00']);
+        $second = $user->wallets()->create([
+            'name' => 'M-Pesa',
+            'type' => 'mpesa',
+            'currency' => 'KES',
+            'opening_balance' => '50.00',
+            'is_default' => false,
+        ]);
+        $main->income()->create(['source' => 'Salary', 'amount' => '25.50', 'transaction_date' => now()->toDateString()]);
+        $main->expenses()->create(['category' => 'Food', 'amount' => '10.25', 'transaction_date' => now()->toDateString()]);
+        $main->outgoingTransfers()->create([
+            'user_id' => $user->id,
+            'to_wallet_id' => $second->id,
+            'amount' => '5.00',
+            'transfer_date' => now()->toDateString(),
+            'submission_token' => (string) Str::uuid(),
+        ]);
+
+        $aggregateQueries = [];
+        \\Illuminate\\Support\\Facades\\DB::listen(function ($query) use (&$aggregateQueries): void {
+            if (str_contains(strtolower($query->sql), 'sum(')) {
+                $aggregateQueries[] = $query->sql;
+            }
+        });
+
+        $this->actingAs($user)->get(route('wallets.index'))
+            ->assertOk()
+            ->assertSee('KES 110.25')
+            ->assertSee('KES 55.00');
+
+        $this->assertCount(1, $aggregateQueries, 'Wallet balances should be calculated by one aggregate query, not four queries per wallet.');
+    }
+
     private function makeUser(string $email = 'wallet-owner@example.test'): User
     {
         static $counter = 0;
