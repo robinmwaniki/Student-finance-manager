@@ -25,11 +25,11 @@
             <td>
                 @if($row['type'] === 'expense')
                     <select name="categories[{{ $index }}]" aria-label="Category for {{ $row['description'] }}" style="min-width:145px;max-width:190px">
-                        @if(!in_array(mb_strtolower(trim($row['category'])), $knownCategoryNames, true))
-                            <option value="{{ $row['category'] }}" selected>Keep as new: {{ $row['category'] }}</option>
+                        @if(!in_array($row['category'], $categories, true))
+                            <option value="{{ $row['category'] }}" selected>Keep imported label: {{ $row['category'] }}</option>
                         @endif
                         @foreach($categories as $category)
-                            <option value="{{ $category }}" @selected(mb_strtolower(trim($row['category'])) === mb_strtolower(trim($category)))>{{ $category }}</option>
+                            <option value="{{ $category }}" @selected($row['category'] === $category)>{{ $category }}</option>
                         @endforeach
                     </select>
                 @else
