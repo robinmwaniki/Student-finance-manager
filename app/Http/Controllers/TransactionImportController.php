@@ -63,6 +63,7 @@ class TransactionImportController extends Controller
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
             'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
             'categories' => $activeCategories->pluck('name')->all(),
+            'knownCategoryNames' => $knownNames,
             'unmatchedCategories' => $unmatchedCategories,
         ]);
     }
