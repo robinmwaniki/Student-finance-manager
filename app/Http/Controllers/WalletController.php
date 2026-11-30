@@ -14,7 +14,15 @@ class WalletController extends Controller
 {
     public function index(Request $request): View
     {
-        $wallets = $request->user()->wallets()->withCount(['income', 'expenses'])->orderByDesc('is_default')->orderBy('name')->get();
+        $wallets = $request->user()->wallets()
+            ->withCount(['income', 'expenses'])
+            ->withSum('income as income_total', 'amount')
+            ->withSum('expenses as expenses_total', 'amount')
+            ->withSum('outgoingTransfers as sent_total', 'amount')
+            ->withSum('incomingTransfers as received_total', 'amount')
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
         $transfers = $request->user()->walletTransfers()
             ->with(['fromWallet:id,name', 'toWallet:id,name'])
             ->latest('transfer_date')
