@@ -601,7 +601,7 @@ class ImportLegacyFinanceData extends Command
         }
 
         $path = trim($value);
-        if (str_starts_with($path, '/') || str_contains($path, '\\\\') || preg_match('/(^|\\/)\\.\\.(\\/|$)/', $path) || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)) {
+        if (str_starts_with($path, '/') || str_contains($path, '\\') || preg_match('/(^|\\/)\\.\\.(\\/|$)/', $path) || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)) {
             $this->unsafeAvatarPathsOmitted++;
 
             return null;

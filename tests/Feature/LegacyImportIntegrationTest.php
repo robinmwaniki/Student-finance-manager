@@ -69,6 +69,9 @@ class LegacyImportIntegrationTest extends TestCase
         ]);
         $importedUser = User::query()->findOrFail(42);
         $this->assertTrue(password_verify('SyntheticPass-123', $importedUser->password));
+        $this->assertNull($importedUser->avatar);
+        $importReport = json_decode(File::get($this->reportPath), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(1, $importReport['unsafe_avatar_paths_omitted']);
         $this->assertDatabaseHas('income', [
             'id' => 100,
             'user_id' => 42,
@@ -414,7 +417,7 @@ class LegacyImportIntegrationTest extends TestCase
             'email' => 'legacy-import@example.test',
             'password' => password_hash('SyntheticPass-123', PASSWORD_BCRYPT),
             'points' => 7,
-            'avatar' => 'avatars/synthetic.jpg',
+            'avatar' => 'avatars\\..\\outside.jpg',
         ]);
         $source->table('income')->insert([
             'id' => 100, 'user_id' => 42, 'amount' => '1000.10', 'source' => 'Salary',
