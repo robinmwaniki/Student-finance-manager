@@ -7,6 +7,7 @@ use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -214,30 +215,31 @@ class DashboardController extends Controller
 
     private function recentActivity($user): Collection
     {
-        $income = $user->income()->latest('transaction_date')->limit(8)->get()
-            ->map(fn ($item): array => [
-                'type' => 'Income',
-                'label' => $item->source,
-                'amount' => (float) $item->amount,
-                'date' => $item->transaction_date,
-            ]);
-        $expenses = $user->expenses()->latest('transaction_date')->limit(8)->get()
-            ->map(fn ($item): array => [
-                'type' => 'Expense',
-                'label' => $item->category,
-                'amount' => (float) $item->amount,
-                'date' => $item->transaction_date,
-            ]);
-        $savings = $user->savings()->latest('transaction_date')->limit(8)->get()
-            ->map(fn ($item): array => [
-                'type' => 'Savings',
-                'label' => $item->goal,
-                'amount' => (float) $item->amount,
-                'date' => $item->transaction_date,
-            ]);
+        // Keep the recent-activity result bounded while combining the three
+        // independently owned transaction streams into one database round trip.
+        $income = $user->income()->selectRaw(
+            "id, 'Income' AS type, source AS label, amount, transaction_date AS activity_date, 0 AS priority"
+        );
+        $expenses = $user->expenses()->selectRaw(
+            "id, 'Expense' AS type, category AS label, amount, transaction_date AS activity_date, 1 AS priority"
+        );
+        $savings = $user->savings()->selectRaw(
+            "id, 'Savings' AS type, goal AS label, amount, transaction_date AS activity_date, 2 AS priority"
+        );
 
-        return $income->concat($expenses)->concat($savings)
-            ->sortByDesc(fn (array $item): string => $item['date']->toDateString())
-            ->take(8)->values();
+        return DB::query()
+            ->fromSub($income->unionAll($expenses)->unionAll($savings), 'recent_activity')
+            ->orderByDesc('activity_date')
+            ->orderBy('priority')
+            ->orderByDesc('id')
+            ->limit(8)
+            ->get()
+            ->map(fn ($item): array => [
+                'type' => $item->type,
+                'label' => $item->label,
+                'amount' => (float) $item->amount,
+                'date' => CarbonImmutable::parse($item->activity_date),
+            ])
+            ->values();
     }
 }
