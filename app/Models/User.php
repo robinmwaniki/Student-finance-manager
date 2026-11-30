@@ -34,6 +34,7 @@ class User extends Authenticatable
         'avatar',
         'theme',
         'dashboard_preferences',
+        'notification_preferences',
         'is_active',
     ];
 
@@ -50,6 +51,7 @@ class User extends Authenticatable
             'points' => 'integer',
             'is_active' => 'boolean',
             'dashboard_preferences' => 'array',
+            'notification_preferences' => 'array',
         ];
     }
 
