@@ -43,7 +43,10 @@ class Wallet extends Model
     public function balanceInCents(): int
     {
         $attributes = $this->getAttributes();
-        $aggregatesLoaded = isset($attributes['income_total'], $attributes['expenses_total'], $attributes['sent_total'], $attributes['received_total']);
+        $aggregatesLoaded = array_key_exists('income_total', $attributes)
+            && array_key_exists('expenses_total', $attributes)
+            && array_key_exists('sent_total', $attributes)
+            && array_key_exists('received_total', $attributes);
 
         $income = self::toCents((string) ($aggregatesLoaded ? $attributes['income_total'] : $this->income()->sum('amount')));
         $expenses = self::toCents((string) ($aggregatesLoaded ? $attributes['expenses_total'] : $this->expenses()->sum('amount')));
