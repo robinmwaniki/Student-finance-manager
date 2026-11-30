@@ -5,8 +5,8 @@ This document defines the controlled migration path from the original procedural
 ## Safety rules
 
 1. The existing `main` branch remains the legacy reference during this migration. Work only on `feature/laravel-13-postgresql-migration`.
-2. Never import the checked-in legacy SQL dump directly into a production database. It contains user names, email addresses, password hashes and financial records.
-3. Treat the original dump as sensitive personal data. Do not copy it into fixtures, tests, logs, screenshots or documentation.
+2. Never import a checked-in SQL fixture directly into a production database. The maintainer has confirmed that the tracked populated dump contains synthetic test data; it is not a production backup or an authoritative source for a real migration.
+3. Keep synthetic fixtures clearly identified and use them only for local development and automated tests. Real migration exports must be created separately from the authoritative legacy database, encrypted, access-controlled and kept out of source control, fixtures, logs, screenshots and documentation.
 4. Before a real migration, create an encrypted, access-controlled backup of the original database and verify that it can be restored.
 5. Import first into an isolated staging PostgreSQL database. Do not point an importer at production.
 6. Preserve legacy primary keys and bcrypt password hashes. Laravel's bcrypt hasher can verify compatible existing hashes; users should not be forced to reset passwords solely because of the database migration.
@@ -30,7 +30,7 @@ This document defines the controlled migration path from the original procedural
 
 ## Captured legacy schema baseline
 
-The maintainer supplied a phpMyAdmin export named `finance_manager.sql`, generated on 2026-11-23 from MariaDB 10.4.32. A sanitized DDL-only reference is preserved at `tests/Fixtures/legacy-finance-schema.sql`. It contains all 15 table definitions, indexes, auto-increment declarations and source foreign keys, but no INSERT statements, account details, password hashes, tokens or financial rows. The fixture is useful for mapping and regression checks. `LegacySchemaFixtureTest` parses its CREATE TABLE definitions and verifies that every source column used by the 11 in-scope importer mappings exists, while keeping the four excluded tables explicitly outside the importer scope. This is a static schema-contract check, not a substitute for confirming the current live schema before a real migration. The source export itself must remain private and must never be committed.
+The repository also contains a populated legacy SQL dump with synthetic test data, as confirmed by the maintainer. It is not a backup of production data and must never be used as the source for a real migration. The sanitized DDL-only reference at `tests/Fixtures/legacy-finance-schema.sql` is the preferred schema-contract fixture: it contains table definitions, indexes, auto-increment declarations and source foreign keys, but no INSERT statements or row-level data. `LegacySchemaFixtureTest` parses its CREATE TABLE definitions and verifies that every source column used by the 11 in-scope importer mappings exists, while keeping the four excluded tables explicitly outside the importer scope. This static check is not a substitute for confirming the current live schema before a real migration. Any future populated fixture must be explicitly named as synthetic, documented, and limited to deterministic test scenarios; real source exports must never be committed.
 
 The captured schema includes `bill_reminders`, `financial_notes`, `quiz_attempts` and `quiz_streaks`. These four tables are intentionally outside issue #66's current importer scope, as noted below; their records remain untouched in the source until a separately reviewed mapping is approved.
 
