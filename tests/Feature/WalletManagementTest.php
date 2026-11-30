@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -151,7 +152,7 @@ class WalletManagementTest extends TestCase
         ]);
 
         $aggregateQueries = [];
-        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$aggregateQueries): void {
+        DB::listen(function ($query) use (&$aggregateQueries): void {
             if (str_contains(strtolower($query->sql), 'sum(')) {
                 $aggregateQueries[] = $query->sql;
             }
