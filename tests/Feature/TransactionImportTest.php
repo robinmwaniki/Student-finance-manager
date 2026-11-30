@@ -29,7 +29,7 @@ class TransactionImportTest extends TestCase
         $previewUrl = $response->headers->get('Location');
         $this->get($previewUrl)->assertOk()->assertSee('Part-time work')->assertSee('Groceries');
 
-        $this->post($previewUrl.'/confirm')->assertRedirect(route('dashboard'));
+        $this->post($previewUrl.'/confirm', [\n            'categories' => [1 => 'Food'],\n            'confirm_unmatched_categories' => '1',\n        ])->assertRedirect(route('dashboard'));
         $this->assertDatabaseHas('income', [
             'user_id' => $user->id,
             'source' => 'Part-time work',
