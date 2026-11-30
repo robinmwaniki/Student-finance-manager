@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\DeliverUserNotificationEmail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Bus;\nuse Illuminate\Support\Facades\Mail;\nuse App\Mail\UserNotificationMail;
 use Tests\TestCase;
 
 class NotificationDeliveryPreferencesTest extends TestCase
@@ -91,7 +91,7 @@ class NotificationDeliveryPreferencesTest extends TestCase
         Bus::assertDispatched(DeliverUserNotificationEmail::class);
     }
 
-    private function makeUser(array $overrides = []): User
+    public function test_opted_in_verified_user_receives_one_email_for_a_notification(): void\n    {\n        Mail::fake();\n        config(['mail.default' => 'smtp', 'mail.from.address' => 'finance@example.test']);\n        $user = $this->makeUser([\n            'email_verified_at' => now(),\n            'notification_preferences' => ['email' => ['budget_alerts' => true]],\n        ]);\n        $notification = $user->userNotifications()->create([\n            'message' => 'Your Food budget reached 80%.',\n            'status' => 'unread',\n            'type' => 'budget_threshold',\n        ]);\n\n        (new DeliverUserNotificationEmail($notification->id))->handle();\n        (new DeliverUserNotificationEmail($notification->id))->handle();\n\n        Mail::assertSent(UserNotificationMail::class, 1);\n        $this->assertDatabaseHas('notification_deliveries', [\n            'user_notification_id' => $notification->id,\n            'channel' => 'email',\n            'status' => 'sent',\n            'attempts' => 1,\n        ]);\n    }\n\n    private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
         $counter++;
