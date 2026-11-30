@@ -199,7 +199,8 @@ class DashboardAnalyticsTest extends TestCase
             ->assertViewHas('recentActivity', function ($activity): bool {
                 return $activity->count() === 8
                     && $activity->first()['label'] === 'Daily expense 10'
-                    && $activity->last()['label'] === 'Daily expense 4'
+                    && $activity->last()['label'] === 'Emergency'
+                    && ! $activity->contains(fn (array $item): bool => $item['label'] === 'Private salary')
                     && $activity->every(fn (array $item): bool => $item['date'] instanceof \\Carbon\\CarbonImmutable);
             });
 
