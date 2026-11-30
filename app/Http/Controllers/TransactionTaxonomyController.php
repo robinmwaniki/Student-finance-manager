@@ -65,7 +65,7 @@ class TransactionTaxonomyController extends Controller
             'name' => $name,
             'normalized_name' => $normalized,
             'color' => $data['color'],
-            'icon' => $data['icon'] ?: null,
+            'icon' => $data['icon'] ?? null,
         ]);
 
         return back()->with('success', 'Category updated. Existing transaction labels are unchanged.');
