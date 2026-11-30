@@ -207,7 +207,8 @@ class DashboardAnalyticsTest extends TestCase
         $this->assertCount(1, $activityQueries, 'Recent activity should be fetched using one bounded UNION ALL query.');
         $this->assertStringNotContainsString('Private salary', $activityQueries[0]);
     }
-\n    private function makeUser(string $email = 'dashboard@example.test'): User
+
+    private function makeUser(string $email = 'dashboard@example.test'): User
     {
         static $counter = 0;
         $counter++;
