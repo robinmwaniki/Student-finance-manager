@@ -30,7 +30,7 @@ class TransactionTaxonomyController extends Controller
     public function storeCategory(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in(['income', 'expense'])],
+            'type' => ['required', 'in:income,expense'],
             'name' => ['required', 'string', 'max:50'],
             'color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'icon' => ['nullable', 'string', 'max:32'],
@@ -61,7 +61,7 @@ class TransactionTaxonomyController extends Controller
         $name = Str::squish($data['name']);
         $record->update([
             'name' => $name,
-            'normalized_name' => Str::lower($name),
+            'normalized_name' => $normalized,
             'color' => $data['color'],
             'icon' => $data['icon'] ?: null,
         ]);
@@ -85,7 +85,7 @@ class TransactionTaxonomyController extends Controller
         $name = Str::squish($data['name']);
         $request->user()->transactionTags()->create([
             'name' => $name,
-            'normalized_name' => Str::lower($name),
+            'normalized_name' => $normalized,
         ]);
 
         return back()->with('success', 'Tag created.');
@@ -111,15 +111,4 @@ class TransactionTaxonomyController extends Controller
         return back()->with('success', 'Tag archived. Existing transaction history was preserved.');
     }
 
-    private function ensureDefaults(Request $request): void
-    {
-        foreach (self::DEFAULT_CATEGORIES as $type => $names) {
-            foreach ($names as $name) {
-                $request->user()->transactionCategories()->firstOrCreate(
-                    ['type' => $type, 'normalized_name' => Str::lower($name)],
-                    ['name' => $name, 'color' => '#64748b', 'is_default' => true],
-                );
-            }
-        }
-    }
-}
+}\n
