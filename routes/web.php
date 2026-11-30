@@ -82,7 +82,14 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy'])->whereNumber('budget')->name('budgets.destroy');
     Route::post('/budgets/copy', [BudgetController::class, 'copy'])->middleware('throttle:10,1')->name('budgets.copy');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
-    Route::get('/categories', [TransactionTaxonomyController::class, 'index'])->name('categories.index');\n    Route::post('/categories', [TransactionTaxonomyController::class, 'storeCategory'])->name('categories.store');\n    Route::put('/categories/{category}', [TransactionTaxonomyController::class, 'updateCategory'])->whereNumber('category')->name('categories.update');\n    Route::patch('/categories/{category}/archive', [TransactionTaxonomyController::class, 'archiveCategory'])->whereNumber('category')->name('categories.archive');\n    Route::post('/tags', [TransactionTaxonomyController::class, 'storeTag'])->name('tags.store');\n    Route::put('/tags/{tag}', [TransactionTaxonomyController::class, 'updateTag'])->whereNumber('tag')->name('tags.update');\n    Route::patch('/tags/{tag}/archive', [TransactionTaxonomyController::class, 'archiveTag'])->whereNumber('tag')->name('tags.archive');\n    Route::get('/imports', [TransactionImportController::class, 'index'])->name('imports.index');
+    Route::get('/categories', [TransactionTaxonomyController::class, 'index'])->name('categories.index');
+    Route::post('/categories', [TransactionTaxonomyController::class, 'storeCategory'])->name('categories.store');
+    Route::put('/categories/{category}', [TransactionTaxonomyController::class, 'updateCategory'])->whereNumber('category')->name('categories.update');
+    Route::patch('/categories/{category}/archive', [TransactionTaxonomyController::class, 'archiveCategory'])->whereNumber('category')->name('categories.archive');
+    Route::post('/tags', [TransactionTaxonomyController::class, 'storeTag'])->name('tags.store');
+    Route::put('/tags/{tag}', [TransactionTaxonomyController::class, 'updateTag'])->whereNumber('tag')->name('tags.update');
+    Route::patch('/tags/{tag}/archive', [TransactionTaxonomyController::class, 'archiveTag'])->whereNumber('tag')->name('tags.archive');
+    Route::get('/imports', [TransactionImportController::class, 'index'])->name('imports.index');
     Route::post('/imports/preview', [TransactionImportController::class, 'preview'])->middleware('throttle:5,1')->name('imports.preview.store');
     Route::get('/imports/preview/{batch}', [TransactionImportController::class, 'show'])->whereUuid('batch')->name('imports.preview');
     Route::post('/imports/preview/{batch}/confirm', [TransactionImportController::class, 'confirm'])->whereUuid('batch')->name('imports.confirm');
