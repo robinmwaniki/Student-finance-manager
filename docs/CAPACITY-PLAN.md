@@ -106,6 +106,32 @@ Run `php artisan finance:deployment-readiness` before deploying more than one we
 
 The check is intentionally configuration-only. A `READY` result does **not** prove that Redis or the database is reachable, that session/cache tables exist, that queue workers are running, or that connection limits and failover are safe. Those require environment-specific integration and multi-instance tests. Keep local file/array stores for single-instance local development where appropriate; do not change production drivers without provisioning and validating the corresponding shared service.
 
+## Database connection budget preflight
+
+Before adding web replicas or queue workers, run the connection estimate with values verified for the target deployment:
+
+```bash
+php artisan finance:database-connection-budget \
+  --web-replicas=3 \
+  --php-workers=4 \
+  --queue-workers=2 \
+  --headroom=6 \
+  --db-limit=25 \
+  --strict
+```
+
+The estimate is:
+
+```text
+(web replicas × PHP-FPM workers per replica)
++ queue workers
++ operational headroom
+```
+
+Each PHP-FPM worker and queue worker is conservatively budgeted as one possible active database connection. The limit must be the verified connection budget available to this application, not an assumed provider-wide maximum. Reserve headroom for schedulers, migrations, administrative access and other known clients; account separately for any other services sharing the database.
+
+Use `--strict` in a deployment gate. It fails when the database/pooler limit is omitted or the estimate exceeds that limit. The command is an arithmetic preflight only: it does not inspect the live database, discover the provider's actual limit, model persistent connections or PgBouncer transaction pooling, or prove that the configured PHP/queue worker counts match the deployed processes. Validate pooler mode and server-side pool limits with the hosting provider, then compare this estimate with observed peak connections under isolated synthetic staging load.
+
 ## Architecture changes to evaluate (not yet enabled)
 
 1. **Shared session/cache/locks:** use a managed Redis deployment or compatible shared store; validate encryption, TTLs, failover, lock expiry and behavior during Redis outages.
