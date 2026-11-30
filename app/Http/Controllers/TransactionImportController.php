@@ -47,12 +47,16 @@ class TransactionImportController extends Controller
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
         abort_if(now()->timestamp - (int) ($data['created_at'] ?? 0) > 1800, 410, 'This import preview has expired. Upload the source again.');
         $rows = $data['rows'] ?? [];
-        $activeCategories = $taxonomy->activeCategories($request->user(), 'expense');
-        $knownNames = $activeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all();
+        $expenseCategories = $taxonomy->activeCategories($request->user(), 'expense');
+        $incomeCategories = $taxonomy->activeCategories($request->user(), 'income');
+        $knownCategories = [
+            'expense' => $expenseCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+            'income' => $incomeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+        ];
         $unmatchedCategories = collect($rows)
-            ->filter(fn ($row) => $row['type'] === 'expense' && ! in_array(mb_strtolower(trim($row['category'] ?? '')), $knownNames, true))
-            ->pluck('category')
-            ->filter()
+            ->filter(fn ($row) => trim($row['category'] ?? '') !== ''
+                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true))
+            ->map(fn ($row) => ucfirst($row['type']).': '.trim($row['category']))
             ->unique()
             ->values();
 
@@ -62,7 +66,8 @@ class TransactionImportController extends Controller
             'incomeCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'income')),
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
             'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
-            'categories' => $activeCategories->pluck('name')->all(),
+            'expenseCategories' => $expenseCategories->pluck('name')->all(),
+            'incomeCategories' => $incomeCategories->pluck('name')->all(),
             'unmatchedCategories' => $unmatchedCategories,
         ]);
     }
@@ -75,10 +80,15 @@ class TransactionImportController extends Controller
         $rows = $data['rows'] ?? [];
         abort_if($rows === [], 422, 'There are no transactions to import.');
 
-        $activeCategories = $taxonomy->activeCategories($request->user(), 'expense');
-        $knownNames = $activeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all();
+        $expenseCategories = $taxonomy->activeCategories($request->user(), 'expense');
+        $incomeCategories = $taxonomy->activeCategories($request->user(), 'income');
+        $knownCategories = [
+            'expense' => $expenseCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+            'income' => $incomeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+        ];
         $hasUnmatchedCategories = collect($rows)->contains(
-            fn ($row) => $row['type'] === 'expense' && ! in_array(mb_strtolower(trim($row['category'] ?? '')), $knownNames, true),
+            fn ($row) => trim($row['category'] ?? '') !== ''
+                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true),
         );
 
         $request->validate([
@@ -89,7 +99,7 @@ class TransactionImportController extends Controller
 
         $categories = $request->input('categories', []);
         foreach ($rows as $index => &$row) {
-            if ($row['type'] === 'expense' && isset($categories[$index])) {
+            if (isset($categories[$index]) && trim($row['category'] ?? '') !== '') {
                 $row['category'] = trim($categories[$index]);
             }
         }
