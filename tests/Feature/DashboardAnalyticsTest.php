@@ -167,6 +167,32 @@ class DashboardAnalyticsTest extends TestCase
             ->assertViewHas('comparison.income.percentage', 0.0);
     }
 
+    public function test_daily_series_and_category_breakdown_use_bounded_grouped_queries(): void
+    {
+        $user = $this->makeUser();
+        $groupedDailyQueries = [];
+        $categoryQueries = [];
+
+        DB::listen(function ($query) use (&$groupedDailyQueries, &$categoryQueries): void {
+            $sql = strtoupper($query->sql);
+
+            if (str_contains($sql, 'EXTRACT(DAY FROM TRANSACTION_DATE)')
+                && str_contains($sql, 'GROUP BY')) {
+                $groupedDailyQueries[] = $query->sql;
+            }
+
+            if (str_contains($sql, 'CATEGORY, SUM(AMOUNT) AS TOTAL')
+                && str_contains($sql, 'GROUP BY')) {
+                $categoryQueries[] = $query->sql;
+            }
+        });
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))->assertOk();
+
+        $this->assertCount(3, $groupedDailyQueries, 'Income, expense and savings charts should each use one grouped daily aggregate.');
+        $this->assertCount(1, $categoryQueries, 'The selected-month expense category breakdown should use one grouped aggregate.');
+    }
+
     private function makeUser(string $email = 'dashboard@example.test'): User
     {
         static $counter = 0;
