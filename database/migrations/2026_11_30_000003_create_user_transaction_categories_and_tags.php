@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('color', 7)->default('#64748b');
             $table->string('icon', 32)->nullable();
             $table->boolean('is_default')->default(false);
+            $table->unsignedInteger('lock_version')->default(0);
             $table->timestamp('archived_at')->nullable();
             $table->timestamps();
             $table->unique(['user_id', 'type', 'normalized_name'], 'transaction_categories_owner_type_name_unique');
@@ -28,6 +29,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name', 50);
             $table->string('normalized_name', 50);
+            $table->unsignedInteger('lock_version')->default(0);
             $table->timestamp('archived_at')->nullable();
             $table->timestamps();
             $table->unique(['user_id', 'normalized_name'], 'transaction_tags_owner_name_unique');
