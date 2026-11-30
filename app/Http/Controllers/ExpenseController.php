@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
+use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
