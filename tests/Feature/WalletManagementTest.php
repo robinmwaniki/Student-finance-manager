@@ -140,8 +140,8 @@ class WalletManagementTest extends TestCase
             'opening_balance' => '50.00',
             'is_default' => false,
         ]);
-        $main->income()->create(['source' => 'Salary', 'amount' => '25.50', 'transaction_date' => now()->toDateString()]);
-        $main->expenses()->create(['category' => 'Food', 'amount' => '10.25', 'transaction_date' => now()->toDateString()]);
+        $main->income()->create(['user_id' => $user->id, 'source' => 'Salary', 'amount' => '25.50', 'transaction_date' => now()->toDateString()]);
+        $main->expenses()->create(['user_id' => $user->id, 'category' => 'Food', 'amount' => '10.25', 'transaction_date' => now()->toDateString()]);
         $main->outgoingTransfers()->create([
             'user_id' => $user->id,
             'to_wallet_id' => $second->id,
