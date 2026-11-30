@@ -32,6 +32,14 @@ class AccountSettingsController extends Controller
             'user' => $user,
             'preferences' => $preferences,
             'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null,
+            'notificationPreferences' => array_replace_recursive([
+                'email' => [
+                    'bill_reminders' => false,
+                    'budget_alerts' => false,
+                    'recurring_processing' => false,
+                    'account_security' => false,
+                ],
+            ], $user->notification_preferences ?? []),
         ]);
     }
 
@@ -62,6 +70,30 @@ class AccountSettingsController extends Controller
         }
 
         return back()->with('success', 'Your profile has been updated.');
+    }
+
+    public function updateNotificationPreferences(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['sometimes', 'array'],
+            'email.bill_reminders' => ['sometimes', 'boolean'],
+            'email.budget_alerts' => ['sometimes', 'boolean'],
+            'email.recurring_processing' => ['sometimes', 'boolean'],
+            'email.account_security' => ['sometimes', 'boolean'],
+        ]);
+
+        $request->user()->forceFill([
+            'notification_preferences' => [
+                'email' => [
+                    'bill_reminders' => $request->boolean('email.bill_reminders'),
+                    'budget_alerts' => $request->boolean('email.budget_alerts'),
+                    'recurring_processing' => $request->boolean('email.recurring_processing'),
+                    'account_security' => $request->boolean('email.account_security'),
+                ],
+            ],
+        ])->save();
+
+        return back()->with('success', 'Your notification delivery preferences have been saved.');
     }
 
     public function updatePassword(Request $request): RedirectResponse
