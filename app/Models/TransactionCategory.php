@@ -22,6 +22,7 @@ class TransactionCategory extends Model
     {
         return [
             'is_default' => 'boolean',
+            'lock_version' => 'integer',
             'archived_at' => 'datetime',
         ];
     }
