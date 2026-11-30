@@ -100,6 +100,7 @@ class TransactionTaxonomyTest extends TestCase
         $this->actingAs($user)->put(route('categories.update', $category), [
             'name' => 'Learning materials',
             'color' => '#123abc',
+            'lock_version' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('expenses', ['id' => $expense->id, 'category' => 'Books']);
@@ -132,6 +133,54 @@ class TransactionTaxonomyTest extends TestCase
 
         $this->assertDatabaseHas('transaction_categories', ['id' => $category->id, 'user_id' => $owner->id, 'name' => 'Private']);
         $this->assertDatabaseHas('transaction_tags', ['id' => $tag->id, 'user_id' => $owner->id, 'name' => 'Private tag']);
+    }
+
+    public function test_stale_category_and_tag_edits_are_rejected_without_overwriting_newer_values(): void
+    {
+        $user = $this->makeUser();
+        $category = $user->transactionCategories()->create([
+            'type' => 'expense',
+            'name' => 'Books',
+            'normalized_name' => 'books',
+            'color' => '#64748b',
+        ]);
+        $tag = $user->transactionTags()->create([
+            'name' => 'Campus',
+            'normalized_name' => 'campus',
+        ]);
+
+        $this->actingAs($user)->put(route('categories.update', $category), [
+            'name' => 'Learning materials',
+            'color' => '#123abc',
+            'lock_version' => 0,
+        ])->assertRedirect();
+
+        $this->put(route('categories.update', $category), [
+            'name' => 'Stale category name',
+            'color' => '#123abc',
+            'lock_version' => 0,
+        ])->assertStatus(409);
+
+        $this->put(route('tags.update', $tag), [
+            'name' => 'University',
+            'lock_version' => 0,
+        ])->assertRedirect();
+
+        $this->put(route('tags.update', $tag), [
+            'name' => 'Stale tag name',
+            'lock_version' => 0,
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('transaction_categories', [
+            'id' => $category->id,
+            'name' => 'Learning materials',
+            'lock_version' => 1,
+        ]);
+        $this->assertDatabaseHas('transaction_tags', [
+            'id' => $tag->id,
+            'name' => 'University',
+            'lock_version' => 1,
+        ]);
     }
 
     private function makeUser(string $email = 'taxonomy@example.test'): User
