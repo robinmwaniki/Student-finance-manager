@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Jobs\DeliverUserNotificationEmail;
+use App\Mail\UserNotificationMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\UserNotificationMail;
 use Tests\TestCase;
 
 class NotificationDeliveryPreferencesTest extends TestCase
@@ -83,7 +83,10 @@ class NotificationDeliveryPreferencesTest extends TestCase
     public function test_new_eloquent_notifications_dispatch_delivery_after_commit(): void
     {
         Bus::fake();
-        $user = $this->makeUser();
+        $user = $this->makeUser([
+            'email_verified_at' => now(),
+            'notification_preferences' => ['email' => ['bill_reminders' => true]],
+        ]);
         $user->userNotifications()->create([
             'message' => 'A bill is due soon.',
             'status' => 'unread',
