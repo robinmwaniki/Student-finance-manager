@@ -12,6 +12,11 @@ Schedule::command('finance:process-recurring')
     ->timezone(config('app.timezone'))
     ->withoutOverlapping();
 
+Schedule::command('finance:check-budget-thresholds --limit=500')
+    ->everyFiveMinutes()
+    ->timezone(config('app.timezone'))
+    ->withoutOverlapping();
+
 Schedule::command('finance:generate-reminders')
     ->dailyAt('08:00')
     ->timezone(config('app.timezone'))
