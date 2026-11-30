@@ -175,7 +175,7 @@ class DashboardAnalyticsTest extends TestCase
 
         $user->income()->create(['source' => 'Salary', 'amount' => '1000.00', 'transaction_date' => '2026-11-01']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '100.00', 'transaction_date' => '2026-11-02']);
-        $user->savings()->create(['goal' => 'Emergency', 'amount' => '50.00', 'transaction_date' => '2026-11-03']);
+        $user->savings()->create(['goal' => 'Emergency', 'amount' => '50.00', 'transaction_date' => '2026-11-03', 'savings_month' => '2026-11']);
         $other->income()->create(['source' => 'Private salary', 'amount' => '9999.00', 'transaction_date' => '2026-11-04']);
 
         for ($day = 4; $day <= 10; $day++) {
