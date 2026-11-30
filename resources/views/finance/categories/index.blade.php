@@ -25,7 +25,7 @@
             <td>
                 @if(!$category->archived_at)
                     <details><summary style="cursor:pointer;color:#5365b5;font-weight:700">Edit</summary>
-                        <form method="POST" action="{{ route('categories.update', $category) }}" style="min-width:190px;padding:10px 0">@csrf @method('PUT')
+                        <form method="POST" action="{{ route('categories.update', $category) }}" style="min-width:190px;padding:10px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $category->lock_version }}">
                             <div class="field"><label>Name</label><input name="name" maxlength="50" value="{{ $category->name }}" required></div>
                             <div class="field"><label>Color</label><input name="color" type="color" value="{{ $category->color }}" required></div>
                             <div class="field"><label>Icon</label><input name="icon" maxlength="32" value="{{ $category->icon }}"></div>
@@ -54,7 +54,7 @@
     @forelse($tags as $tag)
         <tr><td><strong>{{ $tag->name }}</strong></td><td>{{ $tag->archived_at ? 'Archived' : 'Active' }}</td><td>
             @if(!$tag->archived_at)
-                <details><summary style="cursor:pointer;color:#5365b5;font-weight:700">Edit</summary><form method="POST" action="{{ route('tags.update', $tag) }}" style="padding:8px 0">@csrf @method('PUT')<input name="name" maxlength="50" value="{{ $tag->name }}" required><button class="btn btn-small" type="submit">Save</button></form></details>
+                <details><summary style="cursor:pointer;color:#5365b5;font-weight:700">Edit</summary><form method="POST" action="{{ route('tags.update', $tag) }}" style="padding:8px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $tag->lock_version }}"><input name="name" maxlength="50" value="{{ $tag->name }}" required><button class="btn btn-small" type="submit">Save</button></form></details>
                 <form method="POST" action="{{ route('tags.archive', $tag) }}" onsubmit="return confirm('Archive this tag? Existing transaction labels will remain unchanged.')">@csrf @method('PATCH')<button class="btn btn-light btn-small" type="submit">Archive</button></form>
             @else
                 <span class="muted">Historical use only</span>
