@@ -70,15 +70,7 @@ class WalletController extends Controller
         DB::transaction(function () use ($data, $user): void {
             $existing = $user->walletTransfers()->where('submission_token', $data['submission_token'])->first();
             if ($existing) {
-                $sameRequest = (int) $existing->from_wallet_id === (int) $data['from_wallet_id']
-                    && (int) $existing->to_wallet_id === (int) $data['to_wallet_id']
-                    && self::toCents((string) $existing->amount) === self::toCents((string) $data['amount'])
-                    && $existing->transfer_date->toDateString() === $data['transfer_date']
-                    && $existing->note === ($data['note'] ?? null);
-
-                if (! $sameRequest) {
-                    throw ValidationException::withMessages(['submission_token' => 'This transfer form has already been used. Refresh the page and try again.']);
-                }
+                self::assertSameTransferRequest($existing, $data);
 
                 return;
             }
@@ -90,6 +82,19 @@ class WalletController extends Controller
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            // Another request with the same token may have committed while this
+            // request waited for the wallet locks. Recheck under the locks so a
+            // retry returns the original result instead of hitting the unique index.
+            $existing = $user->walletTransfers()
+                ->where('submission_token', $data['submission_token'])
+                ->first();
+
+            if ($existing) {
+                self::assertSameTransferRequest($existing, $data);
+
+                return;
+            }
 
             $from = $locked->get((int) $data['from_wallet_id']);
             $to = $locked->get((int) $data['to_wallet_id']);
@@ -120,6 +125,19 @@ class WalletController extends Controller
         });
 
         return back()->with('success', 'Transfer completed. Both wallet balances have been updated.');
+    }
+
+    private static function assertSameTransferRequest($existing, array $data): void
+    {
+        $sameRequest = (int) $existing->from_wallet_id === (int) $data['from_wallet_id']
+            && (int) $existing->to_wallet_id === (int) $data['to_wallet_id']
+            && self::toCents((string) $existing->amount) === self::toCents((string) $data['amount'])
+            && $existing->transfer_date->toDateString() === $data['transfer_date']
+            && $existing->note === ($data['note'] ?? null);
+
+        if (! $sameRequest) {
+            throw ValidationException::withMessages(['submission_token' => 'This transfer form has already been used. Refresh the page and try again.']);
+        }
     }
 
     private static function toCents(string $amount): int
