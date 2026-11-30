@@ -40,7 +40,7 @@ class TransactionImportController extends Controller
         return redirect()->route('imports.preview', ['batch' => $batch]);
     }
 
-    public function show(Request $request, string $batch): View
+    public function show(Request $request, string $batch, TransactionTaxonomyService $taxonomy): View
     {
         $data = $request->session()->get(self::SESSION_PREFIX.$batch);
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
@@ -53,7 +53,7 @@ class TransactionImportController extends Controller
             'incomeCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'income')),
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
             'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
-            'categories' => ['Food & Groceries', 'Transport', 'Housing', 'Utilities', 'Airtime & Data', 'Health', 'Education', 'Entertainment', 'Shopping', 'Debt & Loans', 'Other'],
+            'categories' => $taxonomy->activeCategories($request->user(), 'expense')->pluck('name')->all(),\n            'unmatchedCategories' => collect($rows)->filter(fn ($row) => $row['type'] === 'expense' && ! $taxonomy->activeCategories($request->user(), 'expense')->contains(fn ($category) => mb_strtolower(trim($category->name)) === mb_strtolower(trim($row['category'] ?? ''))))->pluck('category')->unique()->values(),
         ]);
     }
 
@@ -78,7 +78,7 @@ class TransactionImportController extends Controller
         }
         unset($row);
 
-        DB::transaction(function () use ($request, $rows): void {
+        DB::transaction(function () use ($request, $rows, $taxonomy): void {
             foreach ($rows as $row) {
                 if ($row['type'] === 'income') {
                     $request->user()->income()->firstOrCreate(['submission_token' => $row['submission_token']], [
