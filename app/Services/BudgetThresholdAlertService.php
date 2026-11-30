@@ -14,7 +14,7 @@ class BudgetThresholdAlertService
         return DB::transaction(function () use ($budgetId): int {
             $budget = Budget::query()->whereKey($budgetId)->lockForUpdate()->first();
 
-            if (!$budget) {
+            if (! $budget) {
                 return 0;
             }
 
