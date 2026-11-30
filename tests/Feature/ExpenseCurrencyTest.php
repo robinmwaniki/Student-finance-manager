@@ -118,6 +118,44 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('1.0000000000', $expense->exchange_rate);
     }
 
+    public function test_expense_create_update_and_delete_reconcile_budget_threshold_notifications(): void
+    {
+        $user = $this->makeUser();
+        $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '1000.00',
+            'budget_month' => now(config('app.timezone'))->format('Y-m'),
+            'date' => now(config('app.timezone'))->startOfMonth()->toDateString(),
+            'alert_thresholds' => [50],
+        ]);
+
+        $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
+            'category' => 'Food',
+            'amount' => '600.00',
+        ]))->assertRedirect();
+        $this->assertDatabaseCount('user_notifications', 1);
+
+        $expense = $user->expenses()->firstOrFail();
+        $this->actingAs($user)->put(route('expenses.update', $expense), [
+            'lock_version' => 0,
+            'category' => 'Food',
+            'amount' => '400.00',
+            'transaction_date' => now(config('app.timezone'))->toDateString(),
+        ])->assertRedirect();
+        $this->assertDatabaseCount('user_notifications', 0);
+
+        $this->actingAs($user)->put(route('expenses.update', $expense), [
+            'lock_version' => 1,
+            'category' => 'Food',
+            'amount' => '600.00',
+            'transaction_date' => now(config('app.timezone'))->toDateString(),
+        ])->assertRedirect();
+        $this->assertDatabaseCount('user_notifications', 1);
+
+        $this->actingAs($user)->delete(route('expenses.destroy', $expense), ['lock_version' => 2])->assertRedirect();
+        $this->assertDatabaseCount('user_notifications', 0);
+    }
+
     private function expensePayload(array $overrides = []): array
     {
         return array_merge([
