@@ -67,7 +67,7 @@ class FinancialReportController extends Controller
                         $type,
                         $row->transaction_date->toDateString(),
                         $this->safeCsvCell($description),
-                        $type === 'expenses' ? $row->category : '',
+                        $type === 'expenses' ? $this->safeCsvCell($row->category) : '',
                         number_format((float) $row->amount, 2, '.', ''),
                     ]);
                 }
@@ -78,7 +78,7 @@ class FinancialReportController extends Controller
                     'budget',
                     $budget->budget_month,
                     $this->safeCsvCell($budget->category),
-                    $budget->category,
+                    $this->safeCsvCell($budget->category),
                     number_format((float) $budget->amount, 2, '.', ''),
                 ]);
             }
