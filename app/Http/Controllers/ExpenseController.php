@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +50,7 @@ class ExpenseController extends Controller
         ]);
     }
 
-    public function store(Request $request, CurrencyRateService $currencies): RedirectResponse|JsonResponse
+    public function store(Request $request, CurrencyRateService $currencies, BudgetThresholdAlertService $alerts): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -124,6 +125,7 @@ class ExpenseController extends Controller
         $data['exchange_rate_source'] = $quote['source'];
 
         $record = $request->user()->expenses()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
+        $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
 
         $message = $quote['stale']
             ? 'Expense record saved using a cached exchange rate. Review the stored rate metadata.'
@@ -136,7 +138,7 @@ class ExpenseController extends Controller
         return back()->with('success', $message);
     }
 
-    public function update(Request $request, int $expense): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -146,7 +148,7 @@ class ExpenseController extends Controller
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $request->user()->expenses()->whereKey($expense)->firstOrFail();
+        $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
 
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
@@ -163,14 +165,16 @@ class ExpenseController extends Controller
             ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
 
         abort_unless($updated === 1, 409, 'This expense record changed after you opened it. Refresh the page and apply your changes again.');
+        $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
+        $alerts->reconcileCategory((int) $record->user_id, $data['category'], substr($data['transaction_date'], 0, 7));
 
         return back()->with('success', 'Expense record updated.');
     }
 
-    public function destroy(Request $request, int $expense): RedirectResponse
+    public function destroy(Request $request, int $expense, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
-        $request->user()->expenses()->whereKey($expense)->firstOrFail();
+        $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
 
         $deleted = $request->user()->expenses()
             ->whereKey($expense)
@@ -178,6 +182,7 @@ class ExpenseController extends Controller
             ->delete();
 
         abort_unless($deleted === 1, 409, 'This expense record changed after you opened it. Refresh the page before deleting it.');
+        $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
 
         return back()->with('success', 'Expense record deleted.');
     }
