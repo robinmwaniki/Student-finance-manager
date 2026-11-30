@@ -183,5 +183,11 @@ class BudgetThresholdAlertsTest extends TestCase
         Artisan::call('finance:check-budget-thresholds', ['--limit' => 2]);
 
         $this->assertDatabaseCount('user_notifications', 2);
+
+        // The next bounded run must continue after the previous cursor rather
+        // than repeatedly processing only the first page.
+        Artisan::call('finance:check-budget-thresholds', ['--limit' => 2]);
+
+        $this->assertDatabaseCount('user_notifications', 3);
     }
 }
