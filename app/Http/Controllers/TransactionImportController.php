@@ -99,8 +99,8 @@ class TransactionImportController extends Controller
 
         $categories = $request->input('categories', []);
         foreach ($rows as $index => &$row) {
-            if (isset($categories[$index]) && trim($row['category'] ?? '') !== '') {
-                $row['category'] = trim($categories[$index]);
+            if (array_key_exists($index, $categories)) {
+                $row['category'] = trim((string) $categories[$index]);
             }
         }
         unset($row);
