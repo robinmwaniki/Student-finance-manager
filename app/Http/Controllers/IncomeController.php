@@ -66,15 +66,6 @@ class IncomeController extends Controller
 
         unset($data['offline_owner_id']);
         $token = $data['submission_token'];
-        $existing = $request->user()->income()->where('submission_token', $token)->first();
-        if ($existing) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Income record was already saved.', 'record_id' => $existing->getKey()], 200);
-            }
-
-            return back()->with('success', 'Income record was already saved.');
-        }
-
         $wallet = isset($data['wallet_id'])
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
