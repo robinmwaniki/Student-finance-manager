@@ -46,7 +46,9 @@ class ExpenseController extends Controller
             'total' => $total,
             'submissionToken' => (string) Str::uuid(),
             'currencies' => $currencies->currencies(),
-            'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),\n            'categories' => $taxonomy->activeCategories($request->user(), 'expense'),\n            'tags' => $taxonomy->activeTags($request->user()),
+            'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
+            'categories' => $taxonomy->activeCategories($request->user(), 'expense'),
+            'tags' => $taxonomy->activeTags($request->user()),
         ]);
     }
 
@@ -116,7 +118,10 @@ class ExpenseController extends Controller
 
             return back()->withErrors(['amount' => 'The converted KES amount exceeds the maximum supported expense value.'])->withInput();
         }
-        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);\n        $data['category_id'] = $category?->id;\n        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);\n        $data['amount'] = $convertedAmount;
+        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);
+        $data['category_id'] = $category?->id;
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
+        $data['amount'] = $convertedAmount;
         $data['original_amount'] = $originalAmount;
         $data['original_currency'] = $originalCurrency;
         $data['exchange_rate'] = $quote['rate'];
@@ -150,7 +155,11 @@ class ExpenseController extends Controller
 
         $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
 
-        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);\n        $data['category_id'] = $category?->id;\n        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);\n\n        $expectedVersion = (int) $data['lock_version'];
+        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);
+        $data['category_id'] = $category?->id;
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
+
+        $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
         $data['original_amount'] = $data['amount'];
         $data['original_currency'] = 'KES';
