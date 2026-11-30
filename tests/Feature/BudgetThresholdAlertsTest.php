@@ -99,7 +99,7 @@ class BudgetThresholdAlertsTest extends TestCase
             'alert_thresholds' => [50],
         ]);
 
-        $owner->expenses()->create(['category' => 'Food', 'amount' => '300.00', 'transaction_date' => '2026-11-10']);
+        $owner->expenses()->create(['category' => 'Food', 'amount' => '500.00', 'transaction_date' => '2026-11-10']);
         $owner->expenses()->create(['category' => 'food', 'amount' => '500.00', 'transaction_date' => '2026-11-11']);
         $owner->expenses()->create(['category' => 'Food', 'amount' => '500.00', 'transaction_date' => '2026-10-31']);
         $other->expenses()->create(['category' => 'Food', 'amount' => '900.00', 'transaction_date' => '2026-11-12']);
