@@ -86,6 +86,30 @@ class BudgetThresholdAlertsTest extends TestCase
         $this->assertDatabaseCount('user_notifications', 1);
     }
 
+    public function test_existing_alert_message_refreshes_when_budget_limit_changes_without_recrossing(): void
+    {
+        $user = $this->makeUser();
+        $budget = $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '1000.00',
+            'budget_month' => '2026-11',
+            'date' => '2026-11-01',
+            'alert_thresholds' => [50],
+        ]);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '600.00', 'transaction_date' => '2026-11-10']);
+        $alerts = app(BudgetThresholdAlertService::class);
+
+        $alerts->reconcileBudget($budget->id);
+        $notification = $user->userNotifications()->firstOrFail();
+        $this->assertStringContainsString('limit: KES 1,000.00', $notification->message);
+
+        $budget->update(['amount' => '800.00']);
+        $alerts->reconcileBudget($budget->id);
+
+        $this->assertDatabaseCount('user_notifications', 1);
+        $this->assertStringContainsString('limit: KES 800.00', $notification->fresh()->message);
+    }
+
     public function test_thresholds_use_exact_owner_category_and_calendar_month(): void
     {
         $owner = $this->makeUser('budget-owner@example.test');
