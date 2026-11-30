@@ -27,3 +27,13 @@ The database uniqueness constraint is the final protection against concurrent du
 - Updates and deletes require the row's `lock_version`; successful updates increment it, and stale writes return HTTP 409.
 - Amounts use PostgreSQL decimal storage and Laravel numeric/decimal validation.
 - No financial aggregates are cached.
+
+## Budget threshold alerts
+
+Each budget stores up to five unique integer thresholds from 1% through 500%. The default thresholds are 50%, 80% and 100%. Enter values as a comma-separated list in the budget form (for example, `50,80,100`).
+
+Thresholds are calculated from the owner's expenses with an exact category match and the budget's `YYYY-MM` period. The service uses integer cents for threshold comparisons. Crossing a threshold creates an owner-scoped in-app notification with a stable key based on budget, month and threshold. Repeated writes and scheduled runs do not create duplicate notifications.
+
+Alerts represent the current threshold state. If an expense is edited or deleted and spending falls below a threshold, the corresponding budget alert is removed during reconciliation. If spending crosses it again later, a fresh alert can be created. Deleting a budget removes its related threshold notifications. Alerts are informational and do not block or alter transactions.
+
+The expense create, update and delete workflows reconcile affected budget categories immediately. The scheduled `finance:check-budget-thresholds` command provides a bounded catch-up pass (500 budgets per scheduled run by default, configurable up to 5,000) for imports, recurring writes and other paths. The scheduler runs every five minutes; deploys must run Laravel's scheduler as documented by the hosting environment.
