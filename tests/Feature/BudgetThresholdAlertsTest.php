@@ -125,19 +125,29 @@ class BudgetThresholdAlertsTest extends TestCase
             'alert_thresholds' => [50],
         ]);
         $user->expenses()->create(['category' => 'Utilities', 'amount' => '600.00', 'transaction_date' => '2026-11-10']);
-        $alerts = app(BudgetThresholdAlertService::class);
-        $alerts->reconcileBudget($budget->id);
+        $this->actingAs($user)->get(route('budgets.index', ['month' => '2026-11']))->assertOk();
+        app(BudgetThresholdAlertService::class)->reconcileBudget($budget->id);
         $this->assertDatabaseCount('user_notifications', 1);
 
-        $budget->update(['amount' => '2000.00', 'alert_thresholds' => [80]]);
-        $alerts->reconcileBudget($budget->id);
+        $this->actingAs($user)->put(route('budgets.update', $budget), [
+            'lock_version' => 0,
+            'category' => 'Utilities',
+            'amount' => '2000.00',
+            'date' => '2026-11-01',
+            'alert_thresholds' => '80',
+        ])->assertRedirect();
         $this->assertDatabaseCount('user_notifications', 0);
 
-        $budget->update(['amount' => '500.00', 'alert_thresholds' => [100]]);
-        $alerts->reconcileBudget($budget->id);
+        $this->actingAs($user)->put(route('budgets.update', $budget), [
+            'lock_version' => 1,
+            'category' => 'Utilities',
+            'amount' => '500.00',
+            'date' => '2026-11-01',
+            'alert_thresholds' => '100',
+        ])->assertRedirect();
         $this->assertDatabaseCount('user_notifications', 1);
 
-        $alerts->removeForBudget($budget->id, (int) $user->id);
+        $this->actingAs($user)->delete(route('budgets.destroy', $budget), ['lock_version' => 2])->assertRedirect();
         $this->assertDatabaseCount('user_notifications', 0);
     }
 
