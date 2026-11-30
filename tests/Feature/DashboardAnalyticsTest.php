@@ -167,7 +167,6 @@ class DashboardAnalyticsTest extends TestCase
             ->assertViewHas('comparison.income.percentage', 0.0);
     }
 
-
     public function test_recent_activity_uses_one_union_query_and_returns_the_latest_eight_owned_records(): void
     {
         $user = $this->makeUser();
