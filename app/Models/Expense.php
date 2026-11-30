@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Expense extends Model
 {
-    protected $fillable = ['user_id', 'wallet_id', 'category', 'amount', 'transaction_date', 'tag', 'submission_token', 'original_amount', 'original_currency', 'exchange_rate', 'converted_amount', 'exchange_rate_updated_at', 'exchange_rate_source'];
+    protected $fillable = ['user_id', 'wallet_id', 'category_id', 'category', 'amount', 'transaction_date', 'tag', 'submission_token', 'original_amount', 'original_currency', 'exchange_rate', 'converted_amount', 'exchange_rate_updated_at', 'exchange_rate_source'];
 
     protected function casts(): array
     {
@@ -34,5 +34,10 @@ class Expense extends Model
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
+    }
+
+    public function transactionCategory(): BelongsTo
+    {
+        return $this->belongsTo(TransactionCategory::class, 'category_id');
     }
 }
