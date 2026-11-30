@@ -111,4 +111,4 @@ class TransactionTaxonomyController extends Controller
         return back()->with('success', 'Tag archived. Existing transaction history was preserved.');
     }
 
-}\n
+}
