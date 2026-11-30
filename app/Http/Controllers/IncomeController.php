@@ -23,8 +23,6 @@ class IncomeController extends Controller
         $query = $request->user()->income()
             ->whereBetween('transaction_date', [$start, $end]);
 
-        // Fetch the exact paginator count and monthly total in one aggregate
-        // query, then retrieve only the requested page of transaction rows.
         $summary = (clone $query)
             ->selectRaw('COUNT(*) AS record_count, COALESCE(SUM(amount), 0) AS total')
             ->first();
@@ -37,12 +35,11 @@ class IncomeController extends Controller
             $page,
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()],
         );
-        $total = $summary->total;
 
         return view('finance.income.index', [
             'records' => $records,
             'month' => $month,
-            'total' => $total,
+            'total' => $summary->total,
             'submissionToken' => (string) Str::uuid(),
             'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
             'categories' => $taxonomy->activeCategories($request->user(), 'income'),
@@ -73,6 +70,7 @@ class IncomeController extends Controller
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
         abort_unless($wallet, 404);
+
         $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
