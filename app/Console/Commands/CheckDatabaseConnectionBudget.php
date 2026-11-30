@@ -24,6 +24,13 @@ class CheckDatabaseConnectionBudget extends Command
         $headroom = $this->integerOption('headroom');
         $dbLimit = $this->integerOption('db-limit', nullable: true);
 
+        $rawDbLimit = $this->option('db-limit');
+        if ($rawDbLimit !== null && trim((string) $rawDbLimit) !== '' && $dbLimit === null) {
+            $this->components->error('The --db-limit option must be a positive integer.');
+
+            return self::INVALID;
+        }
+
         foreach ([
             'web-replicas' => [$webReplicas, 1],
             'php-workers' => [$phpWorkers, 1],
