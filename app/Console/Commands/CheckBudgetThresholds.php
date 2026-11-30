@@ -26,8 +26,11 @@ class CheckBudgetThresholds extends Command
 
         $processed = 0;
         $created = 0;
+        $cursorKey = 'finance:budget-thresholds:last-id';
+        $lastId = (int) Cache::get($cursorKey, 0);
+        $lastProcessedId = $lastId;
 
-        Budget::query()->orderBy('id')->chunkById(min($limit, 100), function ($budgets) use ($alerts, $limit, &$processed, &$created): bool {
+        Budget::query()->where('id', '>', $lastId)->orderBy('id')->chunkById(min($limit, 100), function ($budgets) use ($alerts, $limit, &$processed, &$created, &$lastProcessedId): bool {
             foreach ($budgets as $budget) {
                 if ($processed >= $limit) {
                     return false;
@@ -35,10 +38,17 @@ class CheckBudgetThresholds extends Command
 
                 $created += $alerts->reconcileBudget($budget->id);
                 $processed++;
+                $lastProcessedId = (int) $budget->id;
             }
 
             return $processed < $limit;
         });
+
+        if (Budget::query()->where('id', '>', $lastProcessedId)->exists()) {
+            Cache::put($cursorKey, $lastProcessedId, now()->addDays(30));
+        } else {
+            Cache::forget($cursorKey);
+        }
 
         $this->info("Reconciled {$processed} budget(s); created {$created} threshold notification(s).");
 
