@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Budget;
 use App\Services\BudgetThresholdAlertService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class CheckBudgetThresholds extends Command
 {
