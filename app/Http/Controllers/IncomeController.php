@@ -66,6 +66,15 @@ class IncomeController extends Controller
 
         unset($data['offline_owner_id']);
         $token = $data['submission_token'];
+        $existing = $request->user()->income()->where('submission_token', $token)->first();
+        if ($existing) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Income record was already saved.', 'record_id' => $existing->getKey()], 200);
+            }
+
+            return back()->with('success', 'Income record was already saved.');
+        }
+
         $wallet = isset($data['wallet_id'])
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
@@ -97,8 +106,10 @@ class IncomeController extends Controller
         ]);
 
         $request->user()->income()->whereKey($income)->firstOrFail();
-        $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);
-        $data['category_id'] = $category?->id;
+        if (array_key_exists('category', $data)) {
+            $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category']);
+            $data['category_id'] = $category?->id;
+        }
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
         $expectedVersion = (int) $data['lock_version'];
