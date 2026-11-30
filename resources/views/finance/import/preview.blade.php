@@ -10,7 +10,10 @@
 </div>
 <div class="card">
     <h2 class="section-heading">Review and categorise your transactions</h2>
-    <p class="muted" style="font-size:12px">Nothing has been saved yet. Check the date, description, type and amount. Expense categories are suggestions and can be changed below. Confirming adds all {{ count($rows) }} validated rows to your account in one database transaction.</p>
+    <p class="muted" style="font-size:12px">Nothing has been saved yet. Check the date, description, type and amount. Expense categories can be mapped to an existing category or kept as a new category.</p>
+    @if($unmatchedCategories->isNotEmpty())
+        <div class="alert alert-error" role="alert"><strong>Unmatched categories need review.</strong> These imported labels are not in your category list: {{ $unmatchedCategories->join(', ') }}. Choose an existing category or explicitly confirm that each unmatched label should become a new category.</div>
+    @endif
     <form method="POST" action="{{ route('imports.confirm', $batch) }}">
         @csrf
         <div class="table-wrap"><table><thead><tr><th>Type</th><th>Date</th><th>Description</th><th>Category</th><th>Tag</th><th>Amount</th></tr></thead><tbody>
@@ -23,7 +26,7 @@
                 @if($row['type'] === 'expense')
                     <select name="categories[{{ $index }}]" aria-label="Category for {{ $row['description'] }}" style="min-width:145px;max-width:190px">
                         @if(!in_array($row['category'], $categories, true))
-                            <option value="{{ $row['category'] }}" selected>{{ $row['category'] }}</option>
+                            <option value="{{ $row['category'] }}" selected>Keep as new: {{ $row['category'] }}</option>
                         @endif
                         @foreach($categories as $category)
                             <option value="{{ $category }}" @selected($row['category'] === $category)>{{ $category }}</option>
@@ -38,6 +41,9 @@
         </tr>
         @endforeach
         </tbody></table></div>
+        @if($unmatchedCategories->isNotEmpty())
+            <label style="display:block;margin-top:14px;font-size:12px;color:#9a5b0a"><input type="checkbox" name="confirm_unmatched_categories" value="1" required> I reviewed the unmatched categories and confirm the selected mappings (including creating new categories where selected).</label>
+        @endif
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px">
             <button class="btn" type="submit">Confirm and import {{ count($rows) }} transactions</button>
         </div>
