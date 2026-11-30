@@ -62,7 +62,7 @@ switch ($type) {
         $stmt->bind_param("is", $user_id, $month);
         $stmt->execute();
         foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
-            fputcsv($out, [$r['category'], number_format($r['amount'], 2), date('d M Y', strtotime($r['date']))]);
+            fputcsv($out, [safe_csv_cell((string) $r['category']), number_format($r['amount'], 2), date('d M Y', strtotime($r['date']))]);
         }
         break;
 
