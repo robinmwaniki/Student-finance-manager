@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -40,7 +41,7 @@ class TransactionTaxonomyController extends Controller
             'name' => $name,
             'normalized_name' => $normalized,
             'color' => $data['color'],
-            'icon' => ($data['icon'] ?? null) ?: null,
+            'icon' => $data['icon'] ?? null,
         ]);
 
         return back()->with('success', 'Category created.');
@@ -53,6 +54,7 @@ class TransactionTaxonomyController extends Controller
             'name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/'],
             'color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'icon' => ['nullable', 'string', 'max:32'],
+            'lock_version' => ['required', 'integer', 'min:0'],
         ]);
 
         $name = Str::squish($data['name']);
@@ -61,12 +63,17 @@ class TransactionTaxonomyController extends Controller
             return back()->withErrors(['name' => 'A category with this name already exists for this transaction type.'])->withInput();
         }
 
-        $record->update([
-            'name' => $name,
-            'normalized_name' => $normalized,
-            'color' => $data['color'],
-            'icon' => $data['icon'] ?? null,
-        ]);
+        $updated = $request->user()->transactionCategories()
+            ->whereKey($record->id)
+            ->where('lock_version', (int) $data['lock_version'])
+            ->update([
+                'name' => $name,
+                'normalized_name' => $normalized,
+                'color' => $data['color'],
+                'icon' => $data['icon'] ?? null,
+                'lock_version' => DB::raw('lock_version + 1'),
+            ]);
+        abort_unless($updated === 1, 409, 'This category changed after you opened it. Refresh the page and apply your changes again.');
 
         return back()->with('success', 'Category updated. Existing transaction labels are unchanged.');
     }
@@ -101,14 +108,25 @@ class TransactionTaxonomyController extends Controller
     public function updateTag(Request $request, int $tag): RedirectResponse
     {
         $record = $request->user()->transactionTags()->whereKey($tag)->firstOrFail();
-        $data = $request->validate(['name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/']]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/'],
+            'lock_version' => ['required', 'integer', 'min:0'],
+        ]);
         $name = Str::squish($data['name']);
         $normalized = Str::lower($name);
         if ($request->user()->transactionTags()->where('normalized_name', $normalized)->where('id', '!=', $record->id)->exists()) {
             return back()->withErrors(['name' => 'A tag with this name already exists.'])->withInput();
         }
 
-        $updated = $request->user()->transactionTags()\n            ->whereKey($record->id)\n            ->where('lock_version', (int) $data['lock_version'])\n            ->update([\n                'name' => $name,\n                'normalized_name' => $normalized,\n                'lock_version' => DB::raw('lock_version + 1'),\n            ]);\n        abort_unless($updated === 1, 409, 'This tag changed after you opened it. Refresh the page and apply your changes again.');
+        $updated = $request->user()->transactionTags()
+            ->whereKey($record->id)
+            ->where('lock_version', (int) $data['lock_version'])
+            ->update([
+                'name' => $name,
+                'normalized_name' => $normalized,
+                'lock_version' => DB::raw('lock_version + 1'),
+            ]);
+        abort_unless($updated === 1, 409, 'This tag changed after you opened it. Refresh the page and apply your changes again.');
 
         return back()->with('success', 'Tag updated. Existing transaction labels are unchanged.');
     }
