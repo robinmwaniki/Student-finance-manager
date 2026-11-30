@@ -53,7 +53,8 @@ class TransactionImportController extends Controller
             'incomeCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'income')),
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
             'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
-            'categories' => $taxonomy->activeCategories($request->user(), 'expense')->pluck('name')->all(),\n            'unmatchedCategories' => collect($rows)->filter(fn ($row) => $row['type'] === 'expense' && ! $taxonomy->activeCategories($request->user(), 'expense')->contains(fn ($category) => mb_strtolower(trim($category->name)) === mb_strtolower(trim($row['category'] ?? ''))))->pluck('category')->unique()->values(),
+            'categories' => $taxonomy->activeCategories($request->user(), 'expense')->pluck('name')->all(),
+            'unmatchedCategories' => collect($rows)->filter(fn ($row) => $row['type'] === 'expense' && ! $taxonomy->activeCategories($request->user(), 'expense')->contains(fn ($category) => mb_strtolower(trim($category->name)) === mb_strtolower(trim($row['category'] ?? ''))))->pluck('category')->unique()->values(),
         ]);
     }
 
