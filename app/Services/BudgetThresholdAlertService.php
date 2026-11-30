@@ -80,8 +80,8 @@ class BudgetThresholdAlertService
             ->where('budget_month', $month)
             ->orderBy('id')
             ->pluck('id')
-            ->each(function (int $id) use (&$created): void {
-                $created += $this->reconcileBudget($id);
+            ->each(function ($id) use (&$created): void {
+                $created += $this->reconcileBudget((int) $id);
             });
 
         return $created;
