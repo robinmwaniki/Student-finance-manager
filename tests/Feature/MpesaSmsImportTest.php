@@ -20,7 +20,10 @@ class MpesaSmsImportTest extends TestCase
         $response = $this->actingAs($user)->post(route('imports.preview.store'), ['mpesa_sms' => $messages]);
         $preview = $response->headers->get('Location');
         $this->get($preview)->assertOk()->assertSee('M-PESA · QHX123ABC4')->assertSee('M-PESA received');
-        $this->post($preview.'/confirm')->assertRedirect(route('dashboard'));
+        $this->post($preview.'/confirm', [
+            'categories' => [0 => 'M-Pesa'],
+            'confirm_unmatched_categories' => '1',
+        ])->assertRedirect(route('dashboard'));
         $this->assertDatabaseCount('expenses', 1);
         $this->assertDatabaseCount('income', 1);
 

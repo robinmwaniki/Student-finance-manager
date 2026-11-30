@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
+use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class ExpenseController extends Controller
 {
-    public function index(Request $request, CurrencyRateService $currencies): View
+    public function index(Request $request, CurrencyRateService $currencies, TransactionTaxonomyService $taxonomy): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
@@ -47,10 +48,12 @@ class ExpenseController extends Controller
             'submissionToken' => (string) Str::uuid(),
             'currencies' => $currencies->currencies(),
             'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
+            'categories' => $taxonomy->activeCategories($request->user(), 'expense'),
+            'tags' => $taxonomy->activeTags($request->user()),
         ]);
     }
 
-    public function store(Request $request, CurrencyRateService $currencies, BudgetThresholdAlertService $alerts): RedirectResponse|JsonResponse
+    public function store(Request $request, CurrencyRateService $currencies, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -116,6 +119,9 @@ class ExpenseController extends Controller
 
             return back()->withErrors(['amount' => 'The converted KES amount exceeds the maximum supported expense value.'])->withInput();
         }
+        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);
+        $data['category_id'] = $category?->id;
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
         $data['amount'] = $convertedAmount;
         $data['original_amount'] = $originalAmount;
         $data['original_currency'] = $originalCurrency;
@@ -138,7 +144,7 @@ class ExpenseController extends Controller
         return back()->with('success', $message);
     }
 
-    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -149,6 +155,10 @@ class ExpenseController extends Controller
         ]);
 
         $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
+
+        $category = $taxonomy->resolveCategory($request->user(), 'expense', $data['category']);
+        $data['category_id'] = $category?->id;
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);

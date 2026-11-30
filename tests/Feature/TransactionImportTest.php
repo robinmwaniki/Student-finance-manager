@@ -14,9 +14,11 @@ class TransactionImportTest extends TestCase
     public function test_valid_csv_is_previewed_then_imported_only_after_confirmation(): void
     {
         $user = $this->makeUser();
-        $csv = "type,date,description,amount,category,tag\n".
-            "income,2026-11-01,Part-time work,15000.00,,Work\n".
-            "expense,2026-11-02,Groceries,1250.50,Food,Home\n";
+        $csv = implode("\n", [
+            'type,date,description,amount,category,tag',
+            'income,2026-11-01,Part-time work,15000.00,Scholarship,Work',
+            'expense,2026-11-02,Groceries,1250.50,Food,Home',
+        ]);
 
         $response = $this->actingAs($user)->post(route('imports.preview.store'), [
             'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
@@ -27,12 +29,16 @@ class TransactionImportTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
 
         $previewUrl = $response->headers->get('Location');
-        $this->get($previewUrl)->assertOk()->assertSee('Part-time work')->assertSee('Groceries');
+        $this->get($previewUrl)->assertOk()->assertSee('Part-time work')->assertSee('Groceries')->assertSee('Scholarship');
 
-        $this->post($previewUrl.'/confirm')->assertRedirect(route('dashboard'));
+        $this->post($previewUrl.'/confirm', [
+            'categories' => [0 => 'Scholarship', 1 => 'Food'],
+            'confirm_unmatched_categories' => '1',
+        ])->assertRedirect(route('dashboard'));
         $this->assertDatabaseHas('income', [
             'user_id' => $user->id,
             'source' => 'Part-time work',
+            'category' => 'Scholarship',
             'amount' => '15000.00',
         ]);
         $this->assertDatabaseHas('expenses', [
@@ -46,9 +52,11 @@ class TransactionImportTest extends TestCase
     public function test_invalid_csv_row_rejects_the_entire_file_without_writing_records(): void
     {
         $user = $this->makeUser();
-        $csv = "type,date,description,amount\n".
-            "income,2026-11-01,Salary,1000.00\n".
-            "expense,not-a-date,Food,200.00\n";
+        $csv = implode("\n", [
+            'type,date,description,amount',
+            'income,2026-11-01,Salary,1000.00',
+            'expense,not-a-date,Food,200.00',
+        ]);
 
         $this->actingAs($user)->from(route('imports.index'))->post(route('imports.preview.store'), [
             'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
@@ -62,14 +70,16 @@ class TransactionImportTest extends TestCase
     {
         $owner = $this->makeUser('owner@example.test');
         $other = $this->makeUser('other@example.test');
-        $csv = "type,date,description,amount\nincome,2026-11-01,Salary,1000.00\n";
+        $csv = implode("\n", [
+            'type,date,description,amount',
+            'income,2026-11-01,Salary,1000.00',
+        ]);
 
         $response = $this->actingAs($owner)->post(route('imports.preview.store'), [
             'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
         ]);
         $previewUrl = $response->headers->get('Location');
 
-        // A different account represents a separate browser session; do not reuse the owner's session.
         $this->flushSession();
         $this->actingAs($other)->get($previewUrl)->assertNotFound();
         $this->assertDatabaseCount('income', 0);
@@ -78,9 +88,11 @@ class TransactionImportTest extends TestCase
     public function test_bank_style_headers_and_debit_credit_columns_are_mapped_automatically(): void
     {
         $user = $this->makeUser();
-        $csv = "Transaction Date,Details,Debit,Credit,Balance\n".
-            "26/11/2026,Naivas Supermarket,1250.50,,8750.00\n".
-            "2026-11-25,Salary payment,,25000.00,10000.00\n";
+        $csv = implode("\n", [
+            'Transaction Date,Details,Debit,Credit,Balance',
+            '26/11/2026,Naivas Supermarket,1250.50,,8750.00',
+            '2026-11-25,Salary payment,,25000.00,10000.00',
+        ]);
 
         $response = $this->actingAs($user)->post(route('imports.preview.store'), [
             'file' => UploadedFile::fake()->createWithContent('bank-statement.csv', $csv),
@@ -109,10 +121,11 @@ class TransactionImportTest extends TestCase
     public function test_bank_csv_supports_signed_amounts_and_common_type_labels(): void
     {
         $user = $this->makeUser();
-        // Quoted amount fields preserve thousands separators in normal CSV exports.
-        $csv = "Value Date,Narration,Transaction Type,Transaction Amount\n".
-            "25-11-2026,Monthly salary,CR,\"25,000.00\"\n".
-            "24/11/2026,Shop purchase,DR,(500.00)\n";
+        $csv = implode("\n", [
+            'Value Date,Narration,Transaction Type,Transaction Amount',
+            '25-11-2026,Monthly salary,CR,"25,000.00"',
+            '24/11/2026,Shop purchase,DR,(500.00)',
+        ]);
 
         $response = $this->actingAs($user)->post(route('imports.preview.store'), [
             'file' => UploadedFile::fake()->createWithContent('bank-statement.csv', $csv),
@@ -124,6 +137,40 @@ class TransactionImportTest extends TestCase
         $this->post($previewUrl.'/confirm')->assertRedirect(route('dashboard'));
         $this->assertDatabaseHas('income', ['user_id' => $user->id, 'amount' => '25000.00']);
         $this->assertDatabaseHas('expenses', ['user_id' => $user->id, 'amount' => '500.00']);
+    }
+
+    public function test_unmatched_import_category_requires_explicit_confirmation_before_writing(): void
+    {
+        $user = $this->makeUser();
+        $csv = implode("\n", [
+            'type,date,description,amount,category',
+            'expense,2026-11-02,School books,850.00,Learning materials',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
+        ]);
+        $previewUrl = $response->headers->get('Location');
+        $this->get($previewUrl)->assertOk()->assertSee('Unmatched categories need review');
+
+        $this->post($previewUrl.'/confirm')->assertSessionHasErrors('confirm_unmatched_categories');
+        $this->assertDatabaseCount('expenses', 0);
+
+        $this->post($previewUrl.'/confirm', [
+            'categories' => [0 => 'Food & Groceries'],
+            'confirm_unmatched_categories' => '1',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertDatabaseHas('expenses', [
+            'user_id' => $user->id,
+            'category' => 'Food & Groceries',
+            'amount' => '850.00',
+        ]);
+        $this->assertDatabaseHas('transaction_categories', [
+            'user_id' => $user->id,
+            'type' => 'expense',
+            'normalized_name' => 'food & groceries',
+        ]);
     }
 
     private function makeUser(string $email = 'importer@example.test'): User

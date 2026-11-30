@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BankStatementCsvParser;
 use App\Services\MpesaSmsParser;
+use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,12 +41,24 @@ class TransactionImportController extends Controller
         return redirect()->route('imports.preview', ['batch' => $batch]);
     }
 
-    public function show(Request $request, string $batch): View
+    public function show(Request $request, string $batch, TransactionTaxonomyService $taxonomy): View
     {
         $data = $request->session()->get(self::SESSION_PREFIX.$batch);
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
         abort_if(now()->timestamp - (int) ($data['created_at'] ?? 0) > 1800, 410, 'This import preview has expired. Upload the source again.');
         $rows = $data['rows'] ?? [];
+        $expenseCategories = $taxonomy->activeCategories($request->user(), 'expense');
+        $incomeCategories = $taxonomy->activeCategories($request->user(), 'income');
+        $knownCategories = [
+            'expense' => $expenseCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+            'income' => $incomeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+        ];
+        $unmatchedCategories = collect($rows)
+            ->filter(fn ($row) => trim($row['category'] ?? '') !== ''
+                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true))
+            ->map(fn ($row) => ucfirst($row['type']).': '.trim($row['category']))
+            ->unique()
+            ->values();
 
         return view('finance.import.preview', [
             'batch' => $batch,
@@ -53,46 +66,68 @@ class TransactionImportController extends Controller
             'incomeCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'income')),
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
             'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
-            'categories' => ['Food & Groceries', 'Transport', 'Housing', 'Utilities', 'Airtime & Data', 'Health', 'Education', 'Entertainment', 'Shopping', 'Debt & Loans', 'Other'],
+            'expenseCategories' => $expenseCategories->pluck('name')->all(),
+            'incomeCategories' => $incomeCategories->pluck('name')->all(),
+            'unmatchedCategories' => $unmatchedCategories,
         ]);
     }
 
-    public function confirm(Request $request, string $batch): RedirectResponse
+    public function confirm(Request $request, string $batch, TransactionTaxonomyService $taxonomy): RedirectResponse
     {
-        $request->validate([
-            'categories' => ['nullable', 'array'],
-            'categories.*' => ['nullable', 'string', 'max:50'],
-        ]);
-
         $data = $request->session()->get(self::SESSION_PREFIX.$batch);
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
         abort_if(now()->timestamp - (int) ($data['created_at'] ?? 0) > 1800, 410, 'This import preview has expired.');
         $rows = $data['rows'] ?? [];
         abort_if($rows === [], 422, 'There are no transactions to import.');
 
+        $expenseCategories = $taxonomy->activeCategories($request->user(), 'expense');
+        $incomeCategories = $taxonomy->activeCategories($request->user(), 'income');
+        $knownCategories = [
+            'expense' => $expenseCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+            'income' => $incomeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
+        ];
+        $hasUnmatchedCategories = collect($rows)->contains(
+            fn ($row) => trim($row['category'] ?? '') !== ''
+                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true),
+        );
+
+        $request->validate([
+            'categories' => ['nullable', 'array'],
+            'categories.*' => ['nullable', 'string', 'max:50'],
+            'confirm_unmatched_categories' => $hasUnmatchedCategories ? ['accepted'] : ['nullable'],
+        ]);
+
         $categories = $request->input('categories', []);
         foreach ($rows as $index => &$row) {
-            if ($row['type'] === 'expense' && isset($categories[$index])) {
-                $row['category'] = trim($categories[$index]);
+            if (array_key_exists($index, $categories)) {
+                $row['category'] = trim((string) $categories[$index]);
             }
         }
         unset($row);
 
-        DB::transaction(function () use ($request, $rows): void {
+        DB::transaction(function () use ($request, $rows, $taxonomy): void {
             foreach ($rows as $row) {
+                $tag = $row['tag'] ?? null;
+                $taxonomy->resolveTag($request->user(), $tag);
+
                 if ($row['type'] === 'income') {
+                    $incomeCategory = $taxonomy->resolveCategory($request->user(), 'income', $row['category'] ?? null);
                     $request->user()->income()->firstOrCreate(['submission_token' => $row['submission_token']], [
                         'source' => $row['description'],
+                        'category' => $row['category'] ?? null,
+                        'category_id' => $incomeCategory?->id,
                         'amount' => $row['amount'],
                         'transaction_date' => $row['date'],
-                        'tag' => $row['tag'],
+                        'tag' => $tag,
                     ]);
                 } else {
+                    $expenseCategory = $taxonomy->resolveCategory($request->user(), 'expense', $row['category']);
                     $request->user()->expenses()->firstOrCreate(['submission_token' => $row['submission_token']], [
                         'category' => $row['category'],
+                        'category_id' => $expenseCategory?->id,
                         'amount' => $row['amount'],
                         'transaction_date' => $row['date'],
-                        'tag' => $row['tag'],
+                        'tag' => $tag,
                         'original_amount' => $row['amount'],
                         'original_currency' => 'KES',
                         'exchange_rate' => 1,

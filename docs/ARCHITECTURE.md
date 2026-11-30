@@ -105,3 +105,13 @@ Potential future additions can include:
 - Role-based support/admin tools.
 
 These are future possibilities, not promises that every item will be included. Each should be assessed against user need, privacy, security, maintenance cost and data model impact.
+
+
+## User-managed transaction categories and tags
+
+- `transaction_categories` and `transaction_tags` are owner-scoped catalogs. Category uniqueness is enforced by owner, transaction type and a normalized name; tag uniqueness is enforced by owner and normalized name.
+- Built-in income and expense categories are provisioned idempotently when a user's taxonomy is first loaded. Repeated requests cannot create duplicate defaults.
+- Income and expense rows retain their original text labels as historical snapshots. Optional category foreign keys support reusable taxonomy without rewriting prior transaction labels when a category is renamed or archived.
+- Category and tag records are archived rather than hard-deleted. Archived entries are excluded from new-entry suggestions; existing transaction text remains readable.
+- CSV imports remain preview-first. Unmatched expense category labels are identified, and the user must explicitly confirm before importing or map them to an active category. No records are written during preview.
+- Categories, tags, transaction writes and import mappings are always resolved through the authenticated user's relationship; client-supplied foreign keys are not trusted.

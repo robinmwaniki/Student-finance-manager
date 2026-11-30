@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TransactionTaxonomyService $taxonomy): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
@@ -22,8 +23,6 @@ class IncomeController extends Controller
         $query = $request->user()->income()
             ->whereBetween('transaction_date', [$start, $end]);
 
-        // Fetch the exact paginator count and monthly total in one aggregate
-        // query, then retrieve only the requested page of transaction rows.
         $summary = (clone $query)
             ->selectRaw('COUNT(*) AS record_count, COALESCE(SUM(amount), 0) AS total')
             ->first();
@@ -36,24 +35,26 @@ class IncomeController extends Controller
             $page,
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()],
         );
-        $total = $summary->total;
 
         return view('finance.income.index', [
             'records' => $records,
             'month' => $month,
-            'total' => $total,
+            'total' => $summary->total,
             'submissionToken' => (string) Str::uuid(),
             'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
+            'categories' => $taxonomy->activeCategories($request->user(), 'income'),
+            'tags' => $taxonomy->activeTags($request->user()),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(Request $request, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
             'offline_owner_id' => ['sometimes', 'integer'],
             'wallet_id' => ['nullable', 'integer'],
             'source' => ['required', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
@@ -69,6 +70,10 @@ class IncomeController extends Controller
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
         abort_unless($wallet, 404);
+
+        $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);
+        $data['category_id'] = $category?->id;
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
         unset($data['submission_token'], $data['wallet_id']);
 
         $record = $request->user()->income()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
@@ -80,17 +85,23 @@ class IncomeController extends Controller
         return back()->with('success', 'Income record saved.');
     }
 
-    public function update(Request $request, int $income): RedirectResponse
+    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
             'source' => ['required', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
 
         $request->user()->income()->whereKey($income)->firstOrFail();
+        if (array_key_exists('category', $data)) {
+            $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category']);
+            $data['category_id'] = $category?->id;
+        }
+        $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
