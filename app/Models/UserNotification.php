@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Jobs\DeliverUserNotificationEmail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserNotification extends Model
 {
+    protected static function booted(): void
+    {
+        static::created(function (UserNotification $notification): void {
+            DeliverUserNotificationEmail::dispatch($notification->id);
+        });
+    }
     protected $table = 'user_notifications';
 
     public $timestamps = false;
