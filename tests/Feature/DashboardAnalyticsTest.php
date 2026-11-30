@@ -193,6 +193,46 @@ class DashboardAnalyticsTest extends TestCase
         $this->assertCount(1, $categoryQueries, 'The selected-month expense category breakdown should use one grouped aggregate.');
     }
 
+    public function test_recent_activity_uses_one_union_query_and_returns_the_latest_eight_owned_records(): void
+    {
+        $user = $this->makeUser();
+        $other = $this->makeUser('other-activity@example.test');
+
+        $user->income()->create(['source' => 'Salary', 'amount' => '1000.00', 'transaction_date' => '2026-11-01']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '100.00', 'transaction_date' => '2026-11-02']);
+        $user->savings()->create(['goal' => 'Emergency', 'amount' => '50.00', 'transaction_date' => '2026-11-03', 'savings_month' => '2026-11']);
+        $other->income()->create(['source' => 'Private salary', 'amount' => '9999.00', 'transaction_date' => '2026-11-04']);
+
+        for ($day = 4; $day <= 10; $day++) {
+            $user->expenses()->create([
+                'category' => 'Daily expense '.$day,
+                'amount' => '10.00',
+                'transaction_date' => sprintf('2026-11-%02d', $day),
+            ]);
+        }
+
+        $activityQueries = [];
+        DB::listen(function ($query) use (&$activityQueries): void {
+            if (str_contains(strtoupper($query->sql), 'UNION ALL')
+                && str_contains(strtoupper($query->sql), 'RECENT_ACTIVITY')) {
+                $activityQueries[] = $query->sql;
+            }
+        });
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('recentActivity', function ($activity): bool {
+                return $activity->count() === 8
+                    && $activity->first()['label'] === 'Daily expense 10'
+                    && $activity->last()['label'] === 'Emergency'
+                    && ! $activity->contains(fn (array $item): bool => $item['label'] === 'Private salary')
+                    && $activity->every(fn (array $item): bool => $item['date'] instanceof CarbonImmutable);
+            });
+
+        $this->assertCount(1, $activityQueries, 'Recent activity should be fetched using one bounded UNION ALL query.');
+        $this->assertStringNotContainsString('Private salary', $activityQueries[0]);
+    }
+
     private function makeUser(string $email = 'dashboard@example.test'): User
     {
         static $counter = 0;
