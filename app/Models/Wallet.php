@@ -42,10 +42,13 @@ class Wallet extends Model
 
     public function balanceInCents(): int
     {
-        $income = self::toCents((string) $this->income()->sum('amount'));
-        $expenses = self::toCents((string) $this->expenses()->sum('amount'));
-        $sent = self::toCents((string) $this->outgoingTransfers()->sum('amount'));
-        $received = self::toCents((string) $this->incomingTransfers()->sum('amount'));
+        $attributes = $this->getAttributes();
+        $aggregatesLoaded = isset($attributes['income_total'], $attributes['expenses_total'], $attributes['sent_total'], $attributes['received_total']);
+
+        $income = self::toCents((string) ($aggregatesLoaded ? $attributes['income_total'] : $this->income()->sum('amount')));
+        $expenses = self::toCents((string) ($aggregatesLoaded ? $attributes['expenses_total'] : $this->expenses()->sum('amount')));
+        $sent = self::toCents((string) ($aggregatesLoaded ? $attributes['sent_total'] : $this->outgoingTransfers()->sum('amount')));
+        $received = self::toCents((string) ($aggregatesLoaded ? $attributes['received_total'] : $this->incomingTransfers()->sum('amount')));
 
         return self::toCents((string) $this->opening_balance) + $income - $expenses - $sent + $received;
     }
