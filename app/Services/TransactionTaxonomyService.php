@@ -17,6 +17,10 @@ class TransactionTaxonomyService
     public function ensureDefaults(User $user): void
     {
         foreach (self::DEFAULT_CATEGORIES as $type => $names) {
+            if ($user->transactionCategories()->where('type', $type)->exists()) {
+                continue;
+            }
+
             foreach ($names as $name) {
                 $user->transactionCategories()->firstOrCreate(
                     ['type' => $type, 'normalized_name' => Str::lower($name)],
