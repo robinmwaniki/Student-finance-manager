@@ -54,6 +54,7 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::put('/settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('settings.profile.update');
     Route::put('/settings/password', [AccountSettingsController::class, 'updatePassword'])->middleware('throttle:5,1')->name('settings.password.update');
     Route::put('/settings/preferences', [AccountSettingsController::class, 'updatePreferences'])->name('settings.preferences.update');
+    Route::put('/settings/notifications', [AccountSettingsController::class, 'updateNotificationPreferences'])->name('settings.notifications.update');
     Route::post('/settings/account/deactivate', [AccountSettingsController::class, 'deactivate'])->middleware('throttle:3,1')->name('settings.account.deactivate');
     Route::delete('/settings/account', [AccountSettingsController::class, 'destroy'])->middleware('throttle:3,1')->name('settings.account.destroy');
     Route::get('/assistant', [FinancialAssistantController::class, 'index'])->name('assistant.index');

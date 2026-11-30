@@ -16,6 +16,7 @@ class AccountSettingsController extends Controller
     public function profile(Request $request): View
     {
         $user = $request->user();
+
         return view('profile.show', ['user' => $user, 'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null]);
     }
 
@@ -32,6 +33,14 @@ class AccountSettingsController extends Controller
             'user' => $user,
             'preferences' => $preferences,
             'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null,
+            'notificationPreferences' => array_replace_recursive([
+                'email' => [
+                    'bill_reminders' => false,
+                    'budget_alerts' => false,
+                    'recurring_processing' => false,
+                    'account_security' => false,
+                ],
+            ], $user->notification_preferences ?? []),
         ]);
     }
 
@@ -57,11 +66,35 @@ class AccountSettingsController extends Controller
         $user->avatar = $newAvatar;
         $user->save();
 
-        if ($oldAvatar && $oldAvatar !== $newAvatar && str_starts_with($oldAvatar, 'avatars/') && !str_contains($oldAvatar, '..')) {
+        if ($oldAvatar && $oldAvatar !== $newAvatar && str_starts_with($oldAvatar, 'avatars/') && str_contains($oldAvatar, '..') === false) {
             Storage::disk('public')->delete($oldAvatar);
         }
 
         return back()->with('success', 'Your profile has been updated.');
+    }
+
+    public function updateNotificationPreferences(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['sometimes', 'array'],
+            'email.bill_reminders' => ['sometimes', 'boolean'],
+            'email.budget_alerts' => ['sometimes', 'boolean'],
+            'email.recurring_processing' => ['sometimes', 'boolean'],
+            'email.account_security' => ['sometimes', 'boolean'],
+        ]);
+
+        $request->user()->forceFill([
+            'notification_preferences' => [
+                'email' => [
+                    'bill_reminders' => $request->boolean('email.bill_reminders'),
+                    'budget_alerts' => $request->boolean('email.budget_alerts'),
+                    'recurring_processing' => $request->boolean('email.recurring_processing'),
+                    'account_security' => $request->boolean('email.account_security'),
+                ],
+            ],
+        ])->save();
+
+        return back()->with('success', 'Your notification delivery preferences have been saved.');
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -114,6 +147,7 @@ class AccountSettingsController extends Controller
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('login')->with('success', 'Your account has been deactivated. Contact support if you want to reactivate it.');
     }
 
@@ -138,7 +172,7 @@ class AccountSettingsController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        if ($avatar && str_starts_with($avatar, 'avatars/') && !str_contains($avatar, '..')) {
+        if ($avatar && str_starts_with($avatar, 'avatars/') && str_contains($avatar, '..') === false) {
             Storage::disk('public')->delete($avatar);
         }
 
