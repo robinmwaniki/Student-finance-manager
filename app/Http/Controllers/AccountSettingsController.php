@@ -16,6 +16,7 @@ class AccountSettingsController extends Controller
     public function profile(Request $request): View
     {
         $user = $request->user();
+
         return view('profile.show', ['user' => $user, 'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null]);
     }
 
