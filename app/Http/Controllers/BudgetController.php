@@ -73,7 +73,7 @@ class BudgetController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $this->validatedBudget($request);
         $token = $data['submission_token'];
@@ -81,7 +81,8 @@ class BudgetController extends Controller
         $data['budget_month'] = CarbonImmutable::parse($data['date'])->format('Y-m');
 
         try {
-            $request->user()->budgets()->firstOrCreate(['submission_token' => $token], $data);
+            $budget = $request->user()->budgets()->firstOrCreate(['submission_token' => $token], $data);
+            $alerts->reconcileBudget($budget->id);
         } catch (QueryException $exception) {
             if (! $this->isUniqueViolation($exception)) {
                 throw $exception;
@@ -93,7 +94,7 @@ class BudgetController extends Controller
         return redirect()->route('budgets.index', ['month' => $data['budget_month']])->with('success', 'Monthly budget saved.');
     }
 
-    public function update(Request $request, int $budget): RedirectResponse
+    public function update(Request $request, int $budget, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $this->validatedBudget($request, $budget);
         $version = (int) $data['lock_version'];
@@ -101,7 +102,7 @@ class BudgetController extends Controller
         $data['budget_month'] = CarbonImmutable::parse($data['date'])->format('Y-m');
 
         $user = $request->user();
-        $user->budgets()->whereKey($budget)->firstOrFail();
+        $record = $user->budgets()->whereKey($budget)->firstOrFail();
 
         try {
             $updated = $user->budgets()->whereKey($budget)->where('lock_version', $version)
@@ -115,11 +116,12 @@ class BudgetController extends Controller
         }
 
         abort_unless($updated === 1, 409, 'This budget changed after you opened it. Refresh and try again.');
+        $alerts->reconcileBudget($record->id);
 
         return redirect()->route('budgets.index', ['month' => $data['budget_month']])->with('success', 'Monthly budget updated.');
     }
 
-    public function destroy(Request $request, int $budget): RedirectResponse
+    public function destroy(Request $request, int $budget, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
         $user = $request->user();
@@ -127,11 +129,12 @@ class BudgetController extends Controller
         $deleted = $user->budgets()->whereKey($budget)->where('lock_version', (int) $data['lock_version'])->delete();
 
         abort_unless($deleted === 1, 409, 'This budget changed after you opened it. Refresh before deleting it.');
+        $alerts->removeForBudget($record->id, (int) $user->id);
 
         return redirect()->route('budgets.index', ['month' => $record->budget_month])->with('success', 'Budget deleted.');
     }
 
-    public function copy(Request $request): RedirectResponse
+    public function copy(Request $request, BudgetThresholdAlertService $alerts): RedirectResponse
     {
         $data = $request->validate([
             'from_month' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
@@ -156,8 +159,10 @@ class BudgetController extends Controller
         }
 
         try {
-            $copied = DB::transaction(function () use ($user, $source, $target, $data): int {
+            $copyResult = DB::transaction(function () use ($user, $source, $target, $data): array {
+                $removedIds = [];
                 if ($data['strategy'] === 'replace') {
+                    $removedIds = $user->budgets()->where('budget_month', $data['to_month'])->pluck('id')->all();
                     $user->budgets()->where('budget_month', $data['to_month'])->delete();
                 }
 
@@ -173,11 +178,12 @@ class BudgetController extends Controller
                         'limit_amount' => $budget->limit_amount,
                         'date' => $data['to_month'].'-01',
                         'budget_month' => $data['to_month'],
+                        'alert_thresholds' => $budget->alert_thresholds ?? [50, 80, 100],
                     ]);
                     $count++;
                 }
 
-                return $count;
+                return ['copied' => $count, 'removed_ids' => $removedIds];
             });
         } catch (QueryException $exception) {
             if (! $this->isUniqueViolation($exception)) {
@@ -188,6 +194,13 @@ class BudgetController extends Controller
                 ->withErrors(['copy' => 'The target month changed while copying. Refresh the budgets and retry.']);
         }
 
+        foreach ($copyResult['removed_ids'] as $removedId) {
+            $alerts->removeForBudget((int) $removedId, (int) $user->id);
+        }
+        $user->budgets()->where('budget_month', $data['to_month'])->orderBy('id')->pluck('id')
+            ->each(fn (int $id) => $alerts->reconcileBudget($id));
+        $copied = $copyResult['copied'];
+
         $message = $data['strategy'] === 'replace'
             ? "Replaced the target month's budgets with {$copied} copied categories."
             : "Copied {$copied} budget categories.".($conflicts->isNotEmpty() ? ' Existing categories were skipped: '.$conflicts->implode(', ').'.' : '');
@@ -197,13 +210,27 @@ class BudgetController extends Controller
 
     private function validatedBudget(Request $request, ?int $ignoreId = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'submission_token' => [$ignoreId === null ? 'required' : 'nullable', 'uuid'],
             'lock_version' => [$ignoreId === null ? 'nullable' : 'required', 'integer', 'min:0'],
             'category' => ['required', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'date' => ['required', 'date'],
+            'alert_thresholds' => ['nullable', 'string', 'max:32', 'regex:/^\\s*\\d{1,3}(?:\\s*,\\s*\\d{1,3}){0,4}\\s*$/'],
         ]);
+
+        $thresholds = isset($data['alert_thresholds'])
+            ? array_map('intval', explode(',', $data['alert_thresholds']))
+            : [50, 80, 100];
+        if (count(array_unique($thresholds)) !== count($thresholds) || min($thresholds) < 1 || max($thresholds) > 500) {
+            throw ValidationException::withMessages([
+                'alert_thresholds' => 'Choose up to five unique thresholds between 1% and 500%, separated by commas.',
+            ]);
+        }
+
+        $data['alert_thresholds'] = $thresholds;
+
+        return $data;
     }
 
     private function toCents(string $amount): int
