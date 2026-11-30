@@ -9,7 +9,7 @@ class Income extends Model
 {
     protected $table = 'income';
 
-    protected $fillable = ['user_id', 'wallet_id', 'amount', 'source', 'transaction_date', 'tag', 'submission_token'];
+    protected $fillable = ['user_id', 'wallet_id', 'category_id', 'category', 'amount', 'source', 'transaction_date', 'tag', 'submission_token'];
 
     protected function casts(): array
     {
@@ -36,5 +36,10 @@ class Income extends Model
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
+    }
+
+    public function transactionCategory(): BelongsTo
+    {
+        return $this->belongsTo(TransactionCategory::class, 'category_id');
     }
 }
