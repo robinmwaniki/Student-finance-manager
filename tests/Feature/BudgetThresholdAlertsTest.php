@@ -224,6 +224,7 @@ class BudgetThresholdAlertsTest extends TestCase
 
         $this->assertDatabaseCount('user_notifications', 3);
     }
+
     private function makeUser(?string $email = null): User
     {
         return User::create([
