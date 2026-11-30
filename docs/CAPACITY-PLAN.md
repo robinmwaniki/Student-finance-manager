@@ -169,3 +169,41 @@ The following are proposed gates to agree before formal capacity sign-off; they 
 3. Add baseline metrics and capture a low-load profile.
 4. Fix measured bottlenecks in isolated, issue-sized changes.
 5. Repeat staged tests and publish evidence after each material change.
+
+
+## Database query-plan audit (read-only)
+
+The repository audit identifies the following high-traffic query families. This is a source-level inventory, not a measured query-plan result. Do not add indexes solely from this table; first capture plans and timings against representative synthetic staging data.
+
+| Query family | Query shape in application | Existing index coverage from migrations | Evidence still required |
+| --- | --- | --- | --- |
+| Dashboard monthly income/expense/savings | Per-user date range, grouped by calendar month, summed by amount | `(user_id, transaction_date)` on each transaction table | Rows scanned vs returned, buffer reads, execution time at realistic history cardinality |
+| Dashboard daily chart series | Per-user date range, grouped by day | `(user_id, transaction_date)` on each transaction table | Whether the date-range index is selected and whether aggregation dominates |
+| Dashboard expense categories | Per-user expense date range, grouped by category | `(user_id, transaction_date)` and `(user_id, category)` | Whether either index helps the date-range/grouping shape; compare buffers and sort/hash aggregate cost |
+| Dashboard monthly budgets | Per-user budget-month range, grouped by month | `(user_id, budget_month)` | Rows scanned, aggregate cost and realistic number of monthly categories |
+| Expense/income history | Per-user transaction-date range, ordered newest first, paginated | `(user_id, transaction_date)` | Page query and paginator count query separately; inspect tie-break sorting and deep-page behavior |
+| Wallet transaction history | Per-user wallet/date filters and transfer-date ordering | Wallet/date indexes and `(user_id, transfer_date)` | Verify actual relation queries and wallet-count subqueries under realistic wallet/ledger sizes |
+| Recurring schedule scan | Active due schedules ordered and processed in bounded keyset batches | `(user_id, active, next_due)` plus recurring processing indexes/constraints | Inspect the exact due-schedule query, keyset continuation, lock wait and rows visited per batch |
+
+### Capturing plans safely
+
+Use a disposable or isolated staging database restored from schema plus generated synthetic records. Do not run load tests, write workloads, or destructive operations against production or a shared environment. Use the same PostgreSQL major version and materially similar schema/index definitions as the target deployment.
+
+1. Record the application commit SHA, PostgreSQL version, migration status, table row counts, data-generation profile and relevant database settings.
+2. Obtain the exact SQL and bound values from the application query log in staging. Redact credentials and all personal/financial values from captured artifacts.
+3. Run plain `EXPLAIN (FORMAT JSON, COSTS, VERBOSE)` first. This plans the query without executing it.
+4. Only run `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` on bounded, read-only SELECT statements in isolated staging after confirming the query cannot invoke side effects and the dataset is synthetic. Record warm-cache and cold-cache context; do not compare unlike runs.
+5. Capture both the page query and paginator count query. For aggregate dashboards, capture each aggregate independently.
+6. Repeat each plan at small, representative and larger synthetic cardinalities. Record planning time, execution time (when ANALYZE is used), estimated vs actual rows, node type, index conditions, rows removed by filter, shared buffer hits/reads, sort method and temporary I/O.
+7. Change one index or query shape at a time in a feature branch. Compare before/after plans and timings, run the full Laravel/PostgreSQL test suite, and check write overhead and index storage before proposing the migration.
+
+### Plan interpretation and acceptance
+
+- A sequential scan is not automatically a defect. It can be optimal for small tables or queries returning a large fraction of rows.
+- Investigate large estimate/actual row-count divergence, unexpectedly high rows removed by filter, repeated large sorts, temporary-file spills, excessive heap fetches, and high buffer reads relative to returned rows.
+- Prefer indexes matching actual equality predicates, range predicates and ordering. Avoid speculative overlapping indexes; every index adds write amplification, storage and maintenance cost.
+- Preserve tenant isolation: every user-facing financial query must remain scoped to the authenticated user's records. Any query rewrite must retain ownership constraints and financial transaction semantics.
+- Do not claim a query is optimized until the before/after plans and representative measurements are attached to the PR or a sanitized capacity report.
+- No production EXPLAIN ANALYZE, migration, index creation, or load test is authorized by this guide.
+
+The first implementation audit found the dashboard already uses grouped database aggregates rather than hydrating every transaction, and the transaction tables have per-user/date indexes. The expense category breakdown and the pagination/count paths are candidates to measure, not proven bottlenecks. Actual query-plan evidence remains an open acceptance item for issue #71.
