@@ -66,7 +66,7 @@ class DeliverUserNotificationEmail implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        $deliveryId = DB::table('notification_deliveries')->insertOrIgnore([
+        DB::table('notification_deliveries')->insertOrIgnore([
             'user_notification_id' => $notification->id,
             'user_id' => $user->id,
             'channel' => 'email',
