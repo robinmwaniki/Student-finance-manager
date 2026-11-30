@@ -16,7 +16,7 @@ class TransactionTag extends Model
 
     protected function casts(): array
     {
-        return ['archived_at' => 'datetime'];
+        return ['archived_at' => 'datetime', 'lock_version' => 'integer'];
     }
 
     public function user(): BelongsTo
