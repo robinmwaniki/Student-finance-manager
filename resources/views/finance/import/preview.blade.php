@@ -10,7 +10,7 @@
 </div>
 <div class="card">
     <h2 class="section-heading">Review and categorise your transactions</h2>
-    <p class="muted" style="font-size:12px">Nothing has been saved yet. Check the date, description, type and amount. Expense categories can be mapped to an existing category or kept as a new category.</p>
+    <p class="muted" style="font-size:12px">Nothing has been saved yet. Check the date, description, type and amount. Income and expense categories can be mapped to an existing category or kept as a new category.</p>
     @if($unmatchedCategories->isNotEmpty())
         <div class="alert alert-error" role="alert"><strong>Unmatched categories need review.</strong> These imported labels are not in your category list: {{ $unmatchedCategories->join(', ') }}. Choose an existing category or explicitly confirm that each unmatched label should become a new category.</div>
     @endif
@@ -23,18 +23,16 @@
             <td>{{ $row['date'] }}</td>
             <td>{{ $row['description'] }}</td>
             <td>
-                @if($row['type'] === 'expense')
-                    <select name="categories[{{ $index }}]" aria-label="Category for {{ $row['description'] }}" style="min-width:145px;max-width:190px">
-                        @if(!in_array($row['category'], $categories, true))
-                            <option value="{{ $row['category'] }}" selected>Keep imported label: {{ $row['category'] }}</option>
-                        @endif
-                        @foreach($categories as $category)
-                            <option value="{{ $category }}" @selected($row['category'] === $category)>{{ $category }}</option>
-                        @endforeach
-                    </select>
-                @else
-                    —
-                @endif
+                @php($rowCategories = $row['type'] === 'income' ? $incomeCategories : $expenseCategories)
+                <select name="categories[{{ $index }}]" aria-label="Category for {{ $row['description'] }}" style="min-width:145px;max-width:190px">
+                    <option value="" @selected(trim($row['category'] ?? '') === '')>No category</option>
+                    @if(trim($row['category'] ?? '') !== '' && !in_array($row['category'], $rowCategories, true))
+                        <option value="{{ $row['category'] }}" selected>Keep imported label: {{ $row['category'] }}</option>
+                    @endif
+                    @foreach($rowCategories as $category)
+                        <option value="{{ $category }}" @selected(($row['category'] ?? '') === $category)>{{ $category }}</option>
+                    @endforeach
+                </select>
             </td>
             <td>{{ $row['tag'] ?: '—' }}</td>
             <td class="amount">KES {{ number_format((float) $row['amount'], 2) }}</td>
