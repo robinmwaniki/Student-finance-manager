@@ -201,7 +201,7 @@ class DashboardAnalyticsTest extends TestCase
                     && $activity->first()['label'] === 'Daily expense 10'
                     && $activity->last()['label'] === 'Emergency'
                     && ! $activity->contains(fn (array $item): bool => $item['label'] === 'Private salary')
-                    && $activity->every(fn (array $item): bool => $item['date'] instanceof \\Carbon\\CarbonImmutable);
+                    && $activity->every(fn (array $item): bool => $item['date'] instanceof \Carbon\CarbonImmutable);
             });
 
         $this->assertCount(1, $activityQueries, 'Recent activity should be fetched using one bounded UNION ALL query.');
