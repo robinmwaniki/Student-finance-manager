@@ -87,6 +87,37 @@ class WalletManagementTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
     }
 
+    public function test_replaying_the_same_transfer_submission_token_does_not_duplicate_the_transfer(): void
+    {
+        $user = $this->makeUser();
+        $from = $user->wallets()->where('is_default', true)->firstOrFail();
+        $from->update(['opening_balance' => '1000.00']);
+        $to = $user->wallets()->create([
+            'name' => 'M-Pesa',
+            'type' => 'mpesa',
+            'currency' => 'KES',
+            'opening_balance' => '0.00',
+            'is_default' => false,
+        ]);
+        $payload = [
+            'submission_token' => (string) Str::uuid(),
+            'from_wallet_id' => $from->id,
+            'to_wallet_id' => $to->id,
+            'amount' => '250.00',
+            'transfer_date' => now()->toDateString(),
+            'note' => 'Retry-safe transfer',
+        ];
+
+        $this->actingAs($user)->post(route('wallets.transfers.store'), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('wallets.transfers.store'), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('wallet_transfers', 1);
+        $this->assertSame('750.00', $from->fresh()->balance);
+        $this->assertSame('250.00', $to->fresh()->balance);
+    }
+
     public function test_transfer_is_rejected_when_source_wallet_has_insufficient_funds(): void
     {
         $user = $this->makeUser();
