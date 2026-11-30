@@ -44,6 +44,8 @@ class NotificationDeliveryPreferencesTest extends TestCase
             'email' => ['budget_alerts' => '1'],
         ])->assertRedirect();
 
+        $this->flushSession();
+
         $this->actingAs($other)->get(route('settings.index'))
             ->assertOk()
             ->assertDontSee($owner->email);
@@ -127,10 +129,19 @@ class NotificationDeliveryPreferencesTest extends TestCase
         static $counter = 0;
         $counter++;
 
-        return User::create(array_merge([
+        $emailVerifiedAt = $overrides['email_verified_at'] ?? null;
+        unset($overrides['email_verified_at']);
+
+        $user = User::create(array_merge([
             'fullname' => 'Notification User',
             'email' => 'notification-'.$counter.'-'.uniqid().'@example.test',
             'password' => 'StrongPassword123',
         ], $overrides));
+
+        if ($emailVerifiedAt) {
+            $user->forceFill(['email_verified_at' => $emailVerifiedAt])->save();
+        }
+
+        return $user;
     }
 }
