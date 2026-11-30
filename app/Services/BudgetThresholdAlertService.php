@@ -14,7 +14,7 @@ class BudgetThresholdAlertService
         return DB::transaction(function () use ($budgetId): int {
             $budget = Budget::query()->whereKey($budgetId)->lockForUpdate()->first();
 
-            if (! $budget) {
+            if (!$budget) {
                 return 0;
             }
 
@@ -42,7 +42,7 @@ class BudgetThresholdAlertService
 
                 $key = "budget-threshold:{$budget->id}:{$budget->budget_month}:{$threshold}";
                 $activeKeys[] = $key;
-                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: KES ".number_format($spentCents / 100, 2)."; limit: KES ".number_format($budgetCents / 100, 2).'.';
+                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: KES ".number_format($spentCents / 100, 2).'; limit: KES '.number_format($budgetCents / 100, 2).'.';
                 $notification = UserNotification::query()->firstOrCreate(
                     ['user_id' => $budget->user_id, 'deduplication_key' => $key],
                     [
