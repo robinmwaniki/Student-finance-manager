@@ -2,24 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\TransactionCategory;
-use App\Models\TransactionTag;
+use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TransactionTaxonomyController extends Controller
 {
-    private const DEFAULT_CATEGORIES = [
-        'expense' => ['Food & Groceries', 'Transport', 'Housing', 'Utilities', 'Airtime & Data', 'Health', 'Education', 'Entertainment', 'Shopping', 'Debt & Loans', 'Other'],
-        'income' => ['Salary', 'Business', 'Allowance', 'Gift', 'Investment', 'Other'],
-    ];
-
-    public function index(Request $request): View
+    public function index(Request $request, TransactionTaxonomyService $taxonomy): View
     {
-        $this->ensureDefaults($request);
+        $taxonomy->ensureDefaults($request->user());
 
         return view('finance.categories.index', [
             'categories' => $request->user()->transactionCategories()->orderBy('type')->orderBy('name')->get(),
@@ -38,6 +31,10 @@ class TransactionTaxonomyController extends Controller
 
         $name = Str::squish($data['name']);
         $normalized = Str::lower($name);
+        if ($request->user()->transactionCategories()->where('type', $data['type'])->where('normalized_name', $normalized)->exists()) {
+            return back()->withErrors(['name' => 'A category with this name already exists for this transaction type.'])->withInput();
+        }
+
         $request->user()->transactionCategories()->create([
             'type' => $data['type'],
             'name' => $name,
@@ -53,12 +50,17 @@ class TransactionTaxonomyController extends Controller
     {
         $record = $request->user()->transactionCategories()->whereKey($category)->firstOrFail();
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:50'],
+            'name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/'],
             'color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'icon' => ['nullable', 'string', 'max:32'],
         ]);
 
         $name = Str::squish($data['name']);
+        $normalized = Str::lower($name);
+        if ($request->user()->transactionCategories()->where('type', $record->type)->where('normalized_name', $normalized)->where('id', '!=', $record->id)->exists()) {
+            return back()->withErrors(['name' => 'A category with this name already exists for this transaction type.'])->withInput();
+        }
+
         $record->update([
             'name' => $name,
             'normalized_name' => $normalized,
@@ -81,8 +83,13 @@ class TransactionTaxonomyController extends Controller
 
     public function storeTag(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:50']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/']]);
         $name = Str::squish($data['name']);
+        $normalized = Str::lower($name);
+        if ($request->user()->transactionTags()->where('normalized_name', $normalized)->exists()) {
+            return back()->withErrors(['name' => 'A tag with this name already exists.'])->withInput();
+        }
+
         $request->user()->transactionTags()->create([
             'name' => $name,
             'normalized_name' => $normalized,
@@ -94,9 +101,14 @@ class TransactionTaxonomyController extends Controller
     public function updateTag(Request $request, int $tag): RedirectResponse
     {
         $record = $request->user()->transactionTags()->whereKey($tag)->firstOrFail();
-        $data = $request->validate(['name' => ['required', 'string', 'max:50']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:50', 'not_regex:/^\\s*$/']]);
         $name = Str::squish($data['name']);
-        $record->update(['name' => $name, 'normalized_name' => Str::lower($name)]);
+        $normalized = Str::lower($name);
+        if ($request->user()->transactionTags()->where('normalized_name', $normalized)->where('id', '!=', $record->id)->exists()) {
+            return back()->withErrors(['name' => 'A tag with this name already exists.'])->withInput();
+        }
+
+        $record->update(['name' => $name, 'normalized_name' => $normalized]);
 
         return back()->with('success', 'Tag updated. Existing transaction labels are unchanged.');
     }
@@ -110,5 +122,4 @@ class TransactionTaxonomyController extends Controller
 
         return back()->with('success', 'Tag archived. Existing transaction history was preserved.');
     }
-
 }
