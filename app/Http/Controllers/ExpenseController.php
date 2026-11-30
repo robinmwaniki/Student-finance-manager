@@ -6,6 +6,7 @@ use App\Services\CurrencyRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -19,15 +20,24 @@ class ExpenseController extends Controller
         $start = $month.'-01';
         $end = now()->parse($start)->endOfMonth()->toDateString();
 
-        $records = $request->user()->expenses()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->latest('transaction_date')
-            ->paginate(15)
-            ->withQueryString();
+        $query = $request->user()->expenses()
+            ->whereBetween('transaction_date', [$start, $end]);
 
-        $total = $request->user()->expenses()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->sum('amount');
+        // Fetch the exact paginator count and monthly total in one aggregate
+        // query, then retrieve only the requested page of transaction rows.
+        $summary = (clone $query)
+            ->selectRaw('COUNT(*) AS record_count, COALESCE(SUM(amount), 0) AS total')
+            ->first();
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $perPage = 15;
+        $records = new LengthAwarePaginator(
+            (clone $query)->latest('transaction_date')->forPage($page, $perPage)->get(),
+            (int) $summary->record_count,
+            $perPage,
+            $page,
+            ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()],
+        );
+        $total = $summary->total;
 
         return view('finance.expenses.index', [
             'records' => $records,
