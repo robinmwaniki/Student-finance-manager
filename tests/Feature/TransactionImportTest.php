@@ -16,7 +16,7 @@ class TransactionImportTest extends TestCase
         $user = $this->makeUser();
         $csv = implode("\n", [
             'type,date,description,amount,category,tag',
-            'income,2026-11-01,Part-time work,15000.00,,Work',
+            'income,2026-11-01,Part-time work,15000.00,Scholarship,Work',
             'expense,2026-11-02,Groceries,1250.50,Food,Home',
         ]);
 
@@ -29,15 +29,16 @@ class TransactionImportTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
 
         $previewUrl = $response->headers->get('Location');
-        $this->get($previewUrl)->assertOk()->assertSee('Part-time work')->assertSee('Groceries');
+        $this->get($previewUrl)->assertOk()->assertSee('Part-time work')->assertSee('Groceries')->assertSee('Scholarship');
 
         $this->post($previewUrl.'/confirm', [
-            'categories' => [1 => 'Food'],
+            'categories' => [0 => 'Scholarship', 1 => 'Food'],
             'confirm_unmatched_categories' => '1',
         ])->assertRedirect(route('dashboard'));
         $this->assertDatabaseHas('income', [
             'user_id' => $user->id,
             'source' => 'Part-time work',
+            'category' => 'Scholarship',
             'amount' => '15000.00',
         ]);
         $this->assertDatabaseHas('expenses', [
