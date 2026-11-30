@@ -233,5 +233,4 @@ class BudgetThresholdAlertsTest extends TestCase
             'password' => 'StrongPassword123',
         ]);
     }
-
 }
