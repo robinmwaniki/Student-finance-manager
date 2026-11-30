@@ -108,7 +108,7 @@ class TransactionTaxonomyController extends Controller
             return back()->withErrors(['name' => 'A tag with this name already exists.'])->withInput();
         }
 
-        $record->update(['name' => $name, 'normalized_name' => $normalized]);
+        $updated = $request->user()->transactionTags()\n            ->whereKey($record->id)\n            ->where('lock_version', (int) $data['lock_version'])\n            ->update([\n                'name' => $name,\n                'normalized_name' => $normalized,\n                'lock_version' => DB::raw('lock_version + 1'),\n            ]);\n        abort_unless($updated === 1, 409, 'This tag changed after you opened it. Refresh the page and apply your changes again.');
 
         return back()->with('success', 'Tag updated. Existing transaction labels are unchanged.');
     }
