@@ -44,9 +44,10 @@ class DashboardController extends Controller
         }
 
         $daysInMonth = $monthStart->daysInMonth;
-        $dailyIncome = $this->dailySeries($user->income(), $monthStart, $monthEnd, $daysInMonth);
-        $dailyExpenses = $this->dailySeries($user->expenses(), $monthStart, $monthEnd, $daysInMonth);
-        $dailySavings = $this->dailySeries($user->savings(), $monthStart, $monthEnd, $daysInMonth);
+        $dailySeries = $this->dailySeries($user, $monthStart, $monthEnd, $daysInMonth);
+        $dailyIncome = $dailySeries['income'];
+        $dailyExpenses = $dailySeries['expenses'];
+        $dailySavings = $dailySeries['savings'];
 
         $categoryBreakdown = $user->expenses()
             ->whereBetween('transaction_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
@@ -110,22 +111,38 @@ class DashboardController extends Controller
     }
 
     /**
-     * Aggregate chart values in the database so the dashboard hydrates at most
-     * one row per calendar day instead of every financial transaction.
+     * Aggregate all three chart streams in one bounded UNION ALL query. The
+     * result contains at most one row per day and metric for the selected month.
      */
-    private function dailySeries($query, CarbonImmutable $start, CarbonImmutable $end, int $daysInMonth): array
+    private function dailySeries($user, CarbonImmutable $start, CarbonImmutable $end, int $daysInMonth): array
     {
-        $series = array_fill(0, $daysInMonth, 0.0);
+        $series = [
+            'income' => array_fill(0, $daysInMonth, 0.0),
+            'expenses' => array_fill(0, $daysInMonth, 0.0),
+            'savings' => array_fill(0, $daysInMonth, 0.0),
+        ];
 
-        $dailyTotals = $query
-            ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw('EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total')
-            ->groupByRaw('EXTRACT(DAY FROM transaction_date)')
-            ->orderByRaw('EXTRACT(DAY FROM transaction_date)')
+        $from = $start->toDateString();
+        $to = $end->toDateString();
+        $income = $user->income()
+            ->whereBetween('transaction_date', [$from, $to])
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'income' AS metric")
+            ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
+        $expenses = $user->expenses()
+            ->whereBetween('transaction_date', [$from, $to])
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'expenses' AS metric")
+            ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
+        $savings = $user->savings()
+            ->whereBetween('transaction_date', [$from, $to])
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'savings' AS metric")
+            ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
+
+        $dailyTotals = DB::query()
+            ->fromSub($income->unionAll($expenses)->unionAll($savings), 'daily_activity')
             ->get();
 
         foreach ($dailyTotals as $dailyTotal) {
-            $series[(int) $dailyTotal->day - 1] = (float) $dailyTotal->total;
+            $series[$dailyTotal->metric][(int) $dailyTotal->day - 1] = (float) $dailyTotal->total;
         }
 
         return $series;

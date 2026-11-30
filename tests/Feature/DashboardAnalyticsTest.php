@@ -190,7 +190,7 @@ class DashboardAnalyticsTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))->assertOk();
 
-        $this->assertCount(3, $groupedDailyQueries, 'Income, expense and savings charts should each use one grouped daily aggregate.');
+        $this->assertCount(1, $groupedDailyQueries, 'Income, expense and savings charts should share one grouped UNION ALL aggregate query.');
         $this->assertCount(1, $categoryQueries, 'The selected-month expense category breakdown should use one grouped aggregate.');
     }
 
