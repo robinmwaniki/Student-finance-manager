@@ -61,6 +61,32 @@ class FinancialReportsTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $response->streamedContent());
     }
 
+    public function test_csv_export_escapes_formula_leading_expense_and_budget_categories(): void
+    {
+        $user = $this->makeUser();
+        $user->expenses()->create([
+            'category' => "\t=HYPERLINK(\"https://bad.test\")",
+            'amount' => '10.00',
+            'transaction_date' => '2026-11-05',
+        ]);
+        $user->budgets()->create([
+            'category' => ' +SUM(1,1)',
+            'amount' => '100.00',
+            'budget_month' => '2026-11',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.csv', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-19',
+        ]));
+
+        $response->assertOk();
+        $csv = $response->streamedContent();
+
+        $this->assertStringContainsString("'\t=HYPERLINK", $csv);
+        $this->assertStringContainsString("' +SUM", $csv);
+    }
+
     public function test_pdf_export_returns_a_pdf_document(): void
     {
         $user = $this->makeUser();
