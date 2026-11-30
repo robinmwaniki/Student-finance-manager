@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Observers;
+
+use App\Models\AuditEvent;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+
+class FinancialAuditObserver
+{
+    private const TRACKED_FIELDS = [
+        'amount',
+        'category',
+        'source',
+        'transaction_date',
+        'wallet_id',
+        'from_wallet_id',
+        'to_wallet_id',
+        'transfer_date',
+        'currency',
+        'original_currency',
+        'goal_id',
+        'budget_month',
+        'is_default',
+    ];
+
+    public function created(Model $model): void
+    {
+        $this->record($model, 'created', array_keys($model->getAttributes()));
+    }
+
+    public function updated(Model $model): void
+    {
+        $this->record($model, 'updated', array_keys($model->getChanges()));
+    }
+
+    public function deleted(Model $model): void
+    {
+        $this->record($model, 'deleted', []);
+    }
+
+    /**
+     * Store field names only. Never persist financial values or request payloads.
+     *
+     * The observer runs on the same database connection and transaction as the
+     * model write, so a rollback also removes its audit event.
+     *
+     * @param  array<int, string>  $fields
+     */
+    private function record(Model $model, string $action, array $fields): void
+    {
+        $ownerId = $model->getAttribute('user_id');
+
+        if ($ownerId === null) {
+            return;
+        }
+
+        $changedFields = array_values(array_intersect(
+            self::TRACKED_FIELDS,
+            array_unique($fields),
+        ));
+
+        if ($action === 'updated' && $changedFields === []) {
+            return;
+        }
+
+        $request = app()->bound('request') ? request() : null;
+
+        AuditEvent::query()->create([
+            'user_id' => $ownerId,
+            'actor_id' => Auth::id(),
+            'action' => $action,
+            'subject_type' => class_basename($model),
+            'subject_id' => (string) $model->getKey(),
+            'changed_fields' => $changedFields,
+            'request_id' => $request?->attributes->get('request_id'),
+        ]);
+    }
+}

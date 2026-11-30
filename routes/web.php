@@ -145,3 +145,5 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::delete('/recurring/{recurring}', [RecurringTransactionController::class, 'destroy'])->whereNumber('recurring')->name('recurring.destroy');
     Route::post('/recurring/process', [RecurringTransactionController::class, 'process'])->middleware('throttle:10,1')->name('recurring.process');
 });
+
+require __DIR__.'/audit.php';

@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Expense;
+use App\Models\Income;
+use App\Models\WalletTransfer;
+use App\Observers\FinancialAuditObserver;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Expense::observe(FinancialAuditObserver::class);
+        Income::observe(FinancialAuditObserver::class);
+        WalletTransfer::observe(FinancialAuditObserver::class);
+
         DB::listen(function (QueryExecuted $query): void {
             $threshold = (float) config('performance.slow_database_query_threshold_ms', 500);
 

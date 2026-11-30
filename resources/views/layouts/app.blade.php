@@ -93,6 +93,7 @@ body[data-theme="dark"] #offline-sync-panel{background:#142035!important;border-
 <a class="nav-link {{ request()->routeIs('wallets.*') ? 'active' : '' }}" href="{{ route('wallets.index') }}"><span class="nav-icon">▣</span>Wallets</a>
 <a class="nav-link {{ request()->routeIs('imports.*') ? 'active' : '' }}" href="{{ route('imports.index') }}"><span class="nav-icon">⇧</span>Import transactions</a>
 <a class="nav-link {{ request()->routeIs('categories.*', 'tags.*') ? 'active' : '' }}" href="{{ route('categories.index') }}"><span class="nav-icon">◈</span>Categories & tags</a>
+<a class="nav-link {{ request()->routeIs('activity.*') ? 'active' : '' }}" href="{{ route('activity.index') }}"><span class="nav-icon">◷</span>Account activity</a>
 <a class="nav-link {{ request()->routeIs('expense-capture.*') ? 'active' : '' }}" href="{{ route('expense-capture.index') }}"><span class="nav-icon">⌁</span>Capture</a>
 <a class="nav-link {{ request()->routeIs('budgets.*') ? 'active' : '' }}" href="{{ route('budgets.index') }}"><span class="nav-icon">▥</span>Budgets</a>
 <a class="nav-link {{ request()->routeIs('savings.*') ? 'active' : '' }}" href="{{ route('savings.index') }}"><span class="nav-icon">◎</span>Savings</a>

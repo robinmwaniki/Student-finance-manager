@@ -115,3 +115,17 @@ These are future possibilities, not promises that every item will be included. E
 - Category and tag records are archived rather than hard-deleted. Archived entries are excluded from new-entry suggestions; existing transaction text remains readable.
 - CSV imports remain preview-first. Unmatched expense category labels are identified, and the user must explicitly confirm before importing or map them to an active category. No records are written during preview.
 - Categories, tags, transaction writes and import mappings are always resolved through the authenticated user's relationship; client-supplied foreign keys are not trusted.
+
+## Audit trail and financial change history
+
+Important financial record changes are written to the `audit_events` table by the financial model observer. The initial coverage includes expense, income and wallet-transfer create, update and delete events.
+
+Audit rows are stored in the same database transaction as the corresponding model write. A rollback therefore removes the associated audit event. Each row is scoped to its owning user; the authenticated activity page queries only that user's events.
+
+The audit payload is intentionally data-minimised:
+- It records the action, record type and identifier, actor (when authenticated), timestamp, request correlation ID and an allowlisted list of changed field names.
+- It does not store old/new values, amounts, descriptions, raw request bodies, M-Pesa messages, receipt contents, passwords, session tokens, webhook secrets or API credentials.
+- The activity page is read-only and displays the field names only.
+- Deleting an account cascades its owned audit history; deleting an actor account nulls the actor reference on other users' events.
+
+The current implementation uses a small first-party observer rather than a third-party activity-log package, avoiding an additional runtime dependency. When adding coverage for another financial model, verify its owner key and transaction boundaries first, add only safe field names to the observer allowlist, and include privacy, rollback and ownership tests. Bulk query updates/deletes bypass Eloquent model events and must not be treated as audited operations unless explicitly routed through an audited action/service.
