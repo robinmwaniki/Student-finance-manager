@@ -223,7 +223,7 @@ class TransactionImportTest extends TestCase
     }
 
     /**
-     * @param array<int, array<int, string>> $rows
+     * @param  array<int, array<int, string>>  $rows
      */
     private function makeXlsxWorkbook(array $rows, bool $includeFormula = false): string
     {
