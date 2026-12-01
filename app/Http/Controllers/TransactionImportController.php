@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\BankStatementCsvParser;
+use App\Services\BankStatementXlsxParser;
 use App\Services\MpesaSmsParser;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
@@ -20,16 +21,18 @@ class TransactionImportController extends Controller
         return view('finance.import.index');
     }
 
-    public function preview(Request $request, MpesaSmsParser $parser, BankStatementCsvParser $csvParser): RedirectResponse
+    public function preview(Request $request, MpesaSmsParser $parser, BankStatementCsvParser $csvParser, BankStatementXlsxParser $xlsxParser): RedirectResponse
     {
         $request->validate([
-            'file' => ['nullable', 'required_without:mpesa_sms', 'file', 'mimes:csv,txt', 'max:2048'],
+            'file' => ['nullable', 'required_without:mpesa_sms', 'file', 'mimes:csv,txt,xlsx', 'max:2048'],
             'mpesa_sms' => ['nullable', 'required_without:file', 'string', 'max:100000'],
         ]);
 
         $rows = $request->filled('mpesa_sms')
             ? $parser->parseMany($request->string('mpesa_sms')->toString(), $request->user()->id)
-            : $csvParser->parse($request->file('file')->getRealPath());
+            : (strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx'
+                ? $xlsxParser->parse($request->file('file')->getRealPath())
+                : $csvParser->parse($request->file('file')->getRealPath()));
 
         $batch = (string) Str::uuid();
         $request->session()->put(self::SESSION_PREFIX.$batch, [
