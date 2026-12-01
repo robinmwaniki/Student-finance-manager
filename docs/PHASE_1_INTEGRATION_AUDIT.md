@@ -17,7 +17,7 @@
 | Resend | No Resend SDK or dedicated Resend mailer is installed. | Keep provider-neutral. Add a Resend-specific integration only if SMTP-compatible configuration proves insufficient and the provider remains optional. |
 | Sentry / logging | `sentry/sentry-laravel` is already installed. Sentry is disabled without a DSN, PII is disabled, SQL/bindings and sensitive breadcrumbs are disabled, and a redaction hook scrubs event data. Logging has a sensitive-context redactor. | Reuse. Do not add another monitoring package or duplicate Sentry integration. |
 | Financial audit trail | An Eloquent observer records create/update/delete events for observed financial models. It stores allowlisted field names, not before/after values, and events are user-scoped. | Retain this as the existing equivalent; do not add Spatie Activitylog or a duplicate audit table. |
-| Security/account audit events | The current financial observer does not provide a complete trail for authentication and account-security events (for example successful/failed sign-in, password changes, or session/security changes). | Concrete audit-coverage gap. Extend the existing audit-event model/workflow in a focused change; do not introduce a second activity system. |
+| Security/account audit events | The existing audit-event model now records successful sign-in/sign-out, authenticated password changes, password resets and account deactivation. Events contain action names and allowlisted field names only; failed sign-ins are intentionally not tied to arbitrary/guessed accounts. | Reuse the same owner-scoped audit table and activity page. Passwords, reset tokens, session identifiers, IP addresses and request bodies are not stored. Account deletion cascades the user's audit history under the current retention policy, so deletion is not represented as a retained event. |
 
 ## Dependency evaluation
 
@@ -30,7 +30,7 @@ Upstream references:
 ## Verified gaps and follow-up order
 
 1. Add XLSX statement import only, behind the existing preview-and-confirm workflow. Keep CSV and M-PESA SMS paths unchanged.
-2. Extend the existing privacy-safe audit trail to cover account/security events, without storing credentials, tokens, session identifiers or financial payloads.
+2. ~~Extend the existing privacy-safe audit trail to cover account/security events.~~ Completed in the focused account-security audit implementation; failed login attempts and deleted-account retention remain explicit exclusions.
 3. Review financial report arithmetic for decimal-safe aggregation and export formatting; avoid introducing floating-point rounding drift.
 4. Add XLSX export only if the import implementation and user workflow demonstrate a need; otherwise retain CSV/PDF.
 
