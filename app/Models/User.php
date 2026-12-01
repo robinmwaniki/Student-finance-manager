@@ -55,6 +55,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function auditEvents(): HasMany
+    {
+        return $this->hasMany(AuditEvent::class);
+    }
+
     public function wallets(): HasMany
     {
         return $this->hasMany(Wallet::class);
