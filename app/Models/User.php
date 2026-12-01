@@ -60,6 +60,21 @@ class User extends Authenticatable
         return $this->hasMany(AuditEvent::class);
     }
 
+    public function householdMemberships(): HasMany
+    {
+        return $this->hasMany(HouseholdMembership::class);
+    }
+
+    public function ownedHouseholds(): HasMany
+    {
+        return $this->hasMany(Household::class, 'owner_id');
+    }
+
+    public function householdBudgetContributions(): HasMany
+    {
+        return $this->hasMany(HouseholdBudgetContribution::class);
+    }
+
     public function wallets(): HasMany
     {
         return $this->hasMany(Wallet::class);

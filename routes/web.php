@@ -147,3 +147,4 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
 });
 
 require __DIR__.'/audit.php';
+require __DIR__.'/households.php';
