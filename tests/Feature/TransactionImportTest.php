@@ -173,6 +173,100 @@ class TransactionImportTest extends TestCase
         ]);
     }
 
+
+    public function test_valid_xlsx_statement_is_previewed_and_only_imported_after_confirmation(): void
+    {
+        if (! class_exists(\\ZipArchive::class)) {
+            $this->markTestSkipped('ZIP extension is required for XLSX imports.');
+        }
+
+        $user = $this->makeUser();
+        $workbook = $this->makeXlsxWorkbook([
+            ['Transaction Date', 'Details', 'Debit', 'Credit'],
+            ['2026-11-26', 'Naivas Supermarket', '1250.50', ''],
+            ['2026-11-25', 'Salary payment', '', '25000.00'],
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('bank-statement.xlsx', $workbook),
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseCount('income', 0);
+        $this->assertDatabaseCount('expenses', 0);
+        $previewUrl = $response->headers->get('Location');
+        $this->get($previewUrl)->assertOk()->assertSee('Naivas Supermarket')->assertSee('Salary payment');
+
+        $this->post($previewUrl.'/confirm', ['categories' => [0 => 'Shopping']])
+            ->assertRedirect(route('dashboard'));
+        $this->assertDatabaseHas('expenses', ['user_id' => $user->id, 'amount' => '1250.50']);
+        $this->assertDatabaseHas('income', ['user_id' => $user->id, 'amount' => '25000.00']);
+    }
+
+    public function test_xlsx_formula_cells_are_rejected_before_a_preview_is_created(): void
+    {
+        if (! class_exists(\\ZipArchive::class)) {
+            $this->markTestSkipped('ZIP extension is required for XLSX imports.');
+        }
+
+        $user = $this->makeUser();
+        $workbook = $this->makeXlsxWorkbook([
+            ['type', 'date', 'description', 'amount'],
+            ['income', '2026-11-01', 'Salary', '1000'],
+        ], true);
+
+        $this->actingAs($user)->from(route('imports.index'))->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('formula.xlsx', $workbook),
+        ])->assertRedirect(route('imports.index'))->assertSessionHasErrors('file');
+
+        $this->assertDatabaseCount('income', 0);
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
+    /**
+     * @param array<int, array<int, string>> $rows
+     */
+    private function makeXlsxWorkbook(array $rows, bool $includeFormula = false): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sfm-test-xlsx-');
+        $zip = new \\ZipArchive();
+        $zip->open($path, \\ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Statement" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+
+        $column = static function (int $index): string {
+            $letters = '';
+            while ($index >= 0) {
+                $letters = chr(($index % 26) + 65).$letters;
+                $index = intdiv($index, 26) - 1;
+            }
+
+            return $letters;
+        };
+        $sheet = '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+        foreach ($rows as $rowIndex => $values) {
+            $number = $rowIndex + 1;
+            $sheet .= '<row r="'.$number.'">';
+            foreach ($values as $columnIndex => $value) {
+                $reference = $column($columnIndex).$number;
+                if ($includeFormula && $rowIndex === 1 && $columnIndex === 3) {
+                    $sheet .= '<c r="'.$reference.'"><f>SUM(1,2)</f><v>3</v></c>';
+                } else {
+                    $sheet .= '<c r="'.$reference.'" t="inlineStr"><is><t>'.htmlspecialchars($value, ENT_XML1).'</t></is></c>';
+                }
+            }
+            $sheet .= '</row>';
+        }
+        $sheet .= '</sheetData></worksheet>';
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheet);
+        $zip->close();
+        $contents = file_get_contents($path);
+        @unlink($path);
+
+        return $contents === false ? '' : $contents;
+    }
+
     private function makeUser(string $email = 'importer@example.test'): User
     {
         static $counter = 0;
