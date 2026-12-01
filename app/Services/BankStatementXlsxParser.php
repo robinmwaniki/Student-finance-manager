@@ -16,7 +16,7 @@ class BankStatementXlsxParser
 
     public function parse(string $path): array
     {
-        if (! class_exists(ZipArchive::class)) {
+        if (!class_exists(ZipArchive::class)) {
             throw ValidationException::withMessages(['file' => 'XLSX import is unavailable because ZIP support is not installed.']);
         }
 
@@ -37,7 +37,7 @@ class BankStatementXlsxParser
             $sheetPath = $this->firstWorksheetPath($archive);
             $sheetXml = $this->readXml($archive, $sheetPath);
             $sheetData = $sheetXml->xpath('//*[local-name()="sheetData"]');
-            if (! is_array($sheetData) || ! isset($sheetData[0])) {
+            if (!is_array($sheetData) || !isset($sheetData[0])) {
                 throw ValidationException::withMessages(['file' => 'The workbook contains no readable worksheet rows.']);
             }
 
@@ -108,7 +108,7 @@ class BankStatementXlsxParser
         for ($i = 0; $i < $archive->numFiles; $i++) {
             $stat = $archive->statIndex($i);
             $name = $stat['name'] ?? '';
-            if (! is_string($name) || str_contains($name, '\\') || str_starts_with($name, '/') || preg_match('#(^|/)\\.\\.(/|$)#', $name)) {
+            if (!is_string($name) || str_contains($name, '\\') || str_starts_with($name, '/') || preg_match('#(^|/)\\.\\.(/|$)#', $name)) {
                 throw ValidationException::withMessages(['file' => 'The workbook contains an unsafe archive path.']);
             }
             if (str_starts_with(strtolower($name), 'xl/externallinks/') || preg_match('/^xl\\/vbaProject\\.bin$/i', $name)) {
@@ -148,7 +148,7 @@ class BankStatementXlsxParser
     {
         $workbook = $this->readXml($archive, 'xl/workbook.xml');
         $sheets = $workbook->xpath('//*[local-name()="sheets"]/*[local-name()="sheet"]');
-        if (! is_array($sheets) || ! isset($sheets[0])) {
+        if (!is_array($sheets) || !isset($sheets[0])) {
             throw ValidationException::withMessages(['file' => 'The workbook does not contain a worksheet.']);
         }
         $relationshipId = (string) $sheets[0]->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
@@ -173,7 +173,7 @@ class BankStatementXlsxParser
     private function readXml(ZipArchive $archive, string $path): SimpleXMLElement
     {
         $contents = $archive->getFromName($path);
-        if (! is_string($contents) || strlen($contents) > self::MAX_UNCOMPRESSED_BYTES) {
+        if (!is_string($contents) || strlen($contents) > self::MAX_UNCOMPRESSED_BYTES) {
             throw ValidationException::withMessages(['file' => 'The workbook contains a missing or oversized XML document.']);
         }
         $previous = libxml_use_internal_errors(true);
@@ -183,7 +183,7 @@ class BankStatementXlsxParser
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
-        if (! $xml instanceof SimpleXMLElement) {
+        if (!$xml instanceof SimpleXMLElement) {
             throw ValidationException::withMessages(['file' => 'The workbook contains malformed XML.']);
         }
 
@@ -197,7 +197,7 @@ class BankStatementXlsxParser
         $value = isset($valueNodes[0]) ? (string) $valueNodes[0] : '';
         if ($type === 's') {
             $index = filter_var($value, FILTER_VALIDATE_INT);
-            if ($index === false || ! array_key_exists($index, $sharedStrings)) {
+            if ($index === false || !array_key_exists($index, $sharedStrings)) {
                 throw ValidationException::withMessages(['file' => 'The workbook references an invalid shared string.']);
             }
 
