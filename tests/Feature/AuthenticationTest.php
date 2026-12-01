@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\AuditEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -87,6 +89,30 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $this->assertDatabaseHas('audit_events', ['user_id' => $user->id, 'action' => 'signed_out']);
         $this->assertSame(2, AuditEvent::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_password_reset_records_only_a_safe_account_audit_event(): void
+    {
+        $user = User::create([
+            'fullname' => 'Test Student',
+            'email' => 'reset-audit@example.test',
+            'password' => 'StrongPassword123',
+        ]);
+        $token = Password::createToken($user);
+
+        $this->post(route('password.store'), [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'ResetStrongPassword456',
+            'password_confirmation' => 'ResetStrongPassword456',
+        ])->assertRedirect(route('login'))->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('ResetStrongPassword456', $user->fresh()->password));
+        $event = AuditEvent::query()->where('user_id', $user->id)->where('action', 'password_reset')->firstOrFail();
+        $this->assertSame(['password'], $event->changed_fields);
+        $serialized = json_encode($event->toArray());
+        $this->assertStringNotContainsString('ResetStrongPassword456', $serialized);
+        $this->assertStringNotContainsString($token, $serialized);
     }
 
     public function test_invalid_credentials_do_not_authenticate_a_user(): void
