@@ -13,15 +13,16 @@ class HouseholdBudgetController extends Controller
 {
     public function store(Request $request, int $household): RedirectResponse
     {
-        $data = $request->validate([
-            'category' => ['required', 'string', 'max:50', Rule::unique('household_budgets')->where(fn ($query) => $query->where('household_id', $household)->where('budget_month', $request->input('budget_month')))],
-            'budget_month' => ['required', 'date_format:Y-m'],
-            'limit_amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-        ]);
-
-        DB::transaction(function () use ($request, $household, $data): void {
+        DB::transaction(function () use ($request, $household): void {
             $membership = $this->lockedMembership($request, $household);
             abort_unless(in_array($membership->role, ['owner', 'editor'], true), 403);
+
+            $data = $request->validate([
+                'category' => ['required', 'string', 'max:50', Rule::unique('household_budgets')->where(fn ($query) => $query->where('household_id', $household)->where('budget_month', $request->input('budget_month')))],
+                'budget_month' => ['required', 'date_format:Y-m'],
+                'limit_amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            ]);
+
             $membership->household->budgets()->create([
                 ...$data,
                 'created_by' => $request->user()->id,

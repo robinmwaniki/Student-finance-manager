@@ -269,6 +269,47 @@ class HouseholdCollaborationTest extends TestCase
         $this->assertDatabaseCount('household_budget_contributions', 0);
     }
 
+    public function test_non_members_cannot_probe_shared_budget_categories(): void
+    {
+        $owner = $this->makeUser();
+        $outsider = $this->makeUser();
+        $household = $this->createHousehold($owner);
+        $household->budgets()->create([
+            'created_by' => $owner->id,
+            'category' => 'Groceries',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '1000.00',
+        ]);
+
+        $this->actingAs($outsider)->post(route('households.budgets.store', $household), [
+            'category' => 'Groceries',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '2000.00',
+        ])->assertNotFound();
+    }
+
+    public function test_shared_budget_survives_deletion_of_its_creator(): void
+    {
+        $owner = $this->makeUser();
+        $editor = $this->makeUser();
+        $household = $this->createHousehold($owner);
+        $household->memberships()->create(['user_id' => $editor->id, 'role' => 'editor']);
+        $budget = $household->budgets()->create([
+            'created_by' => $editor->id,
+            'category' => 'Utilities',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '1500.00',
+        ]);
+
+        $editor->delete();
+
+        $this->assertDatabaseHas('household_budgets', [
+            'id' => $budget->id,
+            'household_id' => $household->id,
+            'created_by' => null,
+        ]);
+    }
+
     private function createHousehold(User $owner): Household
     {
         $household = Household::query()->create(['owner_id' => $owner->id, 'name' => 'Family plan']);

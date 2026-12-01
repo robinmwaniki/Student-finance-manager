@@ -185,13 +185,12 @@ class HouseholdController extends Controller
         $target = $membership->household->memberships()->whereKey($member)->firstOrFail();
         abort_if($target->role === 'owner', 409, 'The owner role is managed through ownership transfer.');
         $data = $request->validate(['role' => ['required', 'in:editor,viewer']]);
-        $previousRole = $target->role;
-
-        DB::transaction(function () use ($target, $data, $membership, $request, $previousRole): void {
+        DB::transaction(function () use ($target, $data, $membership, $request): void {
             $householdRecord = Household::query()->whereKey($membership->household_id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $householdRecord->owner_id === (int) $request->user()->id, 403);
             $lockedTarget = $householdRecord->memberships()->whereKey($target->id)->lockForUpdate()->firstOrFail();
             abort_if($lockedTarget->role === 'owner', 409, 'The owner role is managed through ownership transfer.');
+            $previousRole = $lockedTarget->role;
             $lockedTarget->update(['role' => $data['role']]);
             $this->recordActivity($householdRecord, $request, 'member_role_changed', (int) $lockedTarget->user_id, ['from' => $previousRole, 'to' => $data['role']]);
         });
@@ -202,6 +201,10 @@ class HouseholdController extends Controller
     public function transferOwnership(Request $request, int $household, int $member): RedirectResponse
     {
         DB::transaction(function () use ($request, $household, $member): void {
+            abort_unless(
+                $request->user()->householdMemberships()->where('household_id', $household)->exists(),
+                404,
+            );
             $record = Household::query()->whereKey($household)->lockForUpdate()->firstOrFail();
             abort_unless((int) $record->owner_id === (int) $request->user()->id, 403);
             $target = $record->memberships()->whereKey($member)->lockForUpdate()->firstOrFail();

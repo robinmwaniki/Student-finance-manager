@@ -45,7 +45,7 @@ return new class extends Migration
         Schema::create('household_budgets', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('household_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('created_by')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('category', 50);
             $table->char('budget_month', 7);
             $table->decimal('limit_amount', 14, 2);
