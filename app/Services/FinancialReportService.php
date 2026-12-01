@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 class FinancialReportService
 {
@@ -49,9 +50,10 @@ class FinancialReportService
                 ->get()
             : collect();
 
-        $incomeTotal = (float) $income->sum(fn ($row): float => (float) $row->amount);
-        $expenseTotal = (float) $expenses->sum(fn ($row): float => (float) $row->amount);
-        $savingsTotal = (float) $savings->sum(fn ($row): float => (float) $row->amount);
+        $incomeMinor = $this->sumMinorUnits($income);
+        $expenseMinor = $this->sumMinorUnits($expenses);
+        $savingsMinor = $this->sumMinorUnits($savings);
+        $budgetMinor = $this->sumMinorUnits($budgets);
 
         return [
             'start' => $start,
@@ -61,14 +63,48 @@ class FinancialReportService
             'expenses' => $expenses,
             'savings' => $savings,
             'budgets' => $budgets,
-            'incomeTotal' => $incomeTotal,
-            'expenseTotal' => $expenseTotal,
-            'savingsTotal' => $savingsTotal,
-            'budgetTotal' => (float) $budgets->sum(fn ($row): float => (float) $row->amount),
-            'netBalance' => $incomeTotal - $expenseTotal - $savingsTotal,
+            'incomeTotal' => $this->formatMinorUnits($incomeMinor),
+            'expenseTotal' => $this->formatMinorUnits($expenseMinor),
+            'savingsTotal' => $this->formatMinorUnits($savingsMinor),
+            'budgetTotal' => $this->formatMinorUnits($budgetMinor),
+            'netBalance' => $this->formatMinorUnits($incomeMinor - $expenseMinor - $savingsMinor),
             'expenseByCategory' => $expenses->groupBy('category')->map(
-                fn (Collection $rows): float => (float) $rows->sum(fn ($row): float => (float) $row->amount),
+                fn (Collection $rows): string => $this->formatMinorUnits($this->sumMinorUnits($rows)),
             ),
         ];
+    }
+
+    /**
+     * Sum DECIMAL(14,2) values as integer minor units, never binary floats.
+     *
+     * @param  Collection<int, object>  $rows
+     */
+    private function sumMinorUnits(Collection $rows): int
+    {
+        return $rows->reduce(
+            fn (int $total, object $row): int => $total + $this->toMinorUnits((string) $row->amount),
+            0,
+        );
+    }
+
+    private function toMinorUnits(string $amount): int
+    {
+        if (preg_match('/^(-?)(\d+)(?:\.(\d{1,2}))?$/D', $amount, $matches) !== 1) {
+            throw new InvalidArgumentException('Financial report amounts must be valid decimal values with at most two fractional digits.');
+        }
+
+        $whole = (int) $matches[2];
+        $fraction = (int) str_pad($matches[3] ?? '', 2, '0');
+        $minorUnits = ($whole * 100) + $fraction;
+
+        return ($matches[1] ?? '') === '-' ? -$minorUnits : $minorUnits;
+    }
+
+    private function formatMinorUnits(int $minorUnits): string
+    {
+        $sign = $minorUnits < 0 ? '-' : '';
+        $absolute = abs($minorUnits);
+
+        return $sign.intdiv($absolute, 100).'.'.str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
     }
 }
