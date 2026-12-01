@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\AuditEvent;
-use App\\Models\\User;
+use App\Models\AuditEvent;
+use App\Models\User;
 
 class AccountSecurityAuditService
 {
