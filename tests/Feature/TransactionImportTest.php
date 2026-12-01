@@ -173,10 +173,9 @@ class TransactionImportTest extends TestCase
         ]);
     }
 
-
     public function test_valid_xlsx_statement_is_previewed_and_only_imported_after_confirmation(): void
     {
-        if (! class_exists(\\ZipArchive::class)) {
+        if (! class_exists(\ZipArchive::class)) {
             $this->markTestSkipped('ZIP extension is required for XLSX imports.');
         }
 
@@ -205,7 +204,7 @@ class TransactionImportTest extends TestCase
 
     public function test_xlsx_formula_cells_are_rejected_before_a_preview_is_created(): void
     {
-        if (! class_exists(\\ZipArchive::class)) {
+        if (! class_exists(\ZipArchive::class)) {
             $this->markTestSkipped('ZIP extension is required for XLSX imports.');
         }
 
@@ -229,8 +228,8 @@ class TransactionImportTest extends TestCase
     private function makeXlsxWorkbook(array $rows, bool $includeFormula = false): string
     {
         $path = tempnam(sys_get_temp_dir(), 'sfm-test-xlsx-');
-        $zip = new \\ZipArchive();
-        $zip->open($path, \\ZipArchive::OVERWRITE);
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::OVERWRITE);
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>');
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Statement" sheetId="1" r:id="rId1"/></sheets></workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
