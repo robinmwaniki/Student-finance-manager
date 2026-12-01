@@ -175,7 +175,7 @@ class TransactionImportTest extends TestCase
 
     public function test_valid_xlsx_statement_is_previewed_and_only_imported_after_confirmation(): void
     {
-        if (! class_exists(\ZipArchive::class)) {
+        if (!class_exists(\ZipArchive::class)) {
             $this->markTestSkipped('ZIP extension is required for XLSX imports.');
         }
 
@@ -204,7 +204,7 @@ class TransactionImportTest extends TestCase
 
     public function test_xlsx_formula_cells_are_rejected_before_a_preview_is_created(): void
     {
-        if (! class_exists(\ZipArchive::class)) {
+        if (!class_exists(\ZipArchive::class)) {
             $this->markTestSkipped('ZIP extension is required for XLSX imports.');
         }
 
