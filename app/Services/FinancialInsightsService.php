@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\User;
-use App\\Support\\Money;
-use Carbon\\CarbonImmutable;
+use App\Models\User;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
 
 class FinancialInsightsService
 {
