@@ -59,10 +59,13 @@ class BankStatementXlsxParser
                             throw ValidationException::withMessages(['file' => 'The workbook contains a cell with an invalid reference.']);
                         }
                         $column = $this->columnIndex(strtoupper($matches[1]));
+                        if ($column >= 100) {
+                            throw ValidationException::withMessages(['file' => 'The workbook contains too many columns. Maximum supported columns: 100.']);
+                        }
                         $values[$column] = $this->cellValue($cell, $sharedStrings);
                     }
 
-                    if ($values === []) {
+                    if ($values === [] || array_filter($values, fn ($value) => trim((string) $value) !== '') === []) {
                         continue;
                     }
                     if (count($values) > 100) {
