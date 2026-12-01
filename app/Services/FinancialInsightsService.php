@@ -107,7 +107,7 @@ class FinancialInsightsService
             }
         }
 
-        if ($incomeCents > 0 && $savingsCents < intdiv($incomeCents, 10) && $expensesCents < $incomeCents) {
+        if ($incomeCents > 0 && $savingsCents * 10 < $incomeCents && $expensesCents < $incomeCents) {
             $roomCents = $incomeCents - $expensesCents;
             $suggestionCents = min($roomCents, intdiv($incomeCents, 20));
             if ($suggestionCents > 0) {
