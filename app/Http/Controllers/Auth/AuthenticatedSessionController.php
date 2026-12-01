@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\AccountSecurityAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ class AuthenticatedSessionController extends Controller
         return view('auth.login');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AccountSecurityAuditService $audit): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -42,12 +43,14 @@ class AuthenticatedSessionController extends Controller
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        $audit->record($request->user(), 'signed_in');
 
         return redirect()->intended(route('dashboard'))->with('success', 'Welcome back.');
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AccountSecurityAuditService $audit): RedirectResponse
     {
+        $audit->record($request->user(), 'signed_out');
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
