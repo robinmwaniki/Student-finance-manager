@@ -5,10 +5,10 @@ WORKDIR /var/www/html
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl libpq-dev nginx supervisor unzip \
+        ca-certificates curl libpq-dev libzip-dev nginx supervisor unzip \
     && pecl install redis \
     && docker-php-ext-enable redis \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql zip \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
