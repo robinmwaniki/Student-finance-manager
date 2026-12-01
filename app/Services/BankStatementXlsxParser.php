@@ -101,7 +101,7 @@ class BankStatementXlsxParser
         for ($i = 0; $i < $archive->numFiles; $i++) {
             $stat = $archive->statIndex($i);
             $name = $stat['name'] ?? '';
-            if (! is_string($name) || str_contains($name, '\\\\') || str_starts_with($name, '/') || preg_match('#(^|/)\\.\\.(/|$)#', $name)) {
+            if (! is_string($name) || str_contains($name, '\\') || str_starts_with($name, '/') || preg_match('#(^|/)\\.\\.(/|$)#', $name)) {
                 throw ValidationException::withMessages(['file' => 'The workbook contains an unsafe archive path.']);
             }
             if (str_starts_with(strtolower($name), 'xl/externallinks/') || preg_match('/^xl\\/vbaProject\\.bin$/i', $name)) {
