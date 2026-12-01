@@ -18,11 +18,11 @@ class BankStatementXlsxParser
 
     public function parse(string $path): array
     {
-        if (! class_exists(ZipArchive::class)) {
+        if (!class_exists(ZipArchive::class)) {
             throw ValidationException::withMessages(['file' => 'XLSX import is unavailable because ZIP support is not installed.']);
         }
 
-        $archive = new ZipArchive;
+        $archive = new ZipArchive();
         if ($archive->open($path, ZipArchive::RDONLY) !== true) {
             throw ValidationException::withMessages(['file' => 'The XLSX workbook is invalid or cannot be opened.']);
         }
@@ -185,7 +185,7 @@ class BankStatementXlsxParser
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
-        if (! $xml instanceof SimpleXMLElement) {
+        if (!$xml instanceof SimpleXMLElement) {
             throw ValidationException::withMessages(['file' => 'The workbook contains malformed XML.']);
         }
 
