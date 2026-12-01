@@ -129,3 +129,14 @@ The audit payload is intentionally data-minimised:
 - Deleting an account cascades its owned audit history; deleting an actor account nulls the actor reference on other users' events.
 
 The current implementation uses a small first-party observer rather than a third-party activity-log package, avoiding an additional runtime dependency. When adding coverage for another financial model, verify its owner key and transaction boundaries first, add only safe field names to the observer allowlist, and include privacy, rollback and ownership tests. Bulk query updates/deletes bypass Eloquent model events and must not be treated as audited operations unless explicitly routed through an audited action/service.
+
+## Shared households and budget privacy
+
+- Households are opt-in workspaces. Creating one adds the creator as its owner; existing personal records are not migrated, linked or exposed.
+- Membership roles are owner, editor and viewer. Owners manage invitations, roles, membership and ownership transfer. Editors can create shared budgets and enter shared contributions. Viewers can read the shared workspace only.
+- Invitations are addressed to a normalized email address, use a cryptographically random one-time token stored only as a SHA-256 hash, expire after seven days, and are accepted only by an authenticated account whose email matches the invitation. Issuing a replacement revokes the previous pending invitation. Acceptance is serialized with a row lock and protected by a unique household/user membership constraint. Invite creation and acceptance are rate-limited.
+- Because no external email credential is required for this feature, the owner receives a one-time invitation URL to copy and share directly with the invited person. The raw token is never stored in the invitation table. Treat the link as a secret.
+- Shared household budgets use their own tables. A contribution is an explicit amount entered by a member; household totals never query or aggregate personal income, expenses, wallets, savings, debts, or imported statement data.
+- Membership, invitation, role and ownership changes are written to household_activity_events in the same transaction as the corresponding change. Activity metadata is allowlisted and does not store invitation tokens, email addresses, passwords or financial record payloads.
+- Removing a member revokes their future access but retains previously submitted shared contributions as household history. Removing the owner is blocked until ownership is transferred. Deleting the owner account cascades deletion of the household and its shared data; deleting another member removes that membership and their user-linked contributions according to the database foreign-key policy.
+- Household routes resolve every household through the authenticated user's membership and enforce role checks server-side. Personal transaction routes remain user-scoped and are not relaxed for household members.
