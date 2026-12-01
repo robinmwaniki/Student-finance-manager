@@ -2,7 +2,6 @@
 
 namespace App\\Services;
 
-use Illuminate\\Support\\Facades\\File;
 use Illuminate\\Validation\\ValidationException;
 use SimpleXMLElement;
 use ZipArchive;
@@ -48,13 +47,10 @@ class BankStatementXlsxParser
 
             try {
                 $rowCount = 0;
-                foreach ($sheetData[0]->children() as $row) {
+                foreach ($sheetData[0]->xpath('./*[local-name()="row"]') ?: [] as $row) {
                     $values = [];
-                    foreach ($row->children() as $cell) {
-                        if ($cell->getName() !== 'c') {
-                            continue;
-                        }
-                        if (isset($cell->f)) {
+                    foreach ($row->xpath('./*[local-name()="c"]') ?: [] as $cell) {
+                        if ($cell->xpath('./*[local-name()="f"]') !== []) {
                             throw ValidationException::withMessages(['file' => 'Formula cells are not supported. Replace formulas with reviewed static values before importing.']);
                         }
 
@@ -190,7 +186,8 @@ class BankStatementXlsxParser
     private function cellValue(SimpleXMLElement $cell, array $sharedStrings): string
     {
         $type = (string) ($cell['t'] ?? 'n');
-        $value = (string) ($cell->v ?? '');
+        $valueNodes = $cell->xpath('./*[local-name()="v"]');
+        $value = isset($valueNodes[0]) ? (string) $valueNodes[0] : '';
         if ($type === 's') {
             $index = filter_var($value, FILTER_VALIDATE_INT);
             if ($index === false || ! array_key_exists($index, $sharedStrings)) {
