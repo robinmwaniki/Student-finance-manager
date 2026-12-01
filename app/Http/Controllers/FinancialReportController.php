@@ -68,7 +68,7 @@ class FinancialReportController extends Controller
                         $row->transaction_date->toDateString(),
                         $this->safeCsvCell($description),
                         $type === 'expenses' ? $this->safeCsvCell($row->category) : '',
-                        number_format((float) $row->amount, 2, '.', ''),
+                        (string) $row->amount,
                     ]);
                 }
             }
@@ -79,7 +79,7 @@ class FinancialReportController extends Controller
                     $budget->budget_month,
                     $this->safeCsvCell($budget->category),
                     $this->safeCsvCell($budget->category),
-                    number_format((float) $budget->amount, 2, '.', ''),
+                    (string) $budget->amount,
                 ]);
             }
 
@@ -176,11 +176,11 @@ class FinancialReportController extends Controller
             'Generated: '.now(config('app.timezone'))->format('d M Y H:i T'),
             '',
             'SUMMARY (KES)',
-            'Income: '.number_format($report['incomeTotal'], 2),
-            'Expenses: '.number_format($report['expenseTotal'], 2),
-            'Savings: '.number_format($report['savingsTotal'], 2),
-            'Budget limits: '.number_format($report['budgetTotal'], 2),
-            'Net balance: '.number_format($report['netBalance'], 2),
+            'Income: '.$report['incomeTotal'],
+            'Expenses: '.$report['expenseTotal'],
+            'Savings: '.$report['savingsTotal'],
+            'Budget limits: '.$report['budgetTotal'],
+            'Net balance: '.$report['netBalance'],
             '',
             'TRANSACTIONS',
         ];
@@ -196,7 +196,7 @@ class FinancialReportController extends Controller
                     ? $row->source
                     : ($type === 'expenses' ? $row->category : $row->goal);
                 $lines[] = Str::limit(
-                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | KES '.number_format((float) $row->amount, 2),
+                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | KES '.(string) $row->amount,
                     105,
                     '',
                 );
@@ -206,7 +206,7 @@ class FinancialReportController extends Controller
 
         foreach ($report['budgets'] as $budget) {
             $lines[] = Str::limit(
-                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | KES '.number_format((float) $budget->amount, 2),
+                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | KES '.(string) $budget->amount,
                 105,
                 '',
             );
