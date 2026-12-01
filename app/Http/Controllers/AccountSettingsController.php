@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccountSecurityAuditService;
-
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -107,11 +106,13 @@ class AccountSettingsController extends Controller
         ]);
 
         $user = $request->user();
-        $user->forceFill([
-            'password' => $validated['password'],
-            'remember_token' => Str::random(60),
-        ])->save();
-        $audit->record($user, 'password_changed', ['password']);
+        DB::transaction(function () use ($user, $validated, $audit): void {
+            $user->forceFill([
+                'password' => $validated['password'],
+                'remember_token' => Str::random(60),
+            ])->save();
+            $audit->record($user, 'password_changed', ['password']);
+        });
 
         // The auth.session middleware also invalidates other browser sessions
         // when they next make a request with the previous password hash.
@@ -147,8 +148,10 @@ class AccountSettingsController extends Controller
     {
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation' => ['required', 'in:DEACTIVATE']]);
         $user = $request->user();
-        $user->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
-        $audit->record($user, 'account_deactivated', ['is_active']);
+        DB::transaction(function () use ($user, $audit): void {
+            $user->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
+            $audit->record($user, 'account_deactivated', ['is_active']);
+        });
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
