@@ -25,10 +25,10 @@ class FinancialReportsTest extends TestCase
 
         $this->actingAs($owner)->get(route('reports.index', ['start_date' => '2026-11-01', 'end_date' => '2026-11-19']))
             ->assertOk()
-            ->assertViewHas('incomeTotal', 50000.0)
-            ->assertViewHas('expenseTotal', 12000.0)
-            ->assertViewHas('savingsTotal', 5000.0)
-            ->assertViewHas('netBalance', 33000.0)
+            ->assertViewHas('incomeTotal', '50000.00')
+            ->assertViewHas('expenseTotal', '12000.00')
+            ->assertViewHas('savingsTotal', '5000.00')
+            ->assertViewHas('netBalance', '33000.00')
             ->assertSee('Salary')
             ->assertDontSee('Private salary')
             ->assertDontSee('Outside period');
@@ -46,9 +46,52 @@ class FinancialReportsTest extends TestCase
             'end_date' => '2026-11-19',
             'category' => 'Food',
         ]))->assertOk()
-            ->assertViewHas('incomeTotal', 1000.0)
-            ->assertViewHas('expenseTotal', 200.0)
+            ->assertViewHas('incomeTotal', '1000.00')
+            ->assertViewHas('expenseTotal', '200.00')
             ->assertViewHas('expenses', fn ($rows) => $rows->count() === 1 && $rows->first()->category === 'Food');
+    }
+
+    public function test_report_aggregates_repeated_fractional_amounts_exactly_in_minor_units(): void
+    {
+        $user = $this->makeUser();
+
+        foreach (range(1, 10) as $index) {
+            $user->income()->create([
+                'source' => 'Fractional income '.$index,
+                'amount' => '0.10',
+                'transaction_date' => '2026-11-05',
+            ]);
+            $user->expenses()->create([
+                'category' => 'Food',
+                'amount' => '0.20',
+                'transaction_date' => '2026-11-06',
+            ]);
+        }
+
+        foreach (range(1, 3) as $index) {
+            $user->savings()->create([
+                'goal' => 'Fractional savings '.$index,
+                'amount' => '0.30',
+                'transaction_date' => '2026-11-07',
+                'savings_month' => '2026-11',
+            ]);
+            $user->budgets()->create([
+                'category' => 'Food '.$index,
+                'amount' => '0.10',
+                'budget_month' => '2026-11',
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('reports.index', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+        ]))->assertOk()
+            ->assertViewHas('incomeTotal', '1.00')
+            ->assertViewHas('expenseTotal', '2.00')
+            ->assertViewHas('savingsTotal', '0.90')
+            ->assertViewHas('budgetTotal', '0.30')
+            ->assertViewHas('netBalance', '-1.90')
+            ->assertViewHas('expenseByCategory', fn ($totals) => $totals->get('Food') === '2.00');
     }
 
     public function test_csv_export_escapes_formula_leading_cells(): void
