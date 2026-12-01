@@ -88,6 +88,9 @@ class BankStatementXlsxParser
             } finally {
                 fclose($output);
             }
+        } catch (\\Throwable $exception) {
+            @unlink($csvPath);
+            throw $exception;
         } finally {
             $archive->close();
         }
