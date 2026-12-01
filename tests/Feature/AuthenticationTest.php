@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -75,11 +76,17 @@ class AuthenticationTest extends TestCase
         ])->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticatedAs($user);
+        $signInEvent = AuditEvent::query()->where('user_id', $user->id)->where('action', 'signed_in')->firstOrFail();
+        $this->assertSame('Account', $signInEvent->subject_type);
+        $this->assertSame((string) $user->id, $signInEvent->subject_id);
+        $this->assertSame([], $signInEvent->changed_fields);
 
         $this->post(route('logout'))
             ->assertRedirect(route('login'));
 
         $this->assertGuest();
+        $this->assertDatabaseHas('audit_events', ['user_id' => $user->id, 'action' => 'signed_out']);
+        $this->assertSame(2, AuditEvent::query()->where('user_id', $user->id)->count());
     }
 
     public function test_invalid_credentials_do_not_authenticate_a_user(): void
@@ -98,6 +105,7 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors('email');
         $this->assertGuest();
+        $this->assertDatabaseCount('audit_events', 0);
     }
 
     public function test_authenticated_user_can_return_to_the_public_homepage_and_sees_navigation_actions(): void
