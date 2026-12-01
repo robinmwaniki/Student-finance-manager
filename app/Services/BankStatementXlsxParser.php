@@ -12,9 +12,7 @@ class BankStatementXlsxParser
 
     private const MAX_UNCOMPRESSED_BYTES = 10_485_760;
 
-    public function __construct(private readonly BankStatementCsvParser $csvParser)
-    {
-    }
+    public function __construct(private readonly BankStatementCsvParser $csvParser) {}
 
     public function parse(string $path): array
     {
