@@ -89,6 +89,11 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $this->assertDatabaseHas('audit_events', ['user_id' => $user->id, 'action' => 'signed_out']);
         $this->assertSame(2, AuditEvent::query()->where('user_id', $user->id)->count());
+        $this->actingAs($user)->get(route('activity.index'))
+            ->assertOk()
+            ->assertSee('Signed In')
+            ->assertSee('Signed Out')
+            ->assertSee('Account #'.$user->id);
     }
 
     public function test_password_reset_records_only_a_safe_account_audit_event(): void
