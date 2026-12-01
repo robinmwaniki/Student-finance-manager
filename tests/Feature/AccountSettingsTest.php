@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -78,6 +79,10 @@ class AccountSettingsTest extends TestCase
         $this->assertGuest();
         $this->assertTrue(Hash::check('NewStrongPassword456', $user->fresh()->password));
         $this->assertFalse(Hash::check('StrongPassword123', $user->fresh()->password));
+        $event = AuditEvent::query()->where('user_id', $user->id)->where('action', 'password_changed')->firstOrFail();
+        $this->assertSame(['password'], $event->changed_fields);
+        $this->assertStringNotContainsString('NewStrongPassword456', json_encode($event->toArray()));
+        $this->assertStringNotContainsString('StrongPassword123', json_encode($event->toArray()));
     }
 
     public function test_password_change_rejects_an_incorrect_current_password(): void
@@ -281,6 +286,12 @@ class AccountSettingsTest extends TestCase
         $this->assertGuest();
         $this->assertDatabaseHas('users', ['id' => $user->id, 'is_active' => false]);
         $this->assertDatabaseHas('income', ['user_id' => $user->id, 'source' => 'Salary']);
+        $this->assertDatabaseHas('audit_events', [
+            'user_id' => $user->id,
+            'action' => 'account_deactivated',
+            'subject_type' => 'Account',
+            'subject_id' => (string) $user->id,
+        ]);
 
         $this->post(route('login'), [
             'email' => $user->email,

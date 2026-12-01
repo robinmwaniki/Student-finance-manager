@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AccountSecurityAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -97,7 +98,7 @@ class AccountSettingsController extends Controller
         return back()->with('success', 'Your notification delivery preferences have been saved.');
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    public function updatePassword(Request $request, AccountSecurityAuditService $audit): RedirectResponse
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password:web'],
@@ -105,10 +106,13 @@ class AccountSettingsController extends Controller
         ]);
 
         $user = $request->user();
-        $user->forceFill([
-            'password' => $validated['password'],
-            'remember_token' => Str::random(60),
-        ])->save();
+        DB::transaction(function () use ($user, $validated, $audit): void {
+            $user->forceFill([
+                'password' => $validated['password'],
+                'remember_token' => Str::random(60),
+            ])->save();
+            $audit->record($user, 'password_changed', ['password']);
+        });
 
         // The auth.session middleware also invalidates other browser sessions
         // when they next make a request with the previous password hash.
@@ -140,10 +144,14 @@ class AccountSettingsController extends Controller
         return back()->with('success', 'Your appearance and dashboard preferences have been saved.');
     }
 
-    public function deactivate(Request $request): RedirectResponse
+    public function deactivate(Request $request, AccountSecurityAuditService $audit): RedirectResponse
     {
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation' => ['required', 'in:DEACTIVATE']]);
-        $request->user()->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
+        $user = $request->user();
+        DB::transaction(function () use ($user, $audit): void {
+            $user->forceFill(['is_active' => false, 'remember_token' => Str::random(60)])->save();
+            $audit->record($user, 'account_deactivated', ['is_active']);
+        });
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

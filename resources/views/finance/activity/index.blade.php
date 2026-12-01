@@ -7,7 +7,7 @@
     <div>
         <div class="eyebrow">Account security</div>
         <h1 class="page-title">Recent activity</h1>
-        <p class="muted">A private history of important changes to your financial records.</p>
+        <p class="muted">A private history of important changes to your financial records and account security.</p>
     </div>
 </div>
 
@@ -31,7 +31,7 @@
                     @foreach ($events as $event)
                         <tr>
                             <td>{{ $event->created_at->timezone(config('app.timezone'))->format('d M Y, H:i') }}</td>
-                            <td>{{ ucfirst($event->action) }}</td>
+                            <td>{{ str($event->action)->replace('_', ' ')->title() }}</td>
                             <td>{{ $event->subject_type }} #{{ $event->subject_id }}</td>
                             <td>{{ $event->changed_fields ? implode(', ', $event->changed_fields) : '—' }}</td>
                             <td>{{ $event->actor?->fullname ?? 'System / automated' }}</td>
