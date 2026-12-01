@@ -25,6 +25,12 @@ This is a transparent baseline, not a predictive model. It does not account for 
 
 For every budget category in the selected month, the dashboard calculates spending from the owner's expense ledger. Usage at 80% or more is flagged as near-limit; usage above 100% is flagged as exceeded. No alerts are shown for categories below 80%.
 
+## Financial insights and recommendations
+
+The Financial insights page uses the current calendar month from the first day through the current local date. Its comparison is month-to-date against the equivalent elapsed period in the previous month (clamped to that month's last calendar day). Recommendations are deterministic, informational rules based on recorded data; they do not edit transactions, budgets or savings goals.
+
+Monetary totals and category amounts are returned as two-decimal strings and calculated in integer minor units. Percentages are rounded to one decimal place. A zero denominator produces a zero share or no comparison recommendation, as applicable. These figures describe only records entered by the user; missing, delayed or uncategorised records can make the insights incomplete. The service does not infer cash transactions that have not been recorded.
+
 ## Data handling
 
 All queries are scoped through the authenticated user's relationships and bounded by the selected month. Aggregates are calculated on demand; no sensitive financial totals are cached.
