@@ -14,7 +14,7 @@ class RecurringCashFlowProjectionService
     /**
      * Project active schedules into one calendar month without processing or changing them.
      *
-     * @return array{available:bool,month:string,income:string,expenses:string,net:string,schedule_count:int,occurrence_count:int,items:array<int,array{label:string,type:string,frequency:string,occurrences:int,first_due:string,last_due:string,amount_each:string,total:string}>,truncated:bool,note:string}
+     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array{label:string,type:string,frequency:string,occurrences:int,first_due:string,last_due:string,amount_each:string,total:string}>,truncated:bool,note:string}
      */
     public function forMonth(User $user, CarbonImmutable $targetMonthStart, ?CarbonImmutable $today = null): array
     {
@@ -92,6 +92,7 @@ class RecurringCashFlowProjectionService
             'income' => Money::fromMinorUnits($projectedIncomeCents),
             'expenses' => Money::fromMinorUnits($projectedExpenseCents),
             'net' => Money::fromMinorUnits($projectedIncomeCents - $projectedExpenseCents),
+            'net_is_non_negative' => $projectedIncomeCents >= $projectedExpenseCents,
             'schedule_count' => $schedules->count(),
             'occurrence_count' => $occurrenceCount,
             'items' => array_slice($items, 0, 6),
@@ -159,6 +160,7 @@ class RecurringCashFlowProjectionService
             'income' => '0.00',
             'expenses' => '0.00',
             'net' => '0.00',
+            'net_is_non_negative' => true,
             'schedule_count' => 0,
             'occurrence_count' => 0,
             'items' => [],
