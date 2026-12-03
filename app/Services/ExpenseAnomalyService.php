@@ -44,7 +44,7 @@ class ExpenseAnomalyService
             $historyByCategory = [];
             $historyRows = $user->expenses()
                 ->whereBetween('transaction_date', [$historyStart->toDateString(), $historyEnd->toDateString()])
-                ->whereRaw('EXTRACT(DAY FROM transaction_date) <= ?', [$dayLimit])
+                ->whereRaw("DATE_PART('day', transaction_date) <= ?", [$dayLimit])
                 ->selectRaw("EXTRACT(YEAR FROM transaction_date)::integer::text || '-' || LPAD(EXTRACT(MONTH FROM transaction_date)::integer::text, 2, '0') AS month, category, SUM(amount) AS historical_total")
                 ->groupByRaw('EXTRACT(YEAR FROM transaction_date), EXTRACT(MONTH FROM transaction_date), category')
                 ->get();
