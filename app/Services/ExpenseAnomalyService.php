@@ -37,7 +37,7 @@ class ExpenseAnomalyService
         if ($periodEnd !== null) {
             $currentByCategory = $user->expenses()
                 ->whereBetween('transaction_date', [$monthStart->toDateString(), $periodEnd->toDateString()])
-                ->selectRaw('category, SUM(amount) AS total')
+                ->selectRaw('category, SUM(amount) AS period_total')
                 ->groupBy('category')
                 ->get();
 
@@ -45,13 +45,13 @@ class ExpenseAnomalyService
             $historyRows = $user->expenses()
                 ->whereBetween('transaction_date', [$historyStart->toDateString(), $historyEnd->toDateString()])
                 ->whereRaw('EXTRACT(DAY FROM transaction_date) <= ?', [$dayLimit])
-                ->selectRaw("to_char(transaction_date, 'YYYY-MM') AS month, category, SUM(amount) AS total")
-                ->groupByRaw("to_char(transaction_date, 'YYYY-MM'), category")
+                ->selectRaw("EXTRACT(YEAR FROM transaction_date)::integer::text || '-' || LPAD(EXTRACT(MONTH FROM transaction_date)::integer::text, 2, '0') AS month, category, SUM(amount) AS historical_total")
+                ->groupByRaw('EXTRACT(YEAR FROM transaction_date), EXTRACT(MONTH FROM transaction_date), category')
                 ->get();
 
             foreach ($historyRows as $row) {
                 $category = (string) ($row->category ?? '');
-                $historyByCategory[$category][$row->month] = $this->toMinorUnits($row->total);
+                $historyByCategory[$category][$row->month] = $this->toMinorUnits($row->historical_total);
                 $historyMonthKeys[$row->month] = true;
             }
 
@@ -59,7 +59,7 @@ class ExpenseAnomalyService
 
             foreach ($currentByCategory as $row) {
                 $category = trim((string) ($row->category ?? ''));
-                $currentCents = $this->toMinorUnits($row->total);
+                $currentCents = $this->toMinorUnits($row->period_total);
                 if ($category === '' || $currentCents < 100000) {
                     continue;
                 }
