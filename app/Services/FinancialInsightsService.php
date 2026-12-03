@@ -80,7 +80,7 @@ class FinancialInsightsService
             if ($expensesCents > $incomeCents) {
                 $recommendations[] = [
                     'title' => 'Recorded spending exceeds recorded income',
-                    'detail' => 'Recorded expenses exceed recorded income by KES '.number_format(Money::fromMinorUnits($expensesCents - $incomeCents), 2).'. Review optional purchases and check whether all income has been entered.',
+                    'detail' => 'Recorded expenses exceed recorded income by KES '.Money::fromMinorUnits($expensesCents - $incomeCents).'. Review optional purchases and check whether all income has been entered.',
                     'level' => 'warning',
                 ];
             } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
@@ -120,7 +120,7 @@ class FinancialInsightsService
                 if ($spentCents >= $limitCents) {
                     $recommendations[] = [
                         'title' => 'Review the '.$budget->category.' budget',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.number_format(Money::fromMinorUnits($limitCents), 2).' limit. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.Money::fromMinorUnits($limitCents).' limit. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
                         'level' => 'warning',
                     ];
                 } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
@@ -140,7 +140,7 @@ class FinancialInsightsService
             if ($suggestionCents > 0) {
                 $recommendations[] = [
                     'title' => 'Consider a small savings target',
-                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set aside about KES '.number_format(Money::fromMinorUnits($suggestionCents), 2).'. Treat this as optional after essential bills and debt obligations.',
+                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set aside about KES '.Money::fromMinorUnits($suggestionCents).'. Treat this as optional after essential bills and debt obligations.',
                     'level' => 'success',
                 ];
             }
