@@ -42,6 +42,25 @@ class ExpenseAnomalyInsightsTest extends TestCase
         $this->assertStringContainsString('same day range', $result['coverage_note']);
     }
 
+    public function test_unusual_spend_uses_exact_fifty_percent_and_kes_five_hundred_boundaries(): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        $user = $this->makeUser();
+
+        foreach (['2026-09-15', '2026-10-15', '2026-11-15'] as $date) {
+            $user->expenses()->create(['category' => 'Food', 'amount' => '1000.00', 'transaction_date' => $date]);
+        }
+        $user->expenses()->create(['category' => 'Food', 'amount' => '1499.99', 'transaction_date' => '2026-12-10']);
+
+        $this->assertSame([], app(ExpenseAnomalyService::class)->forMonth($user, '2026-12')['signals']);
+
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.01', 'transaction_date' => '2026-12-11']);
+        $signals = app(ExpenseAnomalyService::class)->forMonth($user, '2026-12')['signals'];
+
+        $this->assertCount(1, $signals);
+        $this->assertSame('unusual_spend', $signals[0]['type']);
+    }
+
     public function test_unusual_spend_is_not_flagged_with_only_one_comparison_month(): void
     {
         Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
