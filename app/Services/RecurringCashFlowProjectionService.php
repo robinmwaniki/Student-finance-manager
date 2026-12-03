@@ -22,6 +22,9 @@ class RecurringCashFlowProjectionService
         $today = ($today ?? CarbonImmutable::now($timezone))->startOfDay();
         $targetMonthStart = $targetMonthStart->startOfMonth();
         $targetMonthEnd = $targetMonthStart->endOfMonth();
+        $projectionStart = $targetMonthStart->isSameMonth($today) && $today->greaterThan($targetMonthStart)
+            ? $today
+            : $targetMonthStart;
 
         if ($targetMonthStart->lessThan($today->startOfMonth())) {
             return $this->unavailable(
@@ -51,7 +54,7 @@ class RecurringCashFlowProjectionService
 
         foreach ($schedules as $schedule) {
             $due = CarbonImmutable::parse($schedule->next_due->toDateString(), $timezone)->startOfDay();
-            $dates = $this->occurrencesInMonth($schedule, $due, $targetMonthStart, $targetMonthEnd);
+            $dates = $this->occurrencesInMonth($schedule, $due, $targetMonthStart, $projectionStart, $targetMonthEnd);
             if ($dates === []) {
                 continue;
             }
@@ -79,11 +82,11 @@ class RecurringCashFlowProjectionService
 
         usort($items, fn (array $left, array $right): int => $left['first_due'] <=> $right['first_due']);
 
-        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Occurrences before this month are excluded; projected amounts are not confirmed cash movement.';
+        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Only occurrences on or after '.$projectionStart->format('j M Y').' are included; earlier overdue occurrences are excluded. Projected amounts are not confirmed cash movement.';
         if ($truncated) {
             $note .= ' More than '.self::MAX_SCHEDULES.' schedules exist; totals include only the first '.self::MAX_SCHEDULES.' schedules and are partial.';
         } elseif ($items === []) {
-            $note .= ' No active recurring schedule has an occurrence in this month.';
+            $note .= ' No active recurring schedule has an upcoming occurrence in this month.';
         }
 
         return [
@@ -108,6 +111,7 @@ class RecurringCashFlowProjectionService
         RecurringTransaction $schedule,
         CarbonImmutable $nextDue,
         CarbonImmutable $monthStart,
+        CarbonImmutable $projectionStart,
         CarbonImmutable $monthEnd,
     ): array {
         if ($nextDue->greaterThan($monthEnd)) {
@@ -121,16 +125,18 @@ class RecurringCashFlowProjectionService
 
             $dayOfMonth = max(1, (int) ($schedule->day_of_month ?: $nextDue->day));
 
-            return [$monthStart->day(min($dayOfMonth, $monthStart->daysInMonth))];
+            $occurrence = $monthStart->day(min($dayOfMonth, $monthStart->daysInMonth));
+
+            return $occurrence->greaterThanOrEqualTo($projectionStart) ? [$occurrence] : [];
         }
 
         if ($schedule->frequency === 'daily') {
-            $next = $nextDue->lessThan($monthStart) ? $monthStart : $nextDue;
+            $next = $nextDue->lessThan($projectionStart) ? $projectionStart : $nextDue;
             $step = 'daily';
         } elseif ($schedule->frequency === 'weekly') {
             $next = $nextDue;
-            if ($next->lessThan($monthStart)) {
-                $daysUntilMonth = (int) $next->diffInDays($monthStart, false);
+            if ($next->lessThan($projectionStart)) {
+                $daysUntilMonth = (int) $next->diffInDays($projectionStart, false);
                 $next = $next->addWeeks(intdiv($daysUntilMonth + 6, 7));
             }
             $step = 'weekly';
@@ -140,7 +146,7 @@ class RecurringCashFlowProjectionService
 
         $dates = [];
         while ($next->lessThanOrEqualTo($monthEnd)) {
-            if ($next->greaterThanOrEqualTo($monthStart)) {
+            if ($next->greaterThanOrEqualTo($projectionStart)) {
                 $dates[] = $next;
             }
             $next = $step === 'daily' ? $next->addDay() : $next->addWeek();
