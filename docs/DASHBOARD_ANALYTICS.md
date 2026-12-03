@@ -34,3 +34,8 @@ Monetary totals and category amounts are returned as two-decimal strings and cal
 ## Data handling
 
 All queries are scoped through the authenticated user's relationships and bounded by the selected month. Aggregates are calculated on demand; no sensitive financial totals are cached.
+
+
+## Exact dashboard monetary handling
+
+Dashboard monetary aggregates, daily chart source series, category totals and recent-activity amounts remain decimal strings normalized to two places. Budget alert classification compares integer minor units directly: 80% is the near-limit boundary, exactly 100% remains a warning, and values above 100% are exceeded. The chart adapter converts decimal strings to JavaScript numbers only at the final Chart.js JSON serialization boundary; this conversion is display-only and is never reused for server-side calculations or financial decisions.
