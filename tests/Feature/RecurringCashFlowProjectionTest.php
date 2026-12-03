@@ -55,7 +55,7 @@ class RecurringCashFlowProjectionTest extends TestCase
             'active' => true,
         ]);
         $other->recurringTransactions()->create([
-            'label' => 'Other user's income',
+            'label' => "Other user's income",
             'type' => 'income',
             'amount' => '9999.00',
             'frequency' => 'daily',
