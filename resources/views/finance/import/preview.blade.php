@@ -24,15 +24,19 @@
             <td>{{ $row['description'] }}</td>
             <td>
                 @php($rowCategories = $row['type'] === 'income' ? $incomeCategories : $expenseCategories)
+                @php($suggestedCategory = $suggestions[$index]['category'] ?? null)
                 <select name="categories[{{ $index }}]" aria-label="Category for {{ $row['description'] }}" style="min-width:145px;max-width:190px">
-                    <option value="" @selected(trim($row['category'] ?? '') === '')>No category</option>
+                    <option value="" @selected(trim($row['category'] ?? '') === '' && $suggestedCategory === null)>No category</option>
                     @if(trim($row['category'] ?? '') !== '' && !in_array($row['category'], $rowCategories, true))
                         <option value="{{ $row['category'] }}" selected>Keep imported label: {{ $row['category'] }}</option>
                     @endif
                     @foreach($rowCategories as $category)
-                        <option value="{{ $category }}" @selected(($row['category'] ?? '') === $category)>{{ $category }}</option>
+                        <option value="{{ $category }}" @selected(($row['category'] ?? '') === $category || (trim($row['category'] ?? '') === '' && $suggestedCategory === $category))>{{ $category }}</option>
                     @endforeach
                 </select>
+                @if(isset($suggestions[$index]))
+                    <small class="muted" style="display:block;margin-top:4px">Suggested · {{ $suggestions[$index]['reason'] }}. Review or change before importing.</small>
+                @endif
             </td>
             <td>{{ $row['tag'] ?: '—' }}</td>
             <td class="amount">KES {{ number_format((float) $row['amount'], 2) }}</td>
