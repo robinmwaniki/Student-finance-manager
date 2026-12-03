@@ -113,6 +113,39 @@
         </div>
         <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; months without records are treated as KES 0.00. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
     </section>
+    <section class="card">
+        <h2 class="section-heading">Recurring schedule projection · {{ $forecastMonthLabel }}</h2>
+        @if(!$recurringProjection['available'])
+            <p class="muted" style="font-size:12px;line-height:1.6">{{ $recurringProjection['note'] }}</p>
+        @else
+            <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+                <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['income'] }}</div></div>
+                <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['expenses'] }}</div></div>
+                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">KES {{ $recurringProjection['net'] }}</div></div>
+                <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $recurringProjection['occurrence_count'] }}</div></div>
+            </div>
+            <p class="muted" style="font-size:10px;margin:8px 0 0">{{ $recurringProjection['schedule_count'] }} active schedule(s) evaluated · {{ $recurringProjection['occurrence_count'] }} projected occurrence(s)</p>
+            @if($recurringProjection['items'] !== [])
+                <div style="margin-top:12px">
+                    @foreach($recurringProjection['items'] as $item)
+                        <div style="padding:9px 0;border-top:1px solid #edf0f5">
+                            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                                <strong style="font-size:12px">{{ $item['label'] }}</strong>
+                                <span style="font-size:11px;font-weight:700">KES {{ $item['total'] }}</span>
+                            </div>
+                            <div class="muted" style="font-size:10px;margin-top:4px">{{ ucfirst($item['type']) }} · {{ ucfirst($item['frequency']) }} · {{ $item['occurrences'] }} occurrence(s) · {{ $item['first_due'] }} to {{ $item['last_due'] }}</div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="muted" style="font-size:11px;margin:12px 0 0">No active recurring schedule has an occurrence in this month.</p>
+            @endif
+            @if($recurringProjection['truncated'])
+                <p style="font-size:11px;color:#b7791f;margin:10px 0 0">Partial totals: more than 500 active schedules exist.</p>
+            @endif
+            <p class="muted" style="font-size:10px;line-height:1.5;margin:10px 0 0">{{ $recurringProjection['note'] }} These amounts are separate from the historical-average estimate and are not confirmed cash movement.</p>
+        @endif
+    </section>
     @endif
     <section class="card">
         <h2 class="section-heading">Budget alerts</h2>
