@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\RecurringTransaction;
 use App\Models\User;
 use App\Services\RecurringCashFlowProjectionService;
 use Carbon\CarbonImmutable;
@@ -233,7 +234,7 @@ class RecurringCashFlowProjectionTest extends TestCase
                 'updated_at' => now(),
             ];
         }
-        \App\Models\RecurringTransaction::insert($rows);
+        RecurringTransaction::insert($rows);
 
         $result = app(RecurringCashFlowProjectionService::class)->forMonth(
             $user,
