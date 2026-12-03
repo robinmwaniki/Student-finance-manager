@@ -122,11 +122,13 @@ class AccountSettingsTest extends TestCase
             ->assertOk()
             ->assertDontSee('Daily reminder')
             ->assertDontSee('Weather · optional')
-            ->assertDontSee('Cash-flow estimate');
+            ->assertDontSee('Cash-flow estimate')
+            ->assertDontSee('Rule-based financial suggestions');
 
         $this->actingAs($user)->get(route('settings.index'))
             ->assertOk()
             ->assertSee('Appearance & dashboard', false)
+            ->assertSee('Show financial recommendations')
             ->assertSee('Permanently delete account');
     }
 
