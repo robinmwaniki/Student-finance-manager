@@ -46,12 +46,14 @@ class FinancialInsightsService
         $savingsCents = $savings['amount'];
         $previousExpensesCents = $previousExpenses['amount'];
 
-        $byCategory = $user->expenses()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->selectRaw('category, SUM(amount) as total, COUNT(*) as records')
-            ->groupBy('category')
-            ->orderByDesc('total')
-            ->get();
+        $byCategory = $expenses['records'] > 0
+            ? $user->expenses()
+                ->whereBetween('transaction_date', [$start, $end])
+                ->selectRaw('category, SUM(amount) as total, COUNT(*) as records')
+                ->groupBy('category')
+                ->orderByDesc('total')
+                ->get()
+            : collect();
 
         $topCategories = $byCategory->map(function ($row) use ($expensesCents): array {
             $amountCents = $this->sumMinorUnits($row->total);
@@ -140,7 +142,7 @@ class FinancialInsightsService
             if ($suggestionCents > 0) {
                 $recommendations[] = [
                     'title' => 'Consider a small savings target',
-                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set aside about KES '.Money::fromMinorUnits($suggestionCents).'. Treat this as optional after essential bills and debt obligations.',
+                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set an optional target of KES '.Money::fromMinorUnits($suggestionCents).'. Treat it as optional after essential bills and debt obligations.',
                     'level' => 'success',
                 ];
             }
