@@ -43,7 +43,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     public function test_unusual_spend_uses_exact_fifty_percent_and_kes_five_hundred_boundaries(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
 
         foreach (['2026-09-15', '2026-10-15', '2026-11-15'] as $date) {
@@ -62,7 +62,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     public function test_unusual_spend_is_not_flagged_with_only_one_comparison_month(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
         $user->expenses()->create(['category' => 'Food', 'amount' => '1000.00', 'transaction_date' => '2026-11-10']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '5000.00', 'transaction_date' => '2026-12-10']);
@@ -75,7 +75,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     public function test_possible_duplicates_require_same_user_date_category_amount_and_normalized_non_empty_note(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
         $other = $this->makeUser('other-duplicate@example.test');
 
@@ -97,7 +97,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     public function test_dismissing_a_signal_is_user_scoped_and_does_not_change_expenses(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
         $user->expenses()->create(['category' => 'Food', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => 'Lunch at Cafe']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => 'Lunch at Cafe']);
@@ -119,7 +119,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     public function test_future_month_returns_no_signals(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
 
         $result = app(ExpenseAnomalyService::class)->forMonth($user, '2027-01');
