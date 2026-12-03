@@ -54,6 +54,21 @@ class TransactionCategorySuggestionService
             }
         }
 
+        $canonicalNames = array_map('mb_strtolower', array_keys(self::RULES));
+        foreach ($activeCategories as $category) {
+            $normalisedName = mb_strtolower(trim($category->name));
+            if ($category->type !== 'expense'
+                || $category->archived_at !== null
+                || in_array($normalisedName, $canonicalNames, true)
+                || mb_strlen($normalisedName) < 4) {
+                continue;
+            }
+
+            if ($this->containsPhrase($text, $normalisedName)) {
+                $matches[$category->name] = 'category label '.$category->name;
+            }
+        }
+
         if (count($matches) !== 1) {
             return null;
         }
@@ -64,7 +79,7 @@ class TransactionCategorySuggestionService
         return [
             'category' => $available->get(mb_strtolower($categoryName))->name,
             'confidence' => 'high',
-            'reason' => 'Matched '. $keyword,
+            'reason' => 'Matched '.$keyword,
         ];
     }
 
