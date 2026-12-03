@@ -54,7 +54,12 @@ class DashboardController extends Controller
             ->selectRaw('category, SUM(amount) as total')
             ->groupBy('category')
             ->orderByDesc('total')
-            ->get();
+            ->get()
+            ->map(function ($item): object {
+                $item->total = Money::fromMinorUnits(Money::toMinorUnits((string) $item->total));
+
+                return $item;
+            });
 
         $expenseByCategory = $categoryBreakdown->pluck('total', 'category');
         $budgetAlerts = $user->budgets()->where('budget_month', $month)->orderBy('category')->get()
@@ -62,6 +67,9 @@ class DashboardController extends Controller
                 $spentCents = Money::toMinorUnits((string) ($expenseByCategory[$budget->category] ?? '0.00'));
                 $limitCents = Money::toMinorUnits((string) $budget->amount);
                 $usage = $limitCents > 0 ? ($spentCents / $limitCents) * 100 : 0;
+                $level = $spentCents > $limitCents
+                    ? 'exceeded'
+                    : ($limitCents > 0 && $spentCents * 100 >= $limitCents * 80 ? 'warning' : 'normal');
 
                 return (object) [
                     'category' => $budget->category,
@@ -69,7 +77,7 @@ class DashboardController extends Controller
                     'spent' => Money::fromMinorUnits($spentCents),
                     'remaining' => Money::fromMinorUnits($limitCents - $spentCents),
                     'usage' => $usage,
-                    'level' => $usage > 100 ? 'exceeded' : ($usage >= 80 ? 'warning' : 'normal'),
+                    'level' => $level,
                 ];
             })
             ->filter(fn ($item): bool => $item->level !== 'normal')
@@ -117,9 +125,9 @@ class DashboardController extends Controller
     private function dailySeries($user, CarbonImmutable $start, CarbonImmutable $end, int $daysInMonth): array
     {
         $series = [
-            'income' => array_fill(0, $daysInMonth, 0.0),
-            'expenses' => array_fill(0, $daysInMonth, 0.0),
-            'savings' => array_fill(0, $daysInMonth, 0.0),
+            'income' => array_fill(0, $daysInMonth, '0.00'),
+            'expenses' => array_fill(0, $daysInMonth, '0.00'),
+            'savings' => array_fill(0, $daysInMonth, '0.00'),
         ];
 
         $from = $start->toDateString();
@@ -142,7 +150,9 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($dailyTotals as $dailyTotal) {
-            $series[$dailyTotal->metric][(int) $dailyTotal->day - 1] = (float) $dailyTotal->total;
+            $series[$dailyTotal->metric][(int) $dailyTotal->day - 1] = Money::fromMinorUnits(
+                Money::toMinorUnits((string) $dailyTotal->total)
+            );
         }
 
         return $series;
@@ -254,7 +264,7 @@ class DashboardController extends Controller
             ->map(fn ($item): array => [
                 'type' => $item->type,
                 'label' => $item->label,
-                'amount' => (float) $item->amount,
+                'amount' => Money::fromMinorUnits(Money::toMinorUnits((string) $item->amount)),
                 'date' => CarbonImmutable::parse($item->activity_date),
             ])
             ->values();
