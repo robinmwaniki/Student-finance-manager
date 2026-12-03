@@ -121,7 +121,7 @@
             <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
                 <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['income'] }}</div></div>
                 <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['expenses'] }}</div></div>
-                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ \App\Support\Money::toMinorUnits($recurringProjection['net']) >= 0 ? '#16835b' : '#c24141' }}">KES {{ $recurringProjection['net'] }}</div></div>
+                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">KES {{ $recurringProjection['net'] }}</div></div>
                 <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $recurringProjection['occurrence_count'] }}</div></div>
             </div>
             @if($recurringProjection['items'] !== [])
