@@ -97,8 +97,8 @@ class ExpenseAnomalyService
                 ->whereBetween('transaction_date', [$monthStart->toDateString(), $periodEnd->toDateString()])
                 ->whereNotNull('tag')
                 ->whereRaw("BTRIM(tag) <> ''")
-                ->selectRaw("transaction_date, category, amount, LOWER(REGEXP_REPLACE(BTRIM(tag), '\\s+', ' ', 'g')) AS normalized_tag, MIN(BTRIM(tag)) AS note, COUNT(*) AS occurrences")
-                ->groupByRaw("transaction_date, category, amount, LOWER(REGEXP_REPLACE(BTRIM(tag), '\\s+', ' ', 'g'))")
+                ->selectRaw("transaction_date, MIN(BTRIM(category)) AS category, LOWER(REGEXP_REPLACE(BTRIM(category), '\\s+', ' ', 'g')) AS normalized_category, amount, LOWER(REGEXP_REPLACE(BTRIM(tag), '\\s+', ' ', 'g')) AS normalized_tag, MIN(BTRIM(tag)) AS note, COUNT(*) AS occurrences")
+                ->groupByRaw("transaction_date, LOWER(REGEXP_REPLACE(BTRIM(category), '\\s+', ' ', 'g')), amount, LOWER(REGEXP_REPLACE(BTRIM(tag), '\\s+', ' ', 'g'))")
                 ->havingRaw('COUNT(*) > 1')
                 ->orderByDesc('transaction_date')
                 ->limit(5)
@@ -109,9 +109,10 @@ class ExpenseAnomalyService
                 $amountCents = $this->toMinorUnits($row->amount);
                 $date = CarbonImmutable::parse($row->transaction_date)->toDateString();
                 $normalisedTag = (string) $row->normalized_tag;
+                $normalisedCategory = (string) $row->normalized_category;
 
                 $signals[] = [
-                    'fingerprint' => hash('sha256', implode('|', ['possible-duplicate', $month, $date, $category, $amountCents, $normalisedTag])),
+                    'fingerprint' => hash('sha256', implode('|', ['possible-duplicate', $month, $date, $normalisedCategory, $amountCents, $normalisedTag])),
                     'type' => 'possible_duplicate',
                     'title' => 'Check possible duplicate expense',
                     'detail' => (string) $row->occurrences.' expenses share the date '.$date.', category '.($category !== '' ? $category : 'Uncategorised').', amount KES '.Money::fromMinorUnits($amountCents).', and the same note “'.mb_substr((string) $row->note, 0, 80).'”. Repeated payments can be legitimate; compare the entries before taking action.',
