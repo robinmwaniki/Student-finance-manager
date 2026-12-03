@@ -46,15 +46,15 @@
 <div class="grid stats" style="margin-bottom:18px">
     <section class="card"><div class="stat-label">Income</div><div class="stat-value">KES {{ $totalIncome }}</div>
         <div class="stat-note">Received during {{ $monthLabel }}</div>
-        @if($comparison['income']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['income']['difference'] >= 0 ? '▲' : '▼' }} KES {{ number_format(abs(\\App\\Support\\Money::toMinorUnits($comparison['income']['difference'])) / 100, 2) }} ({{ number_format($comparison['income']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['income']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['income']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['income']['difference']))) }} ({{ number_format($comparison['income']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
     <section class="card"><div class="stat-label">Expenses</div><div class="stat-value">KES {{ $totalExpenses }}</div>
         <div class="stat-note">Spent during {{ $monthLabel }}</div>
-        @if($comparison['expenses']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['expenses']['difference'] >= 0 ? '▲' : '▼' }} KES {{ number_format(abs(\\App\\Support\\Money::toMinorUnits($comparison['expenses']['difference'])) / 100, 2) }} ({{ number_format($comparison['expenses']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['expenses']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['expenses']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['expenses']['difference']))) }} ({{ number_format($comparison['expenses']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
     <section class="card"><div class="stat-label">Savings contributions</div><div class="stat-value">KES {{ $totalSavings }}</div>
         <div class="stat-note">Saved during {{ $monthLabel }}</div>
-        @if($comparison['savings']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['savings']['difference'] >= 0 ? '▲' : '▼' }} KES {{ number_format(abs(\\App\\Support\\Money::toMinorUnits($comparison['savings']['difference'])) / 100, 2) }} ({{ number_format($comparison['savings']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['savings']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['savings']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['savings']['difference']))) }} ({{ number_format($comparison['savings']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
     <section class="card"><div class="stat-label">Budget limits</div><div class="stat-value">KES {{ $totalBudget }}</div><div class="stat-note">Total category limits for the month</div></section>
     <section class="card"><div class="stat-label">Available balance</div><div class="stat-value" style="color:{{ $netBalance >= 0 ? '#16835b' : '#c24141' }}">KES {{ $netBalance }}</div><div class="stat-note">Income less expenses and savings</div></section>
@@ -117,7 +117,7 @@
         <div class="table-wrap"><table><thead><tr><th>Metric</th><th>Previous</th><th>Selected</th><th>Change</th></tr></thead><tbody>
         @foreach(['income' => 'Income', 'expenses' => 'Expenses', 'savings' => 'Savings', 'budget' => 'Budget', 'balance' => 'Net balance'] as $key => $label)
             <tr><td>{{ $label }}</td><td>KES {{ $previous[$key] }}</td><td>KES {{ ($key === 'balance' ? $netBalance : ($key === 'income' ? $totalIncome : ($key === 'expenses' ? $totalExpenses : ($key === 'savings' ? $totalSavings : $totalBudget)))) }}</td>
-            <td>@if($comparison[$key]['percentage'] === null)<span class="muted">New · no baseline</span>@else{{ $comparison[$key]['difference'] >= 0 ? '+' : '−' }}KES {{ number_format(abs(\\App\\Support\\Money::toMinorUnits($comparison[$key]['difference'])) / 100, 2) }} ({{ number_format($comparison[$key]['percentage'], 1) }}%)@endif</td></tr>
+            <td>@if($comparison[$key]['percentage'] === null)<span class="muted">New · no baseline</span>@else{{ $comparison[$key]['difference'] >= 0 ? '+' : '−' }}KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison[$key]['difference']))) }} ({{ number_format($comparison[$key]['percentage'], 1) }}%)@endif</td></tr>
         @endforeach
         </tbody></table></div>
     </section>
@@ -179,6 +179,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 const chartOptions = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false } };
+// Chart.js needs JavaScript numbers; conversion here is display-only.
 new Chart(document.getElementById('dailyFinanceChart'), {
     type: 'line',
     data: {
