@@ -124,6 +124,7 @@
                 <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">KES {{ $recurringProjection['net'] }}</div></div>
                 <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $recurringProjection['occurrence_count'] }}</div></div>
             </div>
+            <p class="muted" style="font-size:10px;margin:8px 0 0">{{ $recurringProjection['schedule_count'] }} active schedule(s) evaluated · {{ $recurringProjection['occurrence_count'] }} projected occurrence(s)</p>
             @if($recurringProjection['items'] !== [])
                 <div style="margin-top:12px">
                     @foreach($recurringProjection['items'] as $item)
