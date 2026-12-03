@@ -12,6 +12,13 @@ class RecurringCashFlowProjectionTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_daily_weekly_and_monthly_schedules_project_into_the_target_month_without_cross_user_data(): void
     {
         $user = $this->makeUser();
@@ -211,7 +218,6 @@ class RecurringCashFlowProjectionTest extends TestCase
         $this->assertDatabaseCount('income', 0);
         $this->assertDatabaseCount('expenses', 0);
         $this->assertDatabaseCount('recurring_log', 0);
-        CarbonImmutable::setTestNow();
     }
 
     private function makeUser(string $email = 'recurring-projection@example.test'): User
