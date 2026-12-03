@@ -28,6 +28,7 @@ class AccountSettingsController extends Controller
             'show_daily_quote' => true,
             'show_weather' => true,
             'show_forecast' => true,
+            'show_recommendations' => true,
         ], $user->dashboard_preferences ?? []);
 
         return view('settings.index', [
@@ -130,15 +131,19 @@ class AccountSettingsController extends Controller
             'show_daily_quote' => ['sometimes', 'boolean'],
             'show_weather' => ['sometimes', 'boolean'],
             'show_forecast' => ['sometimes', 'boolean'],
+            'show_recommendations' => ['sometimes', 'boolean'],
+        ]);
+
+        $preferences = array_merge($request->user()->dashboard_preferences ?? [], [
+            'show_daily_quote' => $request->boolean('show_daily_quote'),
+            'show_weather' => $request->boolean('show_weather'),
+            'show_forecast' => $request->boolean('show_forecast'),
+            'show_recommendations' => $request->boolean('show_recommendations'),
         ]);
 
         $request->user()->forceFill([
             'theme' => $validated['theme'],
-            'dashboard_preferences' => [
-                'show_daily_quote' => $request->boolean('show_daily_quote'),
-                'show_weather' => $request->boolean('show_weather'),
-                'show_forecast' => $request->boolean('show_forecast'),
-            ],
+            'dashboard_preferences' => $preferences,
         ])->save();
 
         return back()->with('success', 'Your appearance and dashboard preferences have been saved.');
