@@ -82,7 +82,7 @@ class RecurringCashFlowProjectionService
 
         usort($items, fn (array $left, array $right): int => $left['first_due'] <=> $right['first_due']);
 
-        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Only occurrences on or after '.$projectionStart->format('j M Y').' are included; earlier overdue occurrences are excluded. Projected amounts are not confirmed cash movement.';
+        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Only occurrences on or after '.$projectionStart->format('j M Y').' are included; earlier overdue occurrences are excluded. The list shows at most six schedule summaries. Projected amounts are not confirmed cash movement.';
         if ($truncated) {
             $note .= ' More than '.self::MAX_SCHEDULES.' schedules exist; totals include only the first '.self::MAX_SCHEDULES.' schedules and are partial.';
         } elseif ($items === []) {
@@ -156,7 +156,7 @@ class RecurringCashFlowProjectionService
     }
 
     /**
-     * @return array{available:bool,month:string,income:string,expenses:string,net:string,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,truncated:bool,note:string}
+     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,truncated:bool,note:string}
      */
     private function unavailable(CarbonImmutable $month, string $note): array
     {
