@@ -112,9 +112,9 @@ class ExpenseAnomalyInsightsTest extends TestCase
         ])->assertRedirect(route('dashboard', ['month' => '2026-12']));
 
         $this->assertContains($fingerprint, $user->fresh()->dashboard_preferences['dismissed_insight_signals']);
-        $this->assertSame([], collect(app(ExpenseAnomalyService::class)->forMonth($user, '2026-12')['signals'])
-            ->filter(fn (array $signal): bool => $signal['fingerprint'] === $fingerprint)
-            ->all());
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertViewHas('insightSignals', fn (array $signals): bool => ! collect($signals)->contains('fingerprint', $fingerprint));
         $this->assertDatabaseCount('expenses', 2);
     }
 
