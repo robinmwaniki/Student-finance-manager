@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\ExpenseAnomalyService;
 use App\Services\MarketInformationService;
+use App\Services\RecurringCashFlowProjectionService;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, MarketInformationService $market, ExpenseAnomalyService $anomalies): View
+    public function __invoke(Request $request, MarketInformationService $market, ExpenseAnomalyService $anomalies, RecurringCashFlowProjectionService $recurringProjections): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1, 404);
@@ -28,6 +29,7 @@ class DashboardController extends Controller
         $monthStart = CarbonImmutable::parse($month.'-01')->startOfMonth();
         $monthEnd = $monthStart->endOfMonth();
         $previousStart = $monthStart->subMonth()->startOfMonth();
+        $forecastMonthStart = $monthStart->addMonth()->startOfMonth();
 
         // Load current, previous and three forecast months with four grouped
         // aggregates instead of issuing four SUM queries for each month.
@@ -99,6 +101,9 @@ class DashboardController extends Controller
             ->values();
 
         $recentActivity = $this->recentActivity($user);
+        $recurringProjection = $dashboardPreferences['show_forecast']
+            ? $recurringProjections->forMonth($user, $forecastMonthStart)
+            : null;
         $anomalyData = $anomalies->forMonth($user, $month);
         $dismissedSignals = $user->dashboard_preferences['dismissed_insight_signals'] ?? [];
         $insightSignals = array_values(array_filter(
@@ -129,7 +134,8 @@ class DashboardController extends Controller
             'forecast' => $forecast,
             'forecastCoverage' => $forecastCoverage,
             'forecastBasis' => $monthStart->subMonths(3)->format('M Y').' – '.$monthStart->subMonth()->format('M Y'),
-            'forecastMonthLabel' => $monthStart->addMonth()->format('F Y'),
+            'forecastMonthLabel' => $forecastMonthStart->format('F Y'),
+            'recurringProjection' => $recurringProjection,
             'dailyLabels' => range(1, $daysInMonth),
             'dailyIncome' => $dailyIncome,
             'dailyExpenses' => $dailyExpenses,
