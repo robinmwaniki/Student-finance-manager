@@ -79,6 +79,7 @@ class TransactionCategorySuggestionTest extends TestCase
     public function test_archived_categories_are_not_suggested(): void
     {
         $user = $this->makeUser();
+        app(TransactionTaxonomyService::class)->activeCategories($user, 'expense');
         $category = $user->transactionCategories()
             ->where('type', 'expense')
             ->where('name', 'Food & Groceries')
