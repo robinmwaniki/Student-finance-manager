@@ -120,6 +120,17 @@ class RecurringCashFlowProjectionTest extends TestCase
             'status' => 'active',
             'active' => true,
         ]);
+        $user->recurringTransactions()->create([
+            'label' => 'Past monthly payment',
+            'type' => 'expense',
+            'category' => 'Bills',
+            'amount' => '999.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-11-10',
+            'day_of_month' => 10,
+            'status' => 'active',
+            'active' => true,
+        ]);
 
         $result = app(RecurringCashFlowProjectionService::class)->forMonth(
             $user,
