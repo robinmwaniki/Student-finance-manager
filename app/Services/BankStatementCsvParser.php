@@ -73,9 +73,6 @@ class BankStatementCsvParser
 
                 [$type, $amount] = $this->resolveTypeAndAmount($record, $line);
                 $category = trim($record['category'] ?? '');
-                if ($type === 'expense' && $category === '') {
-                    $category = $this->suggestCategory($description);
-                }
                 if (mb_strlen($category) > 50) {
                     throw ValidationException::withMessages(['file' => "Row {$line}: category must not exceed 50 characters."]);
                 }
@@ -205,30 +202,5 @@ class BankStatementCsvParser
         $amount = (float) $value;
 
         return $negative ? -abs($amount) : $amount;
-    }
-
-    private function suggestCategory(string $description): string
-    {
-        $text = strtolower($description);
-        $rules = [
-            'Food & Groceries' => ['supermarket', 'grocery', 'groceries', 'market', 'food', 'restaurant', 'cafe', 'hotel', 'butchery'],
-            'Transport' => ['uber', 'bolt', 'matatu', 'fare', 'fuel', 'petrol', 'shell', 'rubis', 'transport', 'parking'],
-            'Housing' => ['rent', 'landlord', 'caretaker', 'house'],
-            'Utilities' => ['electricity', 'kplc', 'kenya power', 'water bill', 'nairobi water', 'internet', 'wifi'],
-            'Airtime & Data' => ['airtime', 'safaricom', 'airtel', 'telkom', 'data bundle'],
-            'Health' => ['pharmacy', 'hospital', 'clinic', 'medical', 'chemist'],
-            'Education' => ['school', 'college', 'university', 'tuition', 'fees', 'books'],
-            'Entertainment' => ['netflix', 'spotify', 'cinema', 'movie', 'game'],
-        ];
-
-        foreach ($rules as $category => $keywords) {
-            foreach ($keywords as $keyword) {
-                if (str_contains($text, $keyword)) {
-                    return $category;
-                }
-            }
-        }
-
-        return 'Other';
     }
 }

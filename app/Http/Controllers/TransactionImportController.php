@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\BankStatementCsvParser;
 use App\Services\BankStatementXlsxParser;
 use App\Services\MpesaSmsParser;
+use App\Services\TransactionCategorySuggestionService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ class TransactionImportController extends Controller
         return redirect()->route('imports.preview', ['batch' => $batch]);
     }
 
-    public function show(Request $request, string $batch, TransactionTaxonomyService $taxonomy): View
+    public function show(Request $request, string $batch, TransactionTaxonomyService $taxonomy, TransactionCategorySuggestionService $suggestionService): View
     {
         $data = $request->session()->get(self::SESSION_PREFIX.$batch);
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
@@ -52,6 +53,15 @@ class TransactionImportController extends Controller
         $rows = $data['rows'] ?? [];
         $expenseCategories = $taxonomy->activeCategories($request->user(), 'expense');
         $incomeCategories = $taxonomy->activeCategories($request->user(), 'income');
+        $suggestions = [];
+        foreach ($rows as $index => $row) {
+            if ($row['type'] === 'expense' && trim($row['category'] ?? '') === '') {
+                $suggestion = $suggestionService->suggest($row['description'], $expenseCategories);
+                if ($suggestion !== null) {
+                    $suggestions[$index] = $suggestion;
+                }
+            }
+        }
         $knownCategories = [
             'expense' => $expenseCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
             'income' => $incomeCategories->map(fn ($category) => mb_strtolower(trim($category->name)))->all(),
@@ -72,6 +82,7 @@ class TransactionImportController extends Controller
             'expenseCategories' => $expenseCategories->pluck('name')->all(),
             'incomeCategories' => $incomeCategories->pluck('name')->all(),
             'unmatchedCategories' => $unmatchedCategories,
+            'suggestions' => $suggestions,
         ]);
     }
 

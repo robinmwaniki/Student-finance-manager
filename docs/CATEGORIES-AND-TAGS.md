@@ -16,8 +16,10 @@ Income and expense records retain the text label captured when the record was sa
 
 Archived categories and tags are excluded from new-entry suggestions. Existing transaction labels remain visible.
 
-## CSV imports
+## CSV and XLSX imports
 
-CSV import remains a preview-first workflow. The preview compares expense category labels with the user's active categories and identifies unmatched values. The user must either select an existing category or explicitly confirm keeping the imported label as a new category before the import can be committed.
+CSV/XLSX imports remain preview-first. The preview compares imported category labels with the user's active categories and identifies unmatched values. For expense rows with no source category, deterministic merchant/keyword rules may suggest one of the signed-in user's active expense categories. Each suggestion includes its reason and is only a preselection in the review form; the user can change it or choose no category.
 
-No transaction or taxonomy rows are written during preview. The confirmation writes all validated records in one database transaction. Import rows are always associated with the authenticated user's categories and tags.
+Suggestions are generated without external services, do not create categories, and do not write transaction data. Ambiguous or unsupported descriptions receive no suggestion. Imported category labels take precedence, and unmatched labels still require explicit review/confirmation before a new category can be created.
+
+No transaction or taxonomy rows are written during preview. Confirmation writes all validated records in one database transaction. Import rows are always associated with the authenticated user's categories and tags.
