@@ -14,6 +14,13 @@ class SavingsGoalPlanningTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_daily_weekly_and_thirty_day_paces_cover_the_remaining_fractional_target(): void
     {
         $goal = new SavingsGoal([
@@ -152,7 +159,6 @@ class SavingsGoalPlanningTest extends TestCase
         $this->assertDatabaseCount('savings', 0);
         $this->assertDatabaseHas('savings_goals', ['id' => $ownerGoal->id, 'current_amount' => '100.00']);
         $this->assertDatabaseHas('savings_goals', ['id' => $viewerGoal->id, 'current_amount' => '100.00']);
-        CarbonImmutable::setTestNow();
     }
 
     private function makeUser(string $email): User
