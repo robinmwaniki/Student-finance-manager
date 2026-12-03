@@ -83,6 +83,7 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy'])->whereNumber('budget')->name('budgets.destroy');
     Route::post('/budgets/copy', [BudgetController::class, 'copy'])->middleware('throttle:10,1')->name('budgets.copy');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::post('/dashboard/insights/dismiss', [DashboardController::class, 'dismissInsight'])->middleware('throttle:30,1')->name('dashboard.insights.dismiss');
     Route::get('/categories', [TransactionTaxonomyController::class, 'index'])->name('categories.index');
     Route::post('/categories', [TransactionTaxonomyController::class, 'storeCategory'])->name('categories.store');
     Route::put('/categories/{category}', [TransactionTaxonomyController::class, 'updateCategory'])->whereNumber('category')->name('categories.update');
