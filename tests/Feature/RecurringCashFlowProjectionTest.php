@@ -87,6 +87,53 @@ class RecurringCashFlowProjectionTest extends TestCase
         $this->assertDatabaseCount('recurring_log', 0);
     }
 
+    public function test_current_month_projection_excludes_occurrences_before_today(): void
+    {
+        $user = $this->makeUser();
+        $user->recurringTransactions()->create([
+            'label' => 'Daily fare',
+            'type' => 'expense',
+            'category' => 'Transport',
+            'amount' => '100.00',
+            'frequency' => 'daily',
+            'next_due' => '2026-11-01',
+            'status' => 'active',
+            'active' => true,
+        ]);
+        $user->recurringTransactions()->create([
+            'label' => 'Weekly income',
+            'type' => 'income',
+            'amount' => '200.00',
+            'frequency' => 'weekly',
+            'next_due' => '2026-11-05',
+            'status' => 'active',
+            'active' => true,
+        ]);
+        $user->recurringTransactions()->create([
+            'label' => 'Month end rent',
+            'type' => 'expense',
+            'category' => 'Housing',
+            'amount' => '500.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-10-31',
+            'day_of_month' => 31,
+            'status' => 'active',
+            'active' => true,
+        ]);
+
+        $result = app(RecurringCashFlowProjectionService::class)->forMonth(
+            $user,
+            CarbonImmutable::parse('2026-11-01', 'Africa/Nairobi'),
+            CarbonImmutable::parse('2026-11-15', 'Africa/Nairobi'),
+        );
+
+        $this->assertSame('400.00', $result['income']);
+        $this->assertSame('2100.00', $result['expenses']);
+        $this->assertSame(19, $result['occurrence_count']);
+        $this->assertSame('2026-11-30', collect($result['items'])->firstWhere('label', 'Month end rent')['first_due']);
+        $this->assertStringContainsString('15 Nov 2026', $result['note']);
+    }
+
     public function test_monthly_day_31_clamps_to_february_leap_day(): void
     {
         $user = $this->makeUser();
