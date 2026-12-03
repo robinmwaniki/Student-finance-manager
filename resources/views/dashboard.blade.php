@@ -93,7 +93,7 @@
                 <small class="muted" style="font-size:10px">{{ $forecastCoverage['savings']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['savings']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['savings']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
             </div>
             <div>
-                <div class="stat-label">Estimated budget</div>
+                <div class="stat-label">Average budget limits</div>
                 @if($forecast['budget'] !== null)
                     <div class="stat-value" style="font-size:19px">KES {{ $forecast['budget'] }}</div>
                 @else
