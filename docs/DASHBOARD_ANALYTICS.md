@@ -51,3 +51,11 @@ The dashboard may show read-only spending signals for the selected month:
 All amount comparisons use integer minor units. Signals disclose the comparison window and available history. No unusual-spend signal is generated for a future month or when its history is insufficient; duplicate checks can still identify matching entries within the selected month. Dismissing a signal stores only its fingerprint in that user's dashboard preferences; it does not modify, merge, delete or recategorise any income or expense record. Dismissal fingerprints are bounded to the latest 100 values.
 
 The checks use only the authenticated user's expense relationship and bounded date ranges. Tags/notes are displayed only within that user's dashboard and are not written to application logs.
+
+## Cash-flow forecast coverage
+
+The dashboard's next-month estimate uses the three calendar months immediately before the selected month. The grouped monthly queries retain both decimal-safe totals and record counts for income, expenses, savings and budgets; net-balance coverage is based on months containing any income, expense or savings records.
+
+A metric is shown only when at least two of the three comparison months contain records for that metric. With 2/3 months, the estimate is labelled limited coverage; with 3/3, it is labelled full coverage. With 0/3 or 1/3, the estimate is withheld and the UI shows the actual coverage instead of displaying a misleading KES 0.00 forecast.
+
+For supported estimates, the arithmetic average still includes all three months, including months with no records as zero. The UI explicitly discloses this treatment. Record presence is only a coverage indicator; it cannot prove that every transaction was captured. The forecast remains a simple baseline with no growth or seasonal adjustment and can be hidden using the existing dashboard forecast preference.
