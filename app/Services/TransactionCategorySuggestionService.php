@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\TransactionCategory;
 use Illuminate\Support\Collection;
 
 class TransactionCategorySuggestionService
@@ -25,7 +26,7 @@ class TransactionCategorySuggestionService
     ];
 
     /**
-     * @param  Collection<int, \App\Models\TransactionCategory>  $activeCategories
+     * @param  Collection<int, TransactionCategory>  $activeCategories
      * @return array{category:string,confidence:string,reason:string}|null
      */
     public function suggest(string $description, Collection $activeCategories): ?array
