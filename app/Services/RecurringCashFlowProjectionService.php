@@ -120,7 +120,7 @@ class RecurringCashFlowProjectionService
 
         if ($schedule->frequency === 'monthly') {
             if ($nextDue->greaterThanOrEqualTo($monthStart)) {
-                return [$nextDue];
+                return $nextDue->greaterThanOrEqualTo($projectionStart) ? [$nextDue] : [];
             }
 
             $dayOfMonth = max(1, (int) ($schedule->day_of_month ?: $nextDue->day));
