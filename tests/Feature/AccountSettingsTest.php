@@ -115,6 +115,7 @@ class AccountSettingsTest extends TestCase
             'show_daily_quote' => false,
             'show_weather' => false,
             'show_forecast' => false,
+            'show_recommendations' => false,
         ], $user->dashboard_preferences);
 
         $this->actingAs($user)->get(route('dashboard'))
