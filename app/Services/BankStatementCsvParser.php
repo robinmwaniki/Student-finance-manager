@@ -203,5 +203,4 @@ class BankStatementCsvParser
 
         return $negative ? -abs($amount) : $amount;
     }
-
 }
