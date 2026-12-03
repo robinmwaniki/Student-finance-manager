@@ -202,14 +202,18 @@ class DashboardAnalyticsTest extends TestCase
         $user->income()->create(['source' => 'October income', 'amount' => '0.15', 'transaction_date' => '2026-10-10']);
         $user->income()->create(['source' => 'November income', 'amount' => '0.15', 'transaction_date' => '2026-11-10']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '0.10', 'transaction_date' => '2026-08-12']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.02', 'transaction_date' => '2026-10-12']);
         $user->savings()->create(['goal' => 'Emergency', 'amount' => '0.05', 'transaction_date' => '2026-08-13', 'savings_month' => '2026-08']);
+        $user->savings()->create(['goal' => 'Emergency', 'amount' => '0.01', 'transaction_date' => '2026-10-13', 'savings_month' => '2026-10']);
 
         $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
             ->assertOk()
             ->assertViewHas('forecast.income', '0.20')
-            ->assertViewHas('forecast.expenses', '0.03')
+            ->assertViewHas('forecast.expenses', '0.04')
             ->assertViewHas('forecast.savings', '0.02')
-            ->assertViewHas('forecast.balance', '0.15')
+            ->assertViewHas('forecast.balance', '0.14')
+            ->assertViewHas('forecastCoverage.expenses.months_with_records', 2)
+            ->assertViewHas('forecastCoverage.savings.months_with_records', 2)
             ->assertViewHas('comparison.income.difference', '0.00')
             ->assertViewHas('comparison.income.percentage', 0.0);
     }
