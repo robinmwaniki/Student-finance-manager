@@ -81,7 +81,7 @@ class ExpenseAnomalyInsightsTest extends TestCase
         $other = $this->makeUser('other-duplicate@example.test');
 
         $user->expenses()->create(['category' => 'Food', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => 'Lunch at Cafe']);
-        $user->expenses()->create(['category' => 'Food', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => '  lunch   at cafe  ']);
+        $user->expenses()->create(['category' => ' food  ', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => '  lunch   at cafe  ']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '250.50', 'transaction_date' => '2026-12-11', 'tag' => 'Lunch at Cafe']);
         $user->expenses()->create(['category' => 'Transport', 'amount' => '250.50', 'transaction_date' => '2026-12-10', 'tag' => 'Lunch at Cafe']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '250.51', 'transaction_date' => '2026-12-10', 'tag' => 'Lunch at Cafe']);
