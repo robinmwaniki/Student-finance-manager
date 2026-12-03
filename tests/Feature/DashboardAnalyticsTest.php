@@ -70,7 +70,53 @@ class DashboardAnalyticsTest extends TestCase
             ->assertViewHas('forecast.income', '6000.00')
             ->assertViewHas('forecast.expenses', '300.00')
             ->assertViewHas('forecast.balance', '5700.00')
+            ->assertViewHas('forecast.savings', null)
+            ->assertViewHas('forecast.budget', null)
+            ->assertViewHas('forecastCoverage.income.months_with_records', 3)
+            ->assertViewHas('forecastCoverage.income.level', 'full')
+            ->assertViewHas('forecastCoverage.expenses.months_with_records', 2)
+            ->assertViewHas('forecastCoverage.expenses.level', 'limited')
+            ->assertViewHas('forecastCoverage.savings.level', 'insufficient')
             ->assertViewHas('forecastBasis', 'Aug 2026 – Oct 2026');
+    }
+
+    public function test_forecast_is_withheld_when_only_one_comparison_month_has_records_and_is_user_scoped(): void
+    {
+        $user = $this->makeUser();
+        $other = $this->makeUser('other-forecast@example.test');
+        $user->income()->create(['source' => 'Only month', 'amount' => '1000.00', 'transaction_date' => '2026-08-10']);
+        $other->income()->create(['source' => 'Other September', 'amount' => '5000.00', 'transaction_date' => '2026-09-10']);
+        $other->income()->create(['source' => 'Other October', 'amount' => '7000.00', 'transaction_date' => '2026-10-10']);
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('forecast.income', null)
+            ->assertViewHas('forecast.balance', null)
+            ->assertViewHas('forecastCoverage.income.months_with_records', 1)
+            ->assertViewHas('forecastCoverage.income.level', 'insufficient')
+            ->assertViewHas('forecastCoverage.balance.months_with_records', 1);
+    }
+
+    public function test_two_of_three_months_produce_limited_coverage_and_keep_zero_month_in_average(): void
+    {
+        $user = $this->makeUser();
+        $user->income()->create(['source' => 'August', 'amount' => '1000.10', 'transaction_date' => '2026-08-10']);
+        $user->income()->create(['source' => 'October', 'amount' => '2000.20', 'transaction_date' => '2026-10-10']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '100.10', 'transaction_date' => '2026-08-12']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '200.20', 'transaction_date' => '2026-10-12']);
+        $user->budgets()->create(['category' => 'Food', 'amount' => '500.10', 'budget_month' => '2026-08', 'date' => '2026-08-01']);
+        $user->budgets()->create(['category' => 'Food', 'amount' => '700.20', 'budget_month' => '2026-10', 'date' => '2026-10-01']);
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('forecast.income', '1000.10')
+            ->assertViewHas('forecast.expenses', '100.10')
+            ->assertViewHas('forecast.budget', '400.10')
+            ->assertViewHas('forecast.balance', '900.00')
+            ->assertViewHas('forecastCoverage.income.level', 'limited')
+            ->assertViewHas('forecastCoverage.expenses.months_with_records', 2)
+            ->assertViewHas('forecastCoverage.budget.months_with_records', 2)
+            ->assertViewHas('forecastCoverage.balance.months_with_records', 2);
     }
 
     public function test_monthly_summaries_use_four_grouped_queries_for_five_months(): void
@@ -156,14 +202,18 @@ class DashboardAnalyticsTest extends TestCase
         $user->income()->create(['source' => 'October income', 'amount' => '0.15', 'transaction_date' => '2026-10-10']);
         $user->income()->create(['source' => 'November income', 'amount' => '0.15', 'transaction_date' => '2026-11-10']);
         $user->expenses()->create(['category' => 'Food', 'amount' => '0.10', 'transaction_date' => '2026-08-12']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.02', 'transaction_date' => '2026-10-12']);
         $user->savings()->create(['goal' => 'Emergency', 'amount' => '0.05', 'transaction_date' => '2026-08-13', 'savings_month' => '2026-08']);
+        $user->savings()->create(['goal' => 'Emergency', 'amount' => '0.01', 'transaction_date' => '2026-10-13', 'savings_month' => '2026-10']);
 
         $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
             ->assertOk()
             ->assertViewHas('forecast.income', '0.20')
-            ->assertViewHas('forecast.expenses', '0.03')
+            ->assertViewHas('forecast.expenses', '0.04')
             ->assertViewHas('forecast.savings', '0.02')
-            ->assertViewHas('forecast.balance', '0.15')
+            ->assertViewHas('forecast.balance', '0.14')
+            ->assertViewHas('forecastCoverage.expenses.months_with_records', 2)
+            ->assertViewHas('forecastCoverage.savings.months_with_records', 2)
             ->assertViewHas('comparison.income.difference', '0.00')
             ->assertViewHas('comparison.income.percentage', 0.0);
     }

@@ -41,8 +41,21 @@ class DashboardController extends Controller
             $forecastMonths[] = $monthlyTotals[$period] ?? $this->emptyTotals();
         }
         $forecast = [];
+        $forecastCoverage = [];
         foreach (['income', 'expenses', 'savings', 'budget', 'balance'] as $metric) {
-            $forecast[$metric] = Money::average(array_column($forecastMonths, $metric));
+            $recordCountKey = $metric === 'balance' ? 'balance_records' : $metric.'_records';
+            $monthsWithRecords = count(array_filter(
+                $forecastMonths,
+                fn (array $monthTotals): bool => $monthTotals[$recordCountKey] > 0,
+            ));
+            $forecastCoverage[$metric] = [
+                'months_with_records' => $monthsWithRecords,
+                'months_considered' => 3,
+                'level' => $monthsWithRecords >= 3 ? 'full' : ($monthsWithRecords >= 2 ? 'limited' : 'insufficient'),
+            ];
+            $forecast[$metric] = $monthsWithRecords >= 2
+                ? Money::average(array_column($forecastMonths, $metric))
+                : null;
         }
 
         $daysInMonth = $monthStart->daysInMonth;
@@ -114,6 +127,7 @@ class DashboardController extends Controller
                 'balance' => $this->comparison($current['balance'], $previous['balance']),
             ],
             'forecast' => $forecast,
+            'forecastCoverage' => $forecastCoverage,
             'forecastBasis' => $monthStart->subMonths(3)->format('M Y').' – '.$monthStart->subMonth()->format('M Y'),
             'forecastMonthLabel' => $monthStart->addMonth()->format('F Y'),
             'dailyLabels' => range(1, $daysInMonth),
@@ -210,26 +224,28 @@ class DashboardController extends Controller
         ] as $metric => $query) {
             $rows = $query
                 ->whereBetween('transaction_date', [$from, $to])
-                ->selectRaw("to_char(transaction_date, 'YYYY-MM') AS month, SUM(amount) AS total")
+                ->selectRaw("to_char(transaction_date, 'YYYY-MM') AS month, SUM(amount) AS total, COUNT(*) AS record_count")
                 ->groupByRaw("to_char(transaction_date, 'YYYY-MM')")
                 ->get();
 
             foreach ($rows as $row) {
                 if (array_key_exists($row->month, $totals)) {
                     $totals[$row->month][$metric] = (string) $row->total;
+                    $totals[$row->month][$metric.'_records'] = (int) $row->record_count;
                 }
             }
         }
 
         $budgetRows = $user->budgets()
             ->whereBetween('budget_month', [array_key_first($totals), array_key_last($totals)])
-            ->selectRaw('budget_month AS month, SUM(amount) AS total')
+            ->selectRaw('budget_month AS month, SUM(amount) AS total, COUNT(*) AS record_count')
             ->groupBy('budget_month')
             ->get();
 
         foreach ($budgetRows as $row) {
             if (array_key_exists($row->month, $totals)) {
                 $totals[$row->month]['budget'] = (string) $row->total;
+                $totals[$row->month]['budget_records'] = (int) $row->record_count;
             }
         }
 
@@ -239,6 +255,11 @@ class DashboardController extends Controller
                 $monthTotals['expenses'],
                 $monthTotals['savings'],
             );
+            $monthTotals['balance_records'] = max(
+                $monthTotals['income_records'],
+                $monthTotals['expenses_records'],
+                $monthTotals['savings_records'],
+            ) > 0 ? 1 : 0;
         }
         unset($monthTotals);
 
@@ -253,6 +274,11 @@ class DashboardController extends Controller
             'savings' => '0.00',
             'budget' => '0.00',
             'balance' => '0.00',
+            'income_records' => 0,
+            'expenses_records' => 0,
+            'savings_records' => 0,
+            'budget_records' => 0,
+            'balance_records' => 0,
         ];
     }
 
