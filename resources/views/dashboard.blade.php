@@ -111,7 +111,7 @@
                 <small class="muted" style="font-size:10px">{{ $forecastCoverage['balance']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['balance']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['balance']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
             </div>
         </div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; supported averages include zero-activity months. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; months without records are treated as KES 0.00. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
     </section>
     @endif
     <section class="card">
