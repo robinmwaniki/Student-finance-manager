@@ -42,7 +42,7 @@ class DashboardAnalyticsTest extends TestCase
         $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
             ->assertOk()
             ->assertViewHas('totalExpenses', '300.00')
-            ->assertViewHas('categoryBreakdown', fn ($rows) => $rows->count() === 1 && (float) $rows->first()->total === 300.0);
+            ->assertViewHas('categoryBreakdown', fn ($rows) => $rows->count() === 1 && $rows->first()->total === '300.00');
     }
 
     public function test_comparison_handles_a_zero_previous_month_baseline(): void
@@ -137,13 +137,13 @@ class DashboardAnalyticsTest extends TestCase
         $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
             ->assertOk()
             ->assertViewHas('dailyIncome', function (array $series): bool {
-                return count($series) === 30 && $series[4] === 151.0 && $series[5] === 0.0;
+                return count($series) === 30 && $series[4] === '151.00' && $series[5] === '0.00';
             })
             ->assertViewHas('dailyExpenses', function (array $series): bool {
-                return count($series) === 30 && $series[11] === 25.5;
+                return count($series) === 30 && $series[11] === '25.50';
             })
             ->assertViewHas('dailySavings', function (array $series): bool {
-                return count($series) === 30 && $series[19] === 10.0;
+                return count($series) === 30 && $series[19] === '10.00';
             });
     }
 
@@ -232,6 +232,54 @@ class DashboardAnalyticsTest extends TestCase
 
         $this->assertCount(1, $activityQueries, 'Recent activity should be fetched using one bounded UNION ALL query.');
         $this->assertStringNotContainsString('Private salary', $activityQueries[0]);
+    }
+
+
+    public function test_dashboard_budget_alerts_use_exact_minor_unit_boundaries(): void
+    {
+        $user = $this->makeUser();
+        $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '100.00',
+            'budget_month' => '2026-11',
+            'date' => '2026-11-01',
+        ]);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '79.99', 'transaction_date' => '2026-11-10']);
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('budgetAlerts', fn ($alerts) => $alerts->isEmpty());
+
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.01', 'transaction_date' => '2026-11-11']);
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('budgetAlerts', fn ($alerts) => $alerts->count() === 1 && $alerts->first()->level === 'warning');
+
+        $user->expenses()->create(['category' => 'Food', 'amount' => '20.00', 'transaction_date' => '2026-11-12']);
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('budgetAlerts', fn ($alerts) => $alerts->count() === 1 && $alerts->first()->spent === '100.00' && $alerts->first()->level === 'warning');
+
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.01', 'transaction_date' => '2026-11-13']);
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('budgetAlerts', fn ($alerts) => $alerts->count() === 1 && $alerts->first()->spent === '100.01' && $alerts->first()->level === 'exceeded');
+    }
+
+    public function test_recent_activity_and_daily_and_category_aggregates_preserve_decimal_strings(): void
+    {
+        $user = $this->makeUser();
+        $user->income()->create(['source' => 'Part one', 'amount' => '0.10', 'transaction_date' => '2026-11-05']);
+        $user->income()->create(['source' => 'Part two', 'amount' => '0.20', 'transaction_date' => '2026-11-05']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.10', 'transaction_date' => '2026-11-06']);
+        $user->expenses()->create(['category' => 'Food', 'amount' => '0.20', 'transaction_date' => '2026-11-06']);
+
+        $this->actingAs($user)->get(route('dashboard', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertViewHas('dailyIncome', fn (array $series) => $series[4] === '0.30')
+            ->assertViewHas('dailyExpenses', fn (array $series) => $series[5] === '0.30')
+            ->assertViewHas('categoryBreakdown', fn ($rows) => $rows->first()->total === '0.30')
+            ->assertViewHas('recentActivity', fn ($activity) => $activity->first()['amount'] === '0.20');
     }
 
     private function makeUser(string $email = 'dashboard@example.test'): User
