@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SavingsGoal;
+use App\Services\SavingsGoalPlanningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +13,20 @@ use Illuminate\View\View;
 
 class SavingsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SavingsGoalPlanningService $planner): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
         $start = $month.'-01';
         $end = now()->parse($start)->endOfMonth()->toDateString();
         $user = $request->user();
+        $goals = $user->savingsGoals()->withSum('contributions', 'amount')->orderBy('due_date')->get();
 
         return view('finance.savings.index', [
             'records' => $user->savings()->with('savingsGoal')->whereBetween('transaction_date', [$start, $end])
                 ->latest('transaction_date')->paginate(15)->withQueryString(),
-            'goals' => $user->savingsGoals()->withSum('contributions', 'amount')->orderBy('due_date')->get(),
+            'goals' => $goals,
+            'goalPlans' => $planner->forGoals($goals),
             'month' => $month,
             'monthlyTotal' => $user->savings()->whereBetween('transaction_date', [$start, $end])->sum('amount'),
             'submissionToken' => (string) Str::uuid(),

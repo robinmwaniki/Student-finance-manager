@@ -23,6 +23,29 @@
 <div style="font-size:12px;margin-top:9px">KES {{ number_format((float) $goal->current_amount, 2) }} @if($goal->target_amount)/ {{ number_format((float) $goal->target_amount, 2) }}@else saved @endif</div>
 @if($progress !== null)<div style="height:7px;background:#edf0f5;border-radius:8px;margin:10px 0;overflow:hidden"><div style="height:100%;width:{{ $progress }}%;background:#526b9b;border-radius:8px"></div></div><div class="muted" style="font-size:11px">{{ number_format($progress, 1) }}% complete</div>@endif
 @if($goal->due_date)<div class="muted" style="font-size:11px;margin-top:7px">Due {{ $goal->due_date->format('d M Y') }}</div>@endif
+@php($plan = $goalPlans[$goal->id] ?? null)
+@if($plan)
+<div style="margin-top:12px;padding:10px;background:#f7f8fb;border-radius:8px">
+    <strong style="font-size:12px">Contribution pace estimate</strong>
+    @if($plan['status'] === 'target_reached')
+        <p class="muted" style="font-size:11px;margin:6px 0 0">Target reached. No further contribution is required for this goal.</p>
+    @elseif($plan['status'] === 'missing_target')
+        <p class="muted" style="font-size:11px;margin:6px 0 0">Add a target amount to calculate a contribution pace.</p>
+    @elseif($plan['status'] === 'missing_due_date')
+        <p class="muted" style="font-size:11px;margin:6px 0 0">KES {{ $plan['remaining'] }} remains. Add a due date to calculate a contribution pace.</p>
+    @elseif($plan['status'] === 'overdue')
+        <p class="muted" style="font-size:11px;margin:6px 0 0">The due date has passed and KES {{ $plan['remaining'] }} remains. Update the due date if this goal is still active.</p>
+    @else
+        <p class="muted" style="font-size:11px;margin:6px 0 8px">KES {{ $plan['remaining'] }} remains across {{ $plan['days_remaining'] }} calendar days.</p>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+            <div><span class="muted" style="font-size:10px">Daily</span><div style="font-size:12px;font-weight:700">KES {{ $plan['daily'] }}</div></div>
+            <div><span class="muted" style="font-size:10px">Per 7 days</span><div style="font-size:12px;font-weight:700">KES {{ $plan['weekly'] }}</div></div>
+            <div><span class="muted" style="font-size:10px">Per 30 days</span><div style="font-size:12px;font-weight:700">KES {{ $plan['monthly'] }}</div></div>
+        </div>
+    @endif
+    <p class="muted" style="font-size:10px;line-height:1.5;margin:8px 0 0">Arithmetic estimates based on the remaining target and due date only. They are not an affordability assessment or guarantee, and no contribution is scheduled or recorded automatically.</p>
+</div>
+@endif
 <details style="margin-top:12px"><summary style="cursor:pointer;color:#5365b5;font-size:12px;font-weight:700">Manage goal</summary>
 <form method="POST" action="{{ route('savings.goals.update', $goal) }}" class="grid" style="gap:8px;padding:10px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $goal->lock_version }}">
 <div class="field"><label>Title</label><input name="title" value="{{ $goal->title }}" maxlength="100" required></div><div class="field"><label>Target amount</label><input name="target_amount" type="number" min="0.01" step="0.01" value="{{ $goal->target_amount }}"></div>
