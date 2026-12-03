@@ -9,31 +9,51 @@ use Carbon\CarbonImmutable;
 class FinancialInsightsService
 {
     /**
-     * Return explainable, provider-free insights calculated only from this account.
+     * Return explainable, provider-free recommendations for one user's selected period.
      *
-     * Monetary values are decimal strings; percentages are rounded to one decimal.
-     *
-     * @return array{period:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>}
+     * @return array{available:bool,period:string,period_start:string,period_end:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>,coverage:array{income_records:int,expense_records:int,savings_records:int,previous_expense_records:int,budget_records:int},coverage_note:string}
      */
-    public function forUser(User $user): array
+    public function forUser(User $user, ?string $month = null): array
     {
-        $today = CarbonImmutable::now(config('app.timezone'));
-        $start = $today->startOfMonth()->toDateString();
-        $end = $today->toDateString();
-        $previousStart = $today->subMonthNoOverflow()->startOfMonth()->toDateString();
-        $previousEnd = $today->subMonthNoOverflow()->toDateString();
+        $timezone = config('app.timezone');
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $monthStart = ($month === null
+            ? $today
+            : CarbonImmutable::parse($month.'-01', $timezone))->startOfMonth();
 
-        $incomeCents = $this->sumMinorUnits($user->income()->whereBetween('transaction_date', [$start, $end])->sum('amount'));
-        $expensesCents = $this->sumMinorUnits($user->expenses()->whereBetween('transaction_date', [$start, $end])->sum('amount'));
-        $savingsCents = $this->sumMinorUnits($user->savings()->whereBetween('transaction_date', [$start, $end])->sum('amount'));
-        $previousExpensesCents = $this->sumMinorUnits($user->expenses()->whereBetween('transaction_date', [$previousStart, $previousEnd])->sum('amount'));
+        if ($monthStart->greaterThan($today->startOfMonth())) {
+            return $this->unavailable($monthStart);
+        }
 
-        $byCategory = $user->expenses()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->selectRaw('category, SUM(amount) as total')
-            ->groupBy('category')
-            ->orderByDesc('total')
-            ->get();
+        $periodEnd = $monthStart->isSameMonth($today) ? $today : $monthStart->endOfMonth();
+        $previousStart = $monthStart->subMonthNoOverflow()->startOfMonth();
+        $previousEnd = $monthStart->isSameMonth($today)
+            ? $previousStart->day(min($periodEnd->day, $previousStart->daysInMonth))
+            : $previousStart->endOfMonth();
+
+        $start = $monthStart->toDateString();
+        $end = $periodEnd->toDateString();
+        $previousStartDate = $previousStart->toDateString();
+        $previousEndDate = $previousEnd->toDateString();
+
+        $income = $this->aggregate($user->income(), $start, $end);
+        $expenses = $this->aggregate($user->expenses(), $start, $end);
+        $savings = $this->aggregate($user->savings(), $start, $end);
+        $previousExpenses = $this->aggregate($user->expenses(), $previousStartDate, $previousEndDate);
+
+        $incomeCents = $income['amount'];
+        $expensesCents = $expenses['amount'];
+        $savingsCents = $savings['amount'];
+        $previousExpensesCents = $previousExpenses['amount'];
+
+        $byCategory = $expenses['records'] > 0
+            ? $user->expenses()
+                ->whereBetween('transaction_date', [$start, $end])
+                ->selectRaw('category, SUM(amount) as total, COUNT(*) as records')
+                ->groupBy('category')
+                ->orderByDesc('total')
+                ->get()
+            : collect();
 
         $topCategories = $byCategory->map(function ($row) use ($expensesCents): array {
             $amountCents = $this->sumMinorUnits($row->total);
@@ -45,75 +65,84 @@ class FinancialInsightsService
             ];
         })->take(5)->all();
 
+        $budgets = $user->budgets()
+            ->where('budget_month', $monthStart->format('Y-m'))
+            ->get(['category', 'amount', 'limit_amount']);
+
         $recommendations = [];
-        if ($incomeCents <= 0 && $expensesCents > 0) {
+        if ($income['records'] === 0 && $expenses['records'] > 0) {
             $recommendations[] = [
-                'title' => 'Record your income',
-                'detail' => 'You have recorded expenses but no income this month. Add income to make the savings and affordability suggestions more reliable.',
+                'title' => 'No income entries recorded',
+                'detail' => 'Expenses are recorded for this period, but no income entries are present. Income-relative and savings-room suggestions are withheld until income records are added.',
                 'level' => 'info',
             ];
         }
 
-        if ($incomeCents > 0 && $expensesCents > $incomeCents) {
-            $recommendations[] = [
-                'title' => 'Spending is higher than income',
-                'detail' => 'Recorded expenses exceed recorded income by KES '.number_format(Money::fromMinorUnits($expensesCents - $incomeCents), 2).'. Review optional purchases first and check whether all income has been recorded.',
-                'level' => 'warning',
-            ];
-        } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
-            $recommendations[] = [
-                'title' => 'Protect room in your budget',
-                'detail' => 'Recorded expenses use '.$this->formatPercentage($expensesCents, $incomeCents).'% of this month’s recorded income. Review flexible spending before increasing any budget.',
-                'level' => 'warning',
-            ];
-        }
-
-        if ($previousExpensesCents > 0 && $this->isAtLeastPercent($expensesCents - $previousExpensesCents, $previousExpensesCents, 10) && $expensesCents > $previousExpensesCents) {
-            $increase = $this->formatPercentage($expensesCents - $previousExpensesCents, $previousExpensesCents);
-            $recommendations[] = [
-                'title' => 'Expenses have increased',
-                'detail' => 'This month’s expenses are '.$increase.'% higher than the previous month-to-date comparison. Check the category breakdown for the main driver.',
-                'level' => 'info',
-            ];
-        } elseif ($previousExpensesCents > 0 && $expensesCents < $previousExpensesCents && $this->isAtLeastPercent($previousExpensesCents - $expensesCents, $previousExpensesCents, 10)) {
-            $recommendations[] = [
-                'title' => 'Spending is trending down',
-                'detail' => 'Recorded expenses are lower than the previous month-to-date comparison. Keep the changes that are working while protecting essential spending.',
-                'level' => 'success',
-            ];
-        }
-
-        $budgets = $user->budgets()->where('budget_month', $today->format('Y-m'))->get(['category', 'amount', 'limit_amount']);
-        foreach ($budgets as $budget) {
-            $limitCents = $this->sumMinorUnits($budget->amount ?: $budget->limit_amount);
-            if ($limitCents <= 0) {
-                continue;
-            }
-
-            $spentCents = $this->sumMinorUnits($byCategory->firstWhere('category', $budget->category)?->total ?? '0.00');
-            $usage = $this->percentage($spentCents, $limitCents);
-            if ($spentCents >= $limitCents) {
+        if ($income['records'] > 0 && $expenses['records'] > 0) {
+            if ($expensesCents > $incomeCents) {
                 $recommendations[] = [
-                    'title' => 'Review the '.$budget->category.' budget',
-                    'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.number_format(Money::fromMinorUnits($limitCents), 2).' limit. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                    'title' => 'Recorded spending exceeds recorded income',
+                    'detail' => 'Recorded expenses exceed recorded income by KES '.Money::fromMinorUnits($expensesCents - $incomeCents).'. Review optional purchases and check whether all income has been entered.',
                     'level' => 'warning',
                 ];
-            } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
+            } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
                 $recommendations[] = [
-                    'title' => $budget->category.' budget is nearly used',
-                    'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly limit. Check upcoming essentials before spending more.',
-                    'level' => 'info',
+                    'title' => 'Protect room in your budget',
+                    'detail' => 'Recorded expenses use '.$this->formatPercentage($expensesCents, $incomeCents).'% of recorded income. Review flexible spending before increasing any budget.',
+                    'level' => 'warning',
                 ];
             }
         }
 
-        if ($incomeCents > 0 && $savingsCents * 10 < $incomeCents && $expensesCents < $incomeCents) {
+        if ($expenses['records'] > 0 && $previousExpenses['records'] > 0 && $previousExpensesCents > 0) {
+            if ($expensesCents > $previousExpensesCents && $this->isAtLeastPercent($expensesCents - $previousExpensesCents, $previousExpensesCents, 10)) {
+                $increase = $this->formatPercentage($expensesCents - $previousExpensesCents, $previousExpensesCents);
+                $recommendations[] = [
+                    'title' => 'Expenses have increased',
+                    'detail' => 'Recorded expenses are '.$increase.'% higher than the previous-period comparison. Check the category breakdown for the main driver.',
+                    'level' => 'info',
+                ];
+            } elseif ($expensesCents < $previousExpensesCents && $this->isAtLeastPercent($previousExpensesCents - $expensesCents, $previousExpensesCents, 10)) {
+                $recommendations[] = [
+                    'title' => 'Spending is trending down',
+                    'detail' => 'Recorded expenses are lower than the previous-period comparison. Keep changes that are working while protecting essential spending.',
+                    'level' => 'success',
+                ];
+            }
+        }
+
+        if ($expenses['records'] > 0) {
+            foreach ($budgets as $budget) {
+                $limitCents = $this->sumMinorUnits($budget->amount ?: $budget->limit_amount);
+                if ($limitCents <= 0) {
+                    continue;
+                }
+
+                $spentCents = $this->sumMinorUnits($byCategory->firstWhere('category', $budget->category)?->total ?? '0.00');
+                if ($spentCents >= $limitCents) {
+                    $recommendations[] = [
+                        'title' => 'Review the '.$budget->category.' budget',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.Money::fromMinorUnits($limitCents).' limit. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                        'level' => 'warning',
+                    ];
+                } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
+                    $recommendations[] = [
+                        'title' => $budget->category.' budget is nearly used',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly limit. Check upcoming essentials before spending more.',
+                        'level' => 'info',
+                    ];
+                }
+            }
+        }
+
+        if ($income['records'] > 0 && $expenses['records'] > 0 && $savings['records'] > 0
+            && $incomeCents > 0 && $expensesCents < $incomeCents && $savingsCents * 10 < $incomeCents) {
             $roomCents = $incomeCents - $expensesCents;
             $suggestionCents = min($roomCents, intdiv($incomeCents, 20));
             if ($suggestionCents > 0) {
                 $recommendations[] = [
                     'title' => 'Consider a small savings target',
-                    'detail' => 'Based on the records entered, you may have room to set aside about KES '.number_format(Money::fromMinorUnits($suggestionCents), 2).' this month. Treat this as an optional target after essential bills and debt obligations.',
+                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set an optional target of KES '.Money::fromMinorUnits($suggestionCents).'. Treat it as optional after essential bills and debt obligations.',
                     'level' => 'success',
                 ];
             }
@@ -121,20 +150,97 @@ class FinancialInsightsService
 
         if ($recommendations === []) {
             $recommendations[] = [
-                'title' => 'Keep your financial records up to date',
-                'detail' => 'Continue recording transactions and reviewing your category totals. More complete records make these suggestions more useful.',
+                'title' => 'No rule-based recommendation triggered',
+                'detail' => 'The available entries did not meet the thresholds for a specific suggestion. Review the coverage notes before drawing conclusions.',
                 'level' => 'info',
             ];
         }
 
+        $coverage = [
+            'income_records' => $income['records'],
+            'expense_records' => $expenses['records'],
+            'savings_records' => $savings['records'],
+            'previous_expense_records' => $previousExpenses['records'],
+            'budget_records' => $budgets->count(),
+        ];
+
         return [
-            'period' => $today->format('F Y'),
+            'available' => true,
+            'period' => $monthStart->format('F Y'),
+            'period_start' => $start,
+            'period_end' => $end,
             'income' => Money::fromMinorUnits($incomeCents),
             'expenses' => Money::fromMinorUnits($expensesCents),
             'savings' => Money::fromMinorUnits($savingsCents),
             'net' => Money::fromMinorUnits($incomeCents - $expensesCents - $savingsCents),
             'top_categories' => $topCategories,
             'recommendations' => array_slice($recommendations, 0, 6),
+            'coverage' => $coverage,
+            'coverage_note' => $this->coverageNote($monthStart, $periodEnd, $coverage),
+        ];
+    }
+
+    private function aggregate(mixed $relation, string $start, string $end): array
+    {
+        $row = $relation
+            ->whereBetween('transaction_date', [$start, $end])
+            ->selectRaw('COALESCE(SUM(amount), 0) AS total, COUNT(*) AS records')
+            ->first();
+
+        return [
+            'amount' => $this->sumMinorUnits($row?->total),
+            'records' => (int) ($row?->records ?? 0),
+        ];
+    }
+
+    private function coverageNote(CarbonImmutable $start, CarbonImmutable $end, array $coverage): string
+    {
+        $note = 'Coverage for '.$start->format('j M').'–'.$end->format('j M Y').': '
+            .$coverage['income_records'].' income, '.$coverage['expense_records'].' expense, '
+            .$coverage['savings_records'].' savings, '.$coverage['previous_expense_records']
+            .' previous-period expense and '.$coverage['budget_records'].' budget entries. '
+            .'Entry counts show recorded activity only; they cannot confirm that every real-world transaction was entered.';
+
+        if ($coverage['income_records'] === 0) {
+            $note .= ' Income-relative suggestions are withheld because no income entries were recorded.';
+        }
+        if ($coverage['expense_records'] === 0) {
+            $note .= ' Spending and budget-usage suggestions are withheld because no expense entries were recorded.';
+        }
+        if ($coverage['previous_expense_records'] === 0) {
+            $note .= ' Month-over-month expense trends are withheld because the previous period has no expense entries.';
+        }
+        if ($coverage['savings_records'] === 0) {
+            $note .= ' Savings-rate suggestions are withheld because no savings contributions were recorded.';
+        }
+        if ($coverage['budget_records'] === 0) {
+            $note .= ' No budget records were found for this month.';
+        }
+
+        return $note;
+    }
+
+    private function unavailable(CarbonImmutable $monthStart): array
+    {
+        return [
+            'available' => false,
+            'period' => $monthStart->format('F Y'),
+            'period_start' => $monthStart->toDateString(),
+            'period_end' => $monthStart->endOfMonth()->toDateString(),
+            'income' => '0.00',
+            'expenses' => '0.00',
+            'savings' => '0.00',
+            'net' => '0.00',
+            'top_categories' => [],
+            'recommendations' => [],
+            'coverage' => [
+                'income_records' => 0,
+                'expense_records' => 0,
+                'savings_records' => 0,
+                'previous_expense_records' => 0,
+                'budget_records' => 0,
+            ],
+            'coverage_note' => 'This period is in the future. Recommendations are shown only for the current or a completed month.',
         ];
     }
 

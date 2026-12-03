@@ -72,6 +72,7 @@
             <label class="settings-check"><input type="checkbox" name="show_daily_quote" value="1" @checked(old('show_daily_quote', $preferences['show_daily_quote']))><span>Show daily money reminder<small>Display the daily reminder card on the dashboard.</small></span></label>
             <label class="settings-check"><input type="checkbox" name="show_weather" value="1" @checked(old('show_weather', $preferences['show_weather']))><span>Show weather widget<small>Keep the optional, user-initiated weather card on the dashboard.</small></span></label>
             <label class="settings-check"><input type="checkbox" name="show_forecast" value="1" @checked(old('show_forecast', $preferences['show_forecast']))><span>Show cash-flow estimate<small>Display the three-month average forecast on the dashboard.</small></span></label>
+            <label class="settings-check"><input type="checkbox" name="show_recommendations" value="1" @checked(old('show_recommendations', $preferences['show_recommendations']))><span>Show financial recommendations<small>Display optional rule-based suggestions with record-coverage notes on the dashboard.</small></span></label>
             <div class="settings-actions"><button class="btn" type="submit">Save preferences</button></div>
         </form>
     </section>

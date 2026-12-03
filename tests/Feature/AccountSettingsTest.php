@@ -115,17 +115,20 @@ class AccountSettingsTest extends TestCase
             'show_daily_quote' => false,
             'show_weather' => false,
             'show_forecast' => false,
+            'show_recommendations' => false,
         ], $user->dashboard_preferences);
 
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('Daily reminder')
             ->assertDontSee('Weather · optional')
-            ->assertDontSee('Cash-flow estimate');
+            ->assertDontSee('Cash-flow estimate')
+            ->assertDontSee('Rule-based financial suggestions');
 
         $this->actingAs($user)->get(route('settings.index'))
             ->assertOk()
             ->assertSee('Appearance & dashboard', false)
+            ->assertSee('Show financial recommendations')
             ->assertSee('Permanently delete account');
     }
 

@@ -58,6 +58,7 @@ class FinancialInsightsServiceTest extends TestCase
         $today = now()->toDateString();
         $user->income()->create(['source' => 'Income', 'amount' => '10000.00', 'transaction_date' => $today]);
         $user->expenses()->create(['category' => 'Food', 'amount' => '3000.00', 'transaction_date' => $today]);
+        $user->savings()->create(['goal' => 'Emergency', 'amount' => '100.00', 'transaction_date' => $today, 'savings_month' => now()->format('Y-m')]);
 
         $result = app(FinancialInsightsService::class)->forUser($user);
 

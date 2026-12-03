@@ -187,6 +187,24 @@
 </section>
 @endif
 
+@if($financialRecommendations !== null)
+<section class="card" style="margin-bottom:18px">
+    <h2 class="section-heading">Rule-based financial suggestions · {{ $financialRecommendations['period'] }}</h2>
+    <p class="muted" style="font-size:11px;line-height:1.6">{{ $financialRecommendations['coverage_note'] }}</p>
+    @if(!$financialRecommendations['available'])
+        <p class="muted" style="font-size:12px;margin:10px 0 0">Suggestions are unavailable for this period.</p>
+    @else
+        @foreach($financialRecommendations['recommendations'] as $recommendation)
+            <article style="padding:12px 0;border-top:1px solid #edf0f5">
+                <strong style="font-size:13px">{{ $recommendation['title'] }}</strong>
+                <p class="muted" style="font-size:12px;line-height:1.6;margin:6px 0 0">{{ $recommendation['detail'] }}</p>
+            </article>
+        @endforeach
+        <p class="muted" style="font-size:10px;line-height:1.5;margin:8px 0 0">These deterministic suggestions use only recorded entries and fixed thresholds. They are not an affordability assessment or a guarantee; verify records and consider essential bills and debt obligations before acting.</p>
+    @endif
+</section>
+@endif
+
 <section class="card" style="margin-bottom:18px">
     <h2 class="section-heading">Daily cash flow · {{ $monthLabel }}</h2>
     <p class="muted" style="font-size:11px;margin-top:-8px">Daily income, expenses and savings recorded in the selected month.</p>
