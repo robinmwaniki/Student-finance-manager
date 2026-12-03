@@ -65,12 +65,53 @@
     <section class="card">
         <h2 class="section-heading">Cash-flow estimate · {{ $forecastMonthLabel }}</h2>
         <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
-            <div><div class="stat-label">Estimated income</div><div class="stat-value" style="font-size:19px">KES {{ $forecast['income'] }}</div></div>
-            <div><div class="stat-label">Estimated expenses</div><div class="stat-value" style="font-size:19px">KES {{ $forecast['expenses'] }}</div></div>
-            <div><div class="stat-label">Estimated savings</div><div class="stat-value" style="font-size:19px">KES {{ $forecast['savings'] }}</div></div>
-            <div><div class="stat-label">Estimated net balance</div><div class="stat-value" style="font-size:19px;color:{{ $forecast['balance'] >= 0 ? '#16835b' : '#c24141' }}">KES {{ $forecast['balance'] }}</div></div>
+            <div>
+                <div class="stat-label">Estimated income</div>
+                @if($forecast['income'] !== null)
+                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['income'] }}</div>
+                @else
+                    <div class="stat-value muted" style="font-size:16px">Unavailable</div>
+                @endif
+                <small class="muted" style="font-size:10px">{{ $forecastCoverage['income']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['income']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['income']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
+            </div>
+            <div>
+                <div class="stat-label">Estimated expenses</div>
+                @if($forecast['expenses'] !== null)
+                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['expenses'] }}</div>
+                @else
+                    <div class="stat-value muted" style="font-size:16px">Unavailable</div>
+                @endif
+                <small class="muted" style="font-size:10px">{{ $forecastCoverage['expenses']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['expenses']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['expenses']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
+            </div>
+            <div>
+                <div class="stat-label">Estimated savings</div>
+                @if($forecast['savings'] !== null)
+                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['savings'] }}</div>
+                @else
+                    <div class="stat-value muted" style="font-size:16px">Unavailable</div>
+                @endif
+                <small class="muted" style="font-size:10px">{{ $forecastCoverage['savings']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['savings']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['savings']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
+            </div>
+            <div>
+                <div class="stat-label">Estimated budget</div>
+                @if($forecast['budget'] !== null)
+                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['budget'] }}</div>
+                @else
+                    <div class="stat-value muted" style="font-size:16px">Unavailable</div>
+                @endif
+                <small class="muted" style="font-size:10px">{{ $forecastCoverage['budget']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['budget']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['budget']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
+            </div>
+            <div>
+                <div class="stat-label">Estimated net balance</div>
+                @if($forecast['balance'] !== null)
+                    <div class="stat-value" style="font-size:19px;color:{{ $forecast['balance'] >= 0 ? '#16835b' : '#c24141' }}">KES {{ $forecast['balance'] }}</div>
+                @else
+                    <div class="stat-value muted" style="font-size:16px">Unavailable</div>
+                @endif
+                <small class="muted" style="font-size:10px">{{ $forecastCoverage['balance']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['balance']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['balance']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
+            </div>
         </div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate, not an actual result. Uses a simple average of the three complete months before the selected month ({{ $forecastBasis }}); zero-activity months are included. It assumes no growth or seasonal adjustment.</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; supported averages include zero-activity months. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
     </section>
     @endif
     <section class="card">
