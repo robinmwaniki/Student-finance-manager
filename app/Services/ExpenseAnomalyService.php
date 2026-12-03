@@ -56,7 +56,6 @@ class ExpenseAnomalyService
             }
 
             $historyLabel = $historyStart->format('M').'–'.$historyEnd->format('M Y');
-            $periodLabel = $monthStart->format('M j').'–'.$periodEnd->format('j M Y');
 
             foreach ($currentByCategory as $row) {
                 $category = trim((string) ($row->category ?? ''));
