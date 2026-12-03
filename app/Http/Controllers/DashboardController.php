@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ExpenseAnomalyService;
 use App\Services\MarketInformationService;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +14,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, MarketInformationService $market): View
+    public function __invoke(Request $request, MarketInformationService $market, ExpenseAnomalyService $anomalies): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1, 404);
@@ -84,6 +86,12 @@ class DashboardController extends Controller
             ->values();
 
         $recentActivity = $this->recentActivity($user);
+        $anomalyData = $anomalies->forMonth($user, $month);
+        $dismissedSignals = $user->dashboard_preferences['dismissed_insight_signals'] ?? [];
+        $insightSignals = array_values(array_filter(
+            $anomalyData['signals'],
+            fn (array $signal): bool => ! in_array($signal['fingerprint'], $dismissedSignals, true),
+        ));
 
         return view('dashboard', [
             'month' => $month,
@@ -115,7 +123,30 @@ class DashboardController extends Controller
             'categoryBreakdown' => $categoryBreakdown,
             'budgetAlerts' => $budgetAlerts,
             'recentActivity' => $recentActivity,
+            'insightSignals' => $insightSignals,
+            'insightCoverageNote' => $anomalyData['coverage_note'],
         ]);
+    }
+
+    public function dismissInsight(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'fingerprint' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/'],
+            'month' => ['required', 'date_format:Y-m'],
+        ]);
+
+        $user = $request->user();
+        $preferences = $user->dashboard_preferences ?? [];
+        $dismissed = array_values(array_filter(
+            $preferences['dismissed_insight_signals'] ?? [],
+            fn ($fingerprint): bool => is_string($fingerprint) && preg_match('/^[a-f0-9]{64}$/', $fingerprint) === 1,
+        ));
+        $dismissed[] = $validated['fingerprint'];
+        $preferences['dismissed_insight_signals'] = array_slice(array_values(array_unique($dismissed)), -100);
+        $user->update(['dashboard_preferences' => $preferences]);
+
+        return redirect()->route('dashboard', ['month' => $validated['month']])
+            ->with('success', 'Insight dismissed. Your financial records were not changed.');
     }
 
     /**

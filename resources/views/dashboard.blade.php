@@ -88,6 +88,31 @@
     </section>
 </div>
 
+@if($insightSignals !== [] || $insightCoverageNote)
+<section class="card" style="margin-bottom:18px">
+    <h2 class="section-heading">Spending checks</h2>
+    <p class="muted" style="font-size:11px">{{ $insightCoverageNote }}</p>
+    @forelse($insightSignals as $signal)
+        <article style="padding:12px 0;border-top:1px solid #edf0f5">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                <div style="min-width:0;flex:1">
+                    <strong style="font-size:13px">{{ $signal['title'] }}</strong>
+                    <p class="muted" style="font-size:12px;line-height:1.6;margin:6px 0 0">{{ $signal['detail'] }}</p>
+                </div>
+                <form method="POST" action="{{ route('dashboard.insights.dismiss') }}">
+                    @csrf
+                    <input type="hidden" name="fingerprint" value="{{ $signal['fingerprint'] }}">
+                    <input type="hidden" name="month" value="{{ $month }}">
+                    <button class="btn btn-light btn-small" type="submit" aria-label="Dismiss {{ $signal['title'] }}">Dismiss</button>
+                </form>
+            </div>
+        </article>
+    @empty
+        <p class="muted" style="font-size:12px;margin:8px 0 0">No spending signals met the conservative checks for this period. That does not guarantee that every entry is correct.</p>
+    @endforelse
+</section>
+@endif
+
 <section class="card" style="margin-bottom:18px">
     <h2 class="section-heading">Daily cash flow · {{ $monthLabel }}</h2>
     <p class="muted" style="font-size:11px;margin-top:-8px">Daily income, expenses and savings recorded in the selected month.</p>

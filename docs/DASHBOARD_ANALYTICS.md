@@ -39,3 +39,15 @@ All queries are scoped through the authenticated user's relationships and bounde
 ## Exact dashboard monetary handling
 
 Dashboard monetary aggregates, daily chart source series, category totals and recent-activity amounts remain decimal strings normalized to two places. Budget alert classification compares integer minor units directly: 80% is the near-limit boundary, exactly 100% remains a warning, and values above 100% are exceeded. The chart adapter converts decimal strings to JavaScript numbers only at the final Chart.js JSON serialization boundary; this conversion is display-only and is never reused for server-side calculations or financial decisions.
+
+
+## Spending checks and anomaly signals
+
+The dashboard may show read-only spending signals for the selected month:
+
+- **Unusual category spend** compares the selected period with the same day-of-month range in each of the previous three calendar months. A category needs recorded spending in at least two comparison months. A signal is shown only when the current amount is at least KES 1,000, at least 50% above the median comparison amount, and at least KES 500 above that median.
+- **Possible duplicates** group expenses only when the authenticated user's records share the exact transaction date, category and amount plus the same normalized non-empty tag/note. This is a review prompt, not a determination that a payment is duplicated; repeated payments can be legitimate.
+
+All amount comparisons use integer minor units. Signals disclose the comparison window and available history. No unusual-spend signal is generated for a future month or when its history is insufficient; duplicate checks can still identify matching entries within the selected month. Dismissing a signal stores only its fingerprint in that user's dashboard preferences; it does not modify, merge, delete or recategorise any income or expense record. Dismissal fingerprints are bounded to the latest 100 values.
+
+The checks use only the authenticated user's expense relationship and bounded date ranges. Tags/notes are displayed only within that user's dashboard and are not written to application logs.
