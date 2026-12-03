@@ -32,7 +32,7 @@ class TransactionCategorySuggestionTest extends TestCase
         $this->get($previewUrl)
             ->assertOk()
             ->assertSee('Suggested')
-            ->assertSee('Food &amp; Groceries')
+            ->assertSee('Food & Groceries')
             ->assertSee('Matched naivas');
 
         $this->assertDatabaseCount('expenses', 0);
@@ -57,6 +57,23 @@ class TransactionCategorySuggestionTest extends TestCase
         $this->assertNull($service->suggest('Naivas fuel station', $categories));
         $this->assertNull($service->suggest('Payment to an unknown person', $categories));
         $this->assertNull($service->suggest('', $categories));
+    }
+
+    public function test_matching_user_defined_category_can_be_suggested(): void
+    {
+        $user = $this->makeUser();
+        $user->transactionCategories()->create([
+            'type' => 'expense',
+            'name' => 'Campus Supplies',
+            'normalized_name' => 'campus supplies',
+            'color' => '#64748b',
+        ]);
+
+        $categories = app(TransactionTaxonomyService::class)->activeCategories($user, 'expense');
+        $suggestion = app(TransactionCategorySuggestionService::class)->suggest('Campus Supplies at the bookstore', $categories);
+
+        $this->assertSame('Campus Supplies', $suggestion['category'] ?? null);
+        $this->assertSame('Matched category label Campus Supplies', $suggestion['reason'] ?? null);
     }
 
     public function test_archived_categories_are_not_suggested(): void
