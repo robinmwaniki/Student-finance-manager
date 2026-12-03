@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\ExpenseAnomalyService;
-use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,14 +14,14 @@ class ExpenseAnomalyInsightsTest extends TestCase
 
     protected function tearDown(): void
     {
-        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
 
         parent::tearDown();
     }
 
     public function test_unusual_category_spend_uses_comparable_month_to_date_periods_and_user_scoping(): void
     {
-        Carbon::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-15 12:00:00', 'Africa/Nairobi'));
         $user = $this->makeUser();
         $other = $this->makeUser('other-anomaly@example.test');
 
