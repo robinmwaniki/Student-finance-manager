@@ -11,7 +11,7 @@ class FinancialInsightsService
     /**
      * Return explainable, provider-free recommendations for one user's selected period.
      *
-     * @return array{available:bool,period:string,period_start:string,period_end:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>,coverage:array{income_records:int,expense_records:int,savings_records:int,previous_expense_records:int,budget_records:int},coverage_note:string}
+     * @return array{available:bool,period:string,period_start:string,period_end:string,comparison_period_start:string,comparison_period_end:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>,coverage:array{income_records:int,expense_records:int,savings_records:int,previous_expense_records:int,budget_records:int},coverage_note:string}
      */
     public function forUser(User $user, ?string $month = null): array
     {
@@ -35,6 +35,7 @@ class FinancialInsightsService
         $end = $periodEnd->toDateString();
         $previousStartDate = $previousStart->toDateString();
         $previousEndDate = $previousEnd->toDateString();
+        $comparisonWindow = $previousStart->format('j M Y').'–'.$previousEnd->format('j M Y');
 
         $income = $this->aggregate($user->income(), $start, $end);
         $expenses = $this->aggregate($user->expenses(), $start, $end);
@@ -88,7 +89,7 @@ class FinancialInsightsService
             } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
                 $recommendations[] = [
                     'title' => 'Protect room in your budget',
-                    'detail' => 'Recorded expenses use '.$this->formatPercentage($expensesCents, $incomeCents).'% of recorded income. Review flexible spending before increasing any budget.',
+                    'detail' => 'Recorded expenses use '.$this->formatPercentage($expensesCents, $incomeCents).'% of recorded income, reaching the 80% review threshold. Review flexible spending before increasing any budget.',
                     'level' => 'warning',
                 ];
             }
@@ -99,13 +100,13 @@ class FinancialInsightsService
                 $increase = $this->formatPercentage($expensesCents - $previousExpensesCents, $previousExpensesCents);
                 $recommendations[] = [
                     'title' => 'Expenses have increased',
-                    'detail' => 'Recorded expenses are '.$increase.'% higher than the previous-period comparison. Check the category breakdown for the main driver.',
+                    'detail' => 'Recorded expenses are '.$increase.'% higher than the comparison window '.$comparisonWindow.' (the trigger is an increase of at least 10%). Check the category breakdown for the main driver.',
                     'level' => 'info',
                 ];
             } elseif ($expensesCents < $previousExpensesCents && $this->isAtLeastPercent($previousExpensesCents - $expensesCents, $previousExpensesCents, 10)) {
                 $recommendations[] = [
                     'title' => 'Spending is trending down',
-                    'detail' => 'Recorded expenses are lower than the previous-period comparison. Keep changes that are working while protecting essential spending.',
+                    'detail' => 'Recorded expenses are at least 10% lower than the comparison window '.$comparisonWindow.'. Keep changes that are working while protecting essential spending.',
                     'level' => 'success',
                 ];
             }
@@ -122,13 +123,13 @@ class FinancialInsightsService
                 if ($spentCents >= $limitCents) {
                     $recommendations[] = [
                         'title' => 'Review the '.$budget->category.' budget',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.Money::fromMinorUnits($limitCents).' limit. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.Money::fromMinorUnits($limitCents).' limit, reaching or exceeding the 100% threshold. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
                         'level' => 'warning',
                     ];
                 } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
                     $recommendations[] = [
                         'title' => $budget->category.' budget is nearly used',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly limit. Check upcoming essentials before spending more.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly limit (the review band starts at 80% and remains below 100%). Check upcoming essentials before spending more.',
                         'level' => 'info',
                     ];
                 }
@@ -142,7 +143,7 @@ class FinancialInsightsService
             if ($suggestionCents > 0) {
                 $recommendations[] = [
                     'title' => 'Consider a small savings target',
-                    'detail' => 'Based on recorded income, expenses and savings contributions, you may have room to set an optional target of KES '.Money::fromMinorUnits($suggestionCents).'. Treat it as optional after essential bills and debt obligations.',
+                    'detail' => 'Recorded savings contributions are KES '.Money::fromMinorUnits($savingsCents).' ('.$this->formatPercentage($savingsCents, $incomeCents).'% of recorded income), below the 10% review trigger. An optional target of KES '.Money::fromMinorUnits($suggestionCents).' is 5% of recorded income, capped by the KES '.Money::fromMinorUnits($roomCents).' remaining after recorded expenses. Treat it as optional after essential bills and debt obligations.',
                     'level' => 'success',
                 ];
             }
@@ -169,6 +170,8 @@ class FinancialInsightsService
             'period' => $monthStart->format('F Y'),
             'period_start' => $start,
             'period_end' => $end,
+            'comparison_period_start' => $previousStartDate,
+            'comparison_period_end' => $previousEndDate,
             'income' => Money::fromMinorUnits($incomeCents),
             'expenses' => Money::fromMinorUnits($expensesCents),
             'savings' => Money::fromMinorUnits($savingsCents),
@@ -227,6 +230,8 @@ class FinancialInsightsService
             'period' => $monthStart->format('F Y'),
             'period_start' => $monthStart->toDateString(),
             'period_end' => $monthStart->endOfMonth()->toDateString(),
+            'comparison_period_start' => $monthStart->subMonthNoOverflow()->startOfMonth()->toDateString(),
+            'comparison_period_end' => $monthStart->subMonthNoOverflow()->endOfMonth()->toDateString(),
             'income' => '0.00',
             'expenses' => '0.00',
             'savings' => '0.00',
