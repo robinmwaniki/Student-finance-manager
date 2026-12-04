@@ -65,7 +65,7 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::post('/learning/quiz', [FinancialLearningController::class, 'submit'])->middleware('throttle:5,1')->name('learning.quiz.submit');
     Route::get('/market', [MarketInformationController::class, 'index'])->name('market.index');
     Route::get('/market/countries', [CountryReferenceController::class, 'index'])->middleware('throttle:20,1')->name('market.countries');
-    Route::get('/market/data/{section}', [MarketInformationController::class, 'data'])->where('section', 'inflation|holidays|crypto|stocks|commodities|news|quote')->middleware('throttle:60,1')->name('market.data');
+    Route::get('/market/data/{section}', [MarketInformationController::class, 'data'])->where('section', 'inflation|economy|holidays|crypto|stocks|commodities|news|quote')->middleware('throttle:60,1')->name('market.data');
     Route::post('/market/nearby', [MarketInformationController::class, 'nearby'])->middleware('throttle:5,1')->name('market.nearby');
     Route::post('/market/weather', [MarketInformationController::class, 'weather'])->middleware('throttle:10,1')->name('market.weather');
     Route::post('/market/purchasing-power', [MarketInformationController::class, 'purchasingPower'])->middleware('throttle:10,1')->name('market.purchasing-power');

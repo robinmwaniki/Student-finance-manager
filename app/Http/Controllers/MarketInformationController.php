@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\KenyaEconomicIndicatorsService;
 use App\Services\MarketInformationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,10 +16,11 @@ class MarketInformationController extends Controller
         return view('finance.market.index', ['dailyQuote' => $market->dailyQuote()]);
     }
 
-    public function data(string $section, MarketInformationService $market): JsonResponse
+    public function data(string $section, MarketInformationService $market, KenyaEconomicIndicatorsService $economy): JsonResponse
     {
         $data = match ($section) {
             'inflation' => $market->inflation(),
+            'economy' => $economy->indicators(),
             'holidays' => $market->holidays(),
             'crypto' => $market->crypto(),
             'stocks' => $market->stocks(),
