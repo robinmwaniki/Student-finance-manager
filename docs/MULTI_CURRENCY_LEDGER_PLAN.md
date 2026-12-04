@@ -1,0 +1,117 @@
+# Multi-currency ledger: data model and migration plan
+
+## Status
+
+Design only. The application remains KES-ledger-first. This document does not enable non-KES wallets, change transaction behavior, call an FX provider, or modify financial records.
+
+## Current implementation verified on `develop`
+
+- Wallet creation in `WalletController` assigns `KES`; the wallet migration also defaults `currency` to `KES`.
+- Wallet balances are derived from opening balance, income, expenses and same-currency transfers. `Wallet::balanceInCents()` treats every amount assigned to a wallet as an amount in that wallet's currency.
+- Wallet transfers reject wallets whose currency codes differ. There is no FX conversion transfer model.
+- Income has an `amount` but no original-currency or exchange-rate snapshot fields.
+- Expenses accept a supported input currency, convert it to KES, and store the normalized KES value in `amount`, alongside `original_amount`, `original_currency`, `exchange_rate`, `converted_amount`, `exchange_rate_updated_at` and `exchange_rate_source`.
+- Existing KES expense creation records a 1:1 snapshot. Existing foreign-currency expense snapshots must not be recalculated during any migration.
+- The current FX service uses a public rate endpoint and caches rates; that rate source is not a historical pricing oracle and must not be used to revalue posted records.
+
+The key constraint is that `amount` currently has KES semantics for both reporting and wallet balance calculations because wallets are KES-only. Simply allowing a USD wallet would make existing sums and balances ambiguous or incorrect.
+
+## Target concepts
+
+Keep three currency concepts distinct:
+
+1. **Transaction/input currency** — the currency in which the user originally entered or received the amount.
+2. **Wallet currency** — the denomination of the wallet whose balance is affected.
+3. **User reporting/base currency** — the denomination used for budgets, dashboards, reports, exports, savings insights and cross-period comparisons.
+
+These currencies may be equal, but the data model must not assume that they always are.
+
+### Transaction FX snapshot
+
+For every posted income or expense, retain an immutable snapshot sufficient to reproduce the posted values:
+
+- original/input amount and ISO-4217 currency;
+- amount credited to or debited from the wallet and wallet currency;
+- normalized reporting/base amount and base currency;
+- the exact conversion rate(s), direction, source and effective timestamp used;
+- explicit rounding policy and any conversion fee where applicable.
+
+A single rate field is insufficient when input, wallet and reporting currencies differ. The implementation should either persist each conversion leg or persist an auditable, deterministic conversion chain. Do not derive historical amounts from today's rate.
+
+### Wallet and transfer invariants
+
+- Wallet balance is calculated only from entries denominated in that wallet's currency.
+- A user's base currency is independent of wallet currency.
+- Same-currency transfers remain one transfer record and do not affect income/expense totals.
+- Cross-currency transfers must be an explicit conversion operation recording source debit, destination credit, both currencies, rate, fees, timestamp and idempotency key. It must not be represented as an ordinary same-currency transfer or silently converted.
+- Every wallet and transaction remains scoped to its owning user; foreign-key and service-level checks must reject cross-user references.
+- No stored mutable balance should be introduced unless a separately reconciled ledger design justifies it.
+
+## Phased implementation plan
+
+### Phase 0 — design and inventory (this document)
+
+- Agree the three currency concepts and the conversion chain.
+- Inventory every reader/writer of `amount`: income/expense CRUD, imports, offline sync, recurring processing, wallets/transfers, budgets, savings, dashboard aggregates, reports/PDF/CSV, anomaly signals and recommendations.
+- Identify which values are wallet-denominated and which are base-denominated before changing any schema or view.
+
+### Phase 1 — additive schema and compatibility layer
+
+- Add a user base-currency preference defaulting to KES.
+- Add explicit currency snapshot fields to income and a normalized representation for both income and expenses.
+- Keep the existing `amount` column as a compatibility field with one documented meaning during rollout; do not change its meaning in-place while old consumers remain.
+- Add database constraints for valid ISO currency codes, positive conversion rates, required snapshot fields and coherent currency relationships where supported by PostgreSQL.
+- Preserve all existing expense FX metadata. For legacy KES rows with no snapshot, backfill a 1:1 KES snapshot without a live FX request. Do not overwrite partially populated or foreign-currency snapshots; quarantine/report inconsistent rows for manual reconciliation.
+- Backfill income as KES only where the existing wallet and transaction history prove it is KES. Record the migration provenance; do not fabricate a historical FX timestamp.
+
+### Phase 2 — wallet-currency ledger semantics
+
+- Introduce wallet currency selection only after all balance-affecting writes can produce wallet-denominated entries.
+- Ensure transaction input amounts are converted to wallet currency before changing wallet balances.
+- Keep reporting/base-currency amounts separate and use them for budgets, dashboards and reports.
+- Update imports, recurring transactions and offline sync to preserve the same snapshot contract.
+
+### Phase 3 — explicit FX transfers
+
+- Add a dedicated conversion-transfer model/workflow with source and destination amounts, currency pair, immutable rate/fee snapshot, idempotency and atomic locking.
+- Keep ordinary transfers restricted to matching wallet currencies.
+- Test concurrent retries, insufficient funds, rounding, reversals and cross-user isolation.
+
+### Phase 4 — reporting migration and release
+
+- Migrate every report, export, insight and budget calculation to the selected base-currency amount.
+- Add explicit currency labels and prevent aggregation of unlike currencies.
+- Roll out behind a feature flag or staged account cohort; retain a rollback path that does not rewrite posted history.
+
+## Backfill and reconciliation rules
+
+1. Take and verify a database backup before any production migration.
+2. Never call the FX provider while backfilling.
+3. Never change the original amount, original currency, rate, source or timestamp of an existing populated expense snapshot.
+4. Reconcile row counts and per-user totals before and after every backfill.
+5. Compare each user's KES ledger totals and wallet balances exactly to the pre-migration values.
+6. Treat missing, malformed or contradictory FX metadata as a reconciliation exception; do not guess a rate.
+7. Keep migration batches bounded and restartable. Do not delete or rewrite source records.
+
+## Required test matrix before enabling non-KES wallets
+
+- KES-only legacy users and empty accounts;
+- existing foreign-currency expenses with fresh and stale accepted rates;
+- income and expenses where input, wallet and base currencies are all equal;
+- input currency different from wallet currency;
+- wallet currency different from user base currency;
+- same-currency transfers and explicit FX conversion transfers;
+- rounding at half-cent boundaries, large values and supported decimal precision;
+- imports, duplicate submission tokens, offline retries and recurring schedules;
+- budget thresholds, savings, dashboards, PDF/CSV exports and anomaly/recommendation calculations;
+- user isolation, invalid currency codes, unavailable/stale rates and provider timeouts;
+- backup/restore, partial migration failure and rollback.
+
+## Release guardrails
+
+- KES remains the default and existing KES totals must not change.
+- Do not enable non-KES wallets until wallet balances, budgets and all reporting consumers are currency-safe.
+- Do not silently revalue posted transactions when rates change.
+- Do not allow mixed-currency sums without an explicit conversion into one reporting currency.
+- Manual rates, if ever supported, must be visibly labelled and stored as immutable user-confirmed snapshots.
+- This feature does not imply M-PESA or bank account synchronization.
