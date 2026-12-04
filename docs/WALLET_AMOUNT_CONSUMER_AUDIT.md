@@ -59,6 +59,8 @@ The method converts decimal values to integer minor units before arithmetic. `Wa
 | Rule-based recommendations | `FinancialInsightsService::forUser` | Aggregates income, expenses, savings and budgets; assumes a common KES reporting denomination. |
 | Reports, CSV, PDF and queued email | `FinancialReportService::build`, `FinancialReportController::csv/pdf/email` | Reads income, expenses, savings and budgets; sums decimal amounts in minor units; output labels are explicitly KES. |
 | Savings contribution list / goal balance | `SavingsController::index/store/update/destroy`, `SavingsController::syncGoal`, `SavingsGoalPlanningService` | Separate savings ledger and goal aggregates. Not included in wallet balance. Current UI/goal amounts are KES. |
+| Debt principal / repayments | `DebtController::index/store/repay/update`, debt outstanding-balance calculation | Separate debt ledger; principal and repayments are summed independently of wallet income/expense/transfer streams. No wallet posting is created. |
+| Household budget contributions | `HouseholdBudgetController::store/contribute`, `HouseholdController::index` | Separate shared-budget limit/contribution domain; contribution totals are not personal wallet postings. |
 | Recurring cash-flow projection | `RecurringCashFlowProjectionService::forMonth` | Projects schedule amounts without creating transactions. Uses current KES assumptions and is not a wallet balance or confirmed cash movement. |
 | Legacy import reconciliation | `ImportLegacyFinanceData::financialTotalsByUser`, `monthlyCategoryTotals`, `targetIntegritySummary` | Reconciles imported source/target amounts and references; imported legacy financial amounts are treated as KES under the current legacy contract. |
 
@@ -66,7 +68,8 @@ The method converts decimal values to integer minor units before arithmetic. `Wa
 
 - Budgets and household budgets are limits/contributions, not wallet transactions.
 - Savings contributions and savings goals are separate records. `SavingsController::syncGoal` derives `current_amount` from contribution rows; no income/expense or wallet row is created.
-- Debt principal and repayment records are tracked in the debt domain and do not currently post to wallets.
+- Debt principal and repayment records are tracked in the debt domain and do not currently post to wallets. `DebtController::store/repay/update` and the `Debt::outstandingBalanceCents` calculation aggregate principal and repayment amounts independently of wallets; characterization coverage is in `DebtWorkflowTest.php` and `DebtRepaymentTest.php`.
+- Household budget limits and contributions are tracked separately from personal wallets. `HouseholdBudgetController::store/contribute` writes the limit/contribution records; `HouseholdController::index` loads contribution sums. These values need an explicit currency model before being included in cross-currency household reporting; coverage is in `HouseholdCollaborationTest.php`.
 - Recurring schedules and cash-flow projections are instructions/projections; only the recurring processor writes the eventual income/expense row.
 - Expense capture webhooks create reviewable drafts, not financial ledger postings.
 
