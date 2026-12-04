@@ -2,7 +2,7 @@
 
 ## Status
 
-Design only. The application remains KES-ledger-first. This document does not enable non-KES wallets, change transaction behavior, call an FX provider, or modify financial records.
+Design plus additive schema preparation. The application remains KES-ledger-first. The first schema slice adds a KES-default user reporting currency and income FX snapshots while preserving existing KES amount semantics. It does not enable non-KES wallets, foreign-currency income capture, user-editable base currency, cross-currency transfers, or automatic revaluation.
 
 ## Current implementation verified on `develop`
 
@@ -56,6 +56,14 @@ A single rate field is insufficient when input, wallet and reporting currencies 
 - Identify which values are wallet-denominated and which are base-denominated before changing any schema or view.
 
 ### Phase 1 — additive schema and compatibility layer
+
+**Initial schema slice (PR #232, pending validation):**
+- Adds `users.base_currency`, defaulting to `KES`; no UI or setting can change it yet.
+- Adds income original amount/currency, rate, normalized amount, rate source/time and base-currency snapshot fields.
+- Backfills existing income as a 1:1 KES snapshot while leaving the historical rate timestamp null.
+- Adds `base_currency=KES` to income and expenses without modifying existing expense FX metadata.
+- Keeps `amount` KES-denominated. Income edits refresh only the new KES snapshot fields.
+- Does not enable foreign-currency income, non-KES wallets, or FX transfers.
 
 - Add a user base-currency preference defaulting to KES.
 - Add explicit currency snapshot fields to income and a normalized representation for both income and expenses.
