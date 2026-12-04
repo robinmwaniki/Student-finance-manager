@@ -39,6 +39,8 @@ class FinancialRecommendationsTest extends TestCase
         $titles = collect($result['recommendations'])->pluck('title');
         $this->assertTrue($result['available']);
         $this->assertSame('2026-12-15', $result['period_end']);
+        $this->assertSame('2026-11-01', $result['comparison_period_start']);
+        $this->assertSame('2026-11-15', $result['comparison_period_end']);
         $this->assertSame('2000.00', $result['income']);
         $this->assertSame('1800.00', $result['expenses']);
         $this->assertSame(2, $result['coverage']['income_records']);
@@ -50,6 +52,14 @@ class FinancialRecommendationsTest extends TestCase
         $this->assertTrue($titles->contains('Expenses have increased'));
         $this->assertTrue($titles->contains('Review the Food budget'));
         $this->assertTrue($titles->contains('Consider a small savings target'));
+        $recommendations = collect($result['recommendations'])->keyBy('title');
+        $this->assertStringContainsString('80% review threshold', $recommendations['Protect room in your budget']['detail']);
+        $this->assertStringContainsString('1 Nov 2026–15 Nov 2026', $recommendations['Expenses have increased']['detail']);
+        $this->assertStringContainsString('at least 10%', $recommendations['Expenses have increased']['detail']);
+        $this->assertStringContainsString('100% threshold', $recommendations['Review the Food budget']['detail']);
+        $this->assertStringContainsString('KES 10.00 (0.5% of recorded income)', $recommendations['Consider a small savings target']['detail']);
+        $this->assertStringContainsString('below the 10% review trigger', $recommendations['Consider a small savings target']['detail']);
+        $this->assertStringContainsString('KES 100.00 is 5% of recorded income', $recommendations['Consider a small savings target']['detail']);
         $this->assertStringContainsString('Entry counts show recorded activity only', $result['coverage_note']);
     }
 
@@ -98,6 +108,8 @@ class FinancialRecommendationsTest extends TestCase
 
         $this->assertTrue($result['available']);
         $this->assertSame('2026-11-30', $result['period_end']);
+        $this->assertSame('2026-10-01', $result['comparison_period_start']);
+        $this->assertSame('2026-10-31', $result['comparison_period_end']);
         $this->assertSame(1, $result['coverage']['previous_expense_records']);
         $this->assertSame('2000.00', $result['income']);
     }
