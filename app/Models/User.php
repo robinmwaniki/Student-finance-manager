@@ -37,7 +37,6 @@ class User extends Authenticatable
         'dashboard_preferences',
         'notification_preferences',
         'is_active',
-        'base_currency',
     ];
 
     protected $hidden = [
