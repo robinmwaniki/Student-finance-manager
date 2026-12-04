@@ -40,7 +40,7 @@ class CurrencyRateService
             ];
         }
 
-        $rates = $this->ratesFor($from);
+        $rates = $this->ratesFor($from, $to);
         $rate = $rates['rates'][$to] ?? null;
 
         if (! is_numeric($rate) || (float) $rate <= 0) {
@@ -52,21 +52,49 @@ class CurrencyRateService
             'to' => $to,
             'rate' => (float) $rate,
             'updated_at' => $rates['updated_at'],
-            'source' => 'open.er-api.com (Open Access)',
+            'source' => $rates['source'],
             'stale' => $rates['stale'],
         ];
     }
 
-    private function ratesFor(string $base): ?array
+    private function ratesFor(string $base, string $quote): ?array
     {
-        $freshKey = 'public-fx:fresh:'.$base;
-        $staleKey = 'public-fx:stale:'.$base;
-        $fresh = Cache::get($freshKey);
-
-        if (is_array($fresh)) {
+        $cacheKey = 'public-fx:'.$base;
+        $fresh = Cache::get('public-fx:fresh:'.$base);
+        if (is_array($fresh) && is_numeric($fresh['rates'][$quote] ?? null)) {
             return [...$fresh, 'stale' => false];
         }
 
+        // Frankfurter is the preferred no-key reference-rate source where its
+        // ECB-backed currency set supports the requested pair.
+        try {
+            $response = Http::acceptJson()
+                ->timeout(5)
+                ->connectTimeout(2)
+                ->get('https://api.frankfurter.dev/v1/latest', [
+                    'base' => $base,
+                    'symbols' => $quote,
+                ]);
+
+            if ($response->successful()
+                && is_numeric($response->json('rates.'.$quote))
+                && (float) $response->json('rates.'.$quote) > 0
+                && is_string($response->json('date'))) {
+                $data = [
+                    'rates' => [$quote => (float) $response->json('rates.'.$quote)],
+                    'updated_at' => $response->json('date'),
+                    'source' => 'Frankfurter (ECB reference rates)',
+                ];
+                Cache::put('public-fx:fresh:'.$base, $data, now()->addHour());
+                Cache::put('public-fx:stale:'.$base, $data, now()->addDays(7));
+
+                return [...$data, 'stale' => false];
+            }
+        } catch (Throwable) {
+            // Try the second public provider below.
+        }
+
+        // open.er-api.com includes KES and other currencies outside Frankfurter.
         try {
             $response = Http::acceptJson()
                 ->timeout(5)
@@ -79,18 +107,22 @@ class CurrencyRateService
                 $data = [
                     'rates' => $response->json('rates'),
                     'updated_at' => (string) ($response->json('time_last_update_utc') ?? now('UTC')->toIso8601String()),
+                    'source' => 'open.er-api.com (Open Access)',
                 ];
-                Cache::put($freshKey, $data, now()->addHour());
-                Cache::put($staleKey, $data, now()->addDays(7));
+                Cache::put('public-fx:fresh:'.$base, $data, now()->addHour());
+                Cache::put('public-fx:stale:'.$base, $data, now()->addDays(7));
 
                 return [...$data, 'stale' => false];
             }
         } catch (Throwable) {
-            // Fall through to the last known public rate, if one exists.
+            // Fall through to the last known public rate.
         }
 
-        $stale = Cache::get($staleKey);
+        $stale = Cache::get('public-fx:stale:'.$base);
+        if (is_array($stale) && is_numeric($stale['rates'][$quote] ?? null)) {
+            return [...$stale, 'stale' => true];
+        }
 
-        return is_array($stale) ? [...$stale, 'stale' => true] : null;
+        return null;
     }
 }
