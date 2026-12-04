@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -201,7 +202,7 @@ class WalletManagementTest extends TestCase
     {
         $user = $this->makeUser();
 
-        $this->expectException(\\DomainException::class);
+        $this->expectException(DomainException::class);
         $user->wallets()->create([
             'name' => 'Foreign wallet',
             'type' => 'bank',
@@ -220,7 +221,7 @@ class WalletManagementTest extends TestCase
             $wallet->currency = 'USD';
             $wallet->save();
             $this->fail('A wallet currency change must be rejected.');
-        } catch (\\DomainException $exception) {
+        } catch (DomainException $exception) {
             $this->assertSame(
                 'Wallets must remain KES-denominated until multi-currency wallet accounting is enabled.',
                 $exception->getMessage()
