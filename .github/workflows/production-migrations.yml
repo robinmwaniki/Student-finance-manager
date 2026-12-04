@@ -63,6 +63,7 @@ jobs:
           mkdir -p production-backup
           docker run --rm \
             -e DATABASE_URL="$DB_URL" \
+            -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
             -v "$PWD/production-backup:/backup" \
             postgres:18-alpine \
             sh -ec 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl --file="/backup/student-finance-production-${GITHUB_RUN_ID}.dump"'
