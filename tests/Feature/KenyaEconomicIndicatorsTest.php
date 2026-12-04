@@ -105,6 +105,18 @@ class KenyaEconomicIndicatorsTest extends TestCase
             ->assertJsonPath('indicators.1.available', false);
     }
 
+    public function test_malformed_world_bank_payload_is_treated_as_unavailable(): void
+    {
+        Http::fake(['api.worldbank.org/*' => Http::response(['unexpected' => 'shape'], 200)]);
+
+        $this->actingAs($this->makeUser())
+            ->getJson(route('market.data', ['section' => 'economy']))
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('indicators.0.available', false)
+            ->assertJsonPath('indicators.3.latest', null);
+    }
+
     private function makeUser(): User
     {
         return User::create([
