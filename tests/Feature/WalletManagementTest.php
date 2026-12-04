@@ -252,6 +252,77 @@ class WalletManagementTest extends TestCase
         ]);
     }
 
+    public function test_wallet_transfer_model_rejects_a_wallet_owned_by_another_user(): void
+    {
+        $owner = $this->makeUser('transfer-owner@example.test');
+        $other = $this->makeUser('transfer-other@example.test');
+        $from = $owner->wallets()->where('is_default', true)->firstOrFail();
+        $foreign = $other->wallets()->where('is_default', true)->firstOrFail();
+
+        $this->expectException(DomainException::class);
+        $owner->walletTransfers()->create([
+            'from_wallet_id' => $from->id,
+            'to_wallet_id' => $foreign->id,
+            'amount' => '10.00',
+            'transfer_date' => now()->toDateString(),
+            'submission_token' => (string) Str::uuid(),
+        ]);
+    }
+
+    public function test_wallet_transfer_model_rejects_different_wallet_currencies(): void
+    {
+        $user = $this->makeUser('currency-owner@example.test');
+        $from = $user->wallets()->where('is_default', true)->firstOrFail();
+        $to = $user->wallets()->create([
+            'name' => 'Second wallet',
+            'type' => 'bank',
+            'currency' => 'KES',
+            'opening_balance' => '0.00',
+            'is_default' => false,
+        ]);
+
+        // Simulate inconsistent legacy/imported data without bypassing the model
+        // in production code; normal wallet writes are KES-only.
+        DB::table('wallets')->where('id', $to->id)->update(['currency' => 'USD']);
+
+        $this->expectException(DomainException::class);
+        $user->walletTransfers()->create([
+            'from_wallet_id' => $from->id,
+            'to_wallet_id' => $to->id,
+            'amount' => '10.00',
+            'transfer_date' => now()->toDateString(),
+            'submission_token' => (string) Str::uuid(),
+        ]);
+    }
+
+    public function test_wallet_transfer_model_accepts_two_distinct_wallets_owned_by_the_same_user(): void
+    {
+        $user = $this->makeUser('valid-transfer-owner@example.test');
+        $from = $user->wallets()->where('is_default', true)->firstOrFail();
+        $to = $user->wallets()->create([
+            'name' => 'Savings wallet',
+            'type' => 'bank',
+            'currency' => 'KES',
+            'opening_balance' => '0.00',
+            'is_default' => false,
+        ]);
+
+        $transfer = $user->walletTransfers()->create([
+            'from_wallet_id' => $from->id,
+            'to_wallet_id' => $to->id,
+            'amount' => '10.00',
+            'transfer_date' => now()->toDateString(),
+            'submission_token' => (string) Str::uuid(),
+        ]);
+
+        $this->assertDatabaseHas('wallet_transfers', [
+            'id' => $transfer->id,
+            'user_id' => $user->id,
+            'from_wallet_id' => $from->id,
+            'to_wallet_id' => $to->id,
+        ]);
+    }
+
     private function makeUser(string $email = 'wallet-owner@example.test'): User
     {
         static $counter = 0;

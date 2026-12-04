@@ -134,3 +134,10 @@ The base-currency column is a schema-preparation field only. It remains KES by d
 Until Phase 2 has converted every wallet-affecting write and balance/reporting consumer to explicit wallet-denominated amounts, the `Wallet` model rejects persistence of any currency other than KES. This guard applies to both creation and updates, including internal or force-filled writes; the wallet creation endpoint also continues to assign KES server-side and does not accept a client-selected currency.
 
 This is intentionally stricter than the same-currency transfer check: a wallet in another currency cannot safely participate in current balance aggregates. Remove the guard only as part of the complete Phase 2 implementation, with conversion snapshots, wallet-denominated postings, reporting separation, and the required integration test matrix in place.
+
+
+### Wallet-transfer model invariants (PR #238)
+
+The `WalletTransfer` model now validates every persisted transfer: source and destination must be distinct existing wallets, both wallets must belong to the transfer's `user_id`, and their currency codes must match. This protects direct model writes and future internal jobs in addition to the authenticated controller's user-scoped wallet lookup.
+
+The model guard complements—not replaces—the controller's database transaction, ordered wallet row locks, idempotency-token handling, and database foreign keys. Cross-currency transfers remain disabled until the explicit conversion-transfer workflow in Phase 3 is implemented.
