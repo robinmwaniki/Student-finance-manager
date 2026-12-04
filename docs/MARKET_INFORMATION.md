@@ -42,3 +42,8 @@ The inflation chart uses annual Kenya consumer-price inflation observations from
 ## Operations
 
 Set ALPHA_VANTAGE_API_KEY in the server environment to enable stock and commodity widgets. Do not expose the key in Blade, JavaScript or browser requests. Clear the Laravel configuration cache after changing provider credentials.
+
+
+## Country reference catalog
+
+The authenticated `/market/countries` endpoint returns normalized ISO country codes, currency metadata, flags, languages, calling codes and time zones from countries.dev. It is cached for one day with a 30-day stale fallback. The source data attribution is GeoNames (CC BY 4.0). The endpoint does not perform IP geolocation or update user preferences.

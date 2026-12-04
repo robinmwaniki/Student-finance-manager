@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BillReminderController;
 use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\CountryReferenceController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DebtController;
 use App\Http\Controllers\ExpenseCaptureController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::get('/learning', [FinancialLearningController::class, 'index'])->name('learning.index');
     Route::post('/learning/quiz', [FinancialLearningController::class, 'submit'])->middleware('throttle:5,1')->name('learning.quiz.submit');
     Route::get('/market', [MarketInformationController::class, 'index'])->name('market.index');
+    Route::get('/market/countries', [CountryReferenceController::class, 'index'])->middleware('throttle:20,1')->name('market.countries');
     Route::get('/market/data/{section}', [MarketInformationController::class, 'data'])->where('section', 'inflation|economy|holidays|crypto|stocks|commodities|news|quote')->middleware('throttle:60,1')->name('market.data');
     Route::post('/market/nearby', [MarketInformationController::class, 'nearby'])->middleware('throttle:5,1')->name('market.nearby');
     Route::post('/market/weather', [MarketInformationController::class, 'weather'])->middleware('throttle:10,1')->name('market.weather');
