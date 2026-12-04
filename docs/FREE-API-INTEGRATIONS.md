@@ -4,20 +4,20 @@ This document inventories public data providers used by Student Finance Manager.
 
 ## Kenya economic indicators — World Bank Indicators API
 
-- Base URL: \`https://api.worldbank.org/v2\`
+- Base URL: `https://api.worldbank.org/v2`
 - Authentication: no API key or signup required.
-- Country: Kenya (\`KEN\`).
-- Response format: JSON (\`format=json\`).
+- Country: Kenya (`KEN`).
+- Response format: JSON (`format=json`).
 - Data frequency: annual; publication is delayed and observations may be revised.
 - Cache: one day for fresh data and up to seven days for last-known-good fallback.
 - Personal data sent: none. Requests contain only country and public indicator codes.
 
 | Indicator | Code | Unit |
 | --- | --- | --- |
-| GDP growth | \`NY.GDP.MKTP.KD.ZG\` | Annual % |
-| Unemployment, modeled ILO estimate | \`SL.UEM.TOTL.ZS\` | % of labour force |
-| Lending interest rate | \`FR.INR.LEND\` | % per year |
-| Personal remittances received | \`BX.TRF.PWKR.CD.DT\` | Current US$ |
+| GDP growth | `NY.GDP.MKTP.KD.ZG` | Annual % |
+| Unemployment, modeled ILO estimate | `SL.UEM.TOTL.ZS` | % of labour force |
+| Lending interest rate | `FR.INR.LEND` | % per year |
+| Personal remittances received | `BX.TRF.PWKR.CD.DT` | Current US$ |
 
 The market page labels the latest observation year and unit. Each series fails independently, so an unavailable indicator does not hide other available series. Cached observations are explicitly marked stale. These figures are economic context only, not a live feed, personal forecast, credit assessment or recommendation.
 
