@@ -9,7 +9,7 @@ Design plus additive schema preparation. The application remains KES-ledger-firs
 - Wallet creation in `WalletController` assigns `KES`; the wallet migration also defaults `currency` to `KES`.
 - Wallet balances are derived from opening balance, income, expenses and same-currency transfers. `Wallet::balanceInCents()` treats every amount assigned to a wallet as an amount in that wallet's currency.
 - Wallet transfers reject wallets whose currency codes differ. There is no FX conversion transfer model.
-- Income has an `amount` but no original-currency or exchange-rate snapshot fields.
+- Income now has original-amount/currency, rate, normalized-amount, rate source/time and base-currency snapshot fields (PR #232). Existing and new KES income remains KES-denominated.
 - Expenses accept a supported input currency, convert it to KES, and store the normalized KES value in `amount`, alongside `original_amount`, `original_currency`, `exchange_rate`, `converted_amount`, `exchange_rate_updated_at` and `exchange_rate_source`.
 - Existing KES expense creation records a 1:1 snapshot. Existing foreign-currency expense snapshots must not be recalculated during any migration.
 - The current FX service uses a public rate endpoint and caches rates; that rate source is not a historical pricing oracle and must not be used to revalue posted records.
@@ -57,16 +57,15 @@ A single rate field is insufficient when input, wallet and reporting currencies 
 
 ### Phase 1 — additive schema and compatibility layer
 
-**Initial schema slice (PR #232, pending validation):**
-- Adds `users.base_currency`, defaulting to `KES`; no UI or setting can change it yet.
+**Initial schema slice (PR #232, merged):**
+- Adds `users.base_currency`, defaulting to `KES`; it is not user-editable. PR #233 removes it from mass-assignable attributes so profile updates cannot change it.
 - Adds income original amount/currency, rate, normalized amount, rate source/time and base-currency snapshot fields.
 - Backfills existing income as a 1:1 KES snapshot while leaving the historical rate timestamp null.
 - Adds `base_currency=KES` to income and expenses without modifying existing expense FX metadata.
 - Keeps `amount` KES-denominated. Income edits refresh only the new KES snapshot fields.
 - Does not enable foreign-currency income, non-KES wallets, or FX transfers.
 
-- Add a user base-currency preference defaulting to KES.
-- Add explicit currency snapshot fields to income and a normalized representation for both income and expenses.
+- Follow-up hardening keeps the base-currency preference read-only until the reporting migration phase is complete.
 - Keep the existing `amount` column as a compatibility field with one documented meaning during rollout; do not change its meaning in-place while old consumers remain.
 - Add database constraints for valid ISO currency codes, positive conversion rates, required snapshot fields and coherent currency relationships where supported by PostgreSQL.
 - Preserve all existing expense FX metadata. For legacy KES rows with no snapshot, backfill a 1:1 KES snapshot without a live FX request. Do not overwrite partially populated or foreign-currency snapshots; quarantine/report inconsistent rows for manual reconciliation.
@@ -123,3 +122,8 @@ A single rate field is insufficient when input, wallet and reporting currencies 
 - Do not allow mixed-currency sums without an explicit conversion into one reporting currency.
 - Manual rates, if ever supported, must be visibly labelled and stored as immutable user-confirmed snapshots.
 - This feature does not imply M-PESA or bank account synchronization.
+
+
+### Currency assignment guardrail
+
+The base-currency column is a schema-preparation field only. It remains KES by default and is deliberately excluded from `User::$fillable`; profile/account mass assignment must never change it. Enabling base-currency selection requires a separate, end-to-end reporting migration and explicit user-facing validation.
