@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView
     @Volatile private var cancelSmsScan = false
+    @Volatile private var smsStatus = "SMS import has not been started."
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,11 +106,12 @@ class MainActivity : Activity() {
             text = "Cancel current SMS scan"
             setOnClickListener {
                 cancelSmsScan = true
-                statusText.text = "Cancelling scan…"
+                smsStatus = "Cancelling scan…"
+                statusText.text = smsStatus
             }
         })
         statusText = TextView(this).apply {
-            text = "SMS import has not been started."
+            text = smsStatus
             textSize = 14f
         }
         root.addView(statusText)
@@ -196,7 +198,8 @@ class MainActivity : Activity() {
 
     private fun startSmsImport() {
         cancelSmsScan = false
-        statusText.text = "Scanning up to 200 recent inbox messages…"
+        smsStatus = "Scanning up to 200 recent inbox messages…"
+        statusText.text = smsStatus
         val prefs = getSharedPreferences(FinanceNotificationListener.PREFS, MODE_PRIVATE)
         val existing = JSONArray(prefs.getString(FinanceNotificationListener.KEY_DRAFTS, "[]"))
         Thread {
@@ -205,12 +208,19 @@ class MainActivity : Activity() {
                     isCancelled = { cancelSmsScan },
                     existingDrafts = existing,
                     onProgress = { count ->
-                        runOnUiThread { if (!cancelSmsScan) statusText.text = "Scanned $count / ${SmsInboxImporter.MAX_MESSAGES} messages…" }
+                        runOnUiThread { if (!cancelSmsScan) { smsStatus = "Scanned $count / ${SmsInboxImporter.MAX_MESSAGES} messages…"; statusText.text = smsStatus } }
                     }
                 )
-                prefs.edit().putString(FinanceNotificationListener.KEY_DRAFTS, drafts.toString()).apply()
+                // Merge against the latest local set so notifications captured during the scan are not overwritten.
+                val latest = JSONArray(prefs.getString(FinanceNotificationListener.KEY_DRAFTS, "[]"))
+                val known = (0 until latest.length()).mapNotNull { latest.optJSONObject(it)?.optString("receipt") }.toMutableSet()
+                for (index in 0 until drafts.length()) {
+                    val item = drafts.optJSONObject(index) ?: continue
+                    if (known.add(item.optString("receipt"))) latest.put(item)
+                }
+                prefs.edit().putString(FinanceNotificationListener.KEY_DRAFTS, latest.toString()).apply()
                 runOnUiThread {
-                    statusText.text = if (cancelSmsScan) {
+                    smsStatus = if (cancelSmsScan) {
                         "Scan cancelled after ${result.scanned} messages. ${result.added} draft(s) were retained."
                     } else {
                         "Finished: scanned ${result.scanned}, added ${result.added} draft(s), skipped ${result.skipped}."
@@ -219,11 +229,13 @@ class MainActivity : Activity() {
                 }
             } catch (_: SecurityException) {
                 runOnUiThread {
-                    statusText.text = "SMS permission is unavailable. Use paste-based import instead."
+                    smsStatus = "SMS permission is unavailable. Use paste-based import instead."
+                    statusText.text = smsStatus
                 }
             } catch (_: Exception) {
                 runOnUiThread {
-                    statusText.text = "Could not read the inbox. Check permission and try paste-based import."
+                    smsStatus = "Could not read the inbox. Check permission and try paste-based import."
+                    statusText.text = smsStatus
                 }
             }
         }.start()
