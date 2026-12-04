@@ -6,6 +6,7 @@ The dashboard can show deterministic, rule-based suggestions for the selected mo
 
 - For the current month, calculations run from the first day of the month through today.
 - For a completed historical month, calculations use the full selected month and the full preceding month for trend comparison.
+- For the current month, the comparison window uses the same day-of-month cutoff in the preceding month, clamped to that month's final day. The service returns both comparison dates so the UI and tests can identify the exact window.
 - Future months return an unavailable state; recommendations are not projected into periods with no actual records.
 
 ## Record coverage and gating
@@ -20,7 +21,14 @@ The coverage note displays the counts and explains which checks were withheld. E
 
 ## Recommendation rules
 
-Suggestions use fixed thresholds and integer minor-unit comparisons for monetary decisions. They explain the observed records and the rule that triggered the suggestion. Percentages are presentation values only. No machine-learning model, external data provider or automated money movement is involved.
+Suggestions use fixed thresholds and integer minor-unit comparisons for monetary decisions. The user-facing explanation states the observed values, the comparison window and the rule that triggered the suggestion:
+
+- Recorded expenses at or above 80% of recorded income trigger a budget-room review; spending above recorded income is called out separately.
+- Month-over-month expense changes are surfaced only when the absolute change is at least 10%, and the exact comparison dates are returned.
+- A category budget enters its review band at 80%; at or above 100% it is marked as reached or exceeded.
+- When recorded savings contributions are below 10% of recorded income, and recorded expenses remain below income, an optional target equal to 5% of recorded income is suggested, capped by the remaining recorded income after expenses.
+
+Percentages are presentation values only; all monetary thresholds and target calculations use integer minor units. No machine-learning model, external data provider or automated money movement is involved.
 
 The suggestions are informational and are not an affordability assessment or a guarantee. Users should verify their records and consider essential bills and debt obligations before acting.
 
