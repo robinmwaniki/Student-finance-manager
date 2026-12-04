@@ -32,19 +32,21 @@ class SmsInboxImporter(
         val uri: Uri = Telephony.Sms.Inbox.CONTENT_URI
         contentResolver.query(
             uri,
-            arrayOf(Telephony.Sms.BODY, Telephony.Sms.DATE),
+            arrayOf(Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.ADDRESS),
             null,
             null,
             "${Telephony.Sms.DATE} DESC"
         )?.use { cursor ->
             val bodyColumn = cursor.getColumnIndex(Telephony.Sms.BODY)
             val dateColumn = cursor.getColumnIndex(Telephony.Sms.DATE)
-            if (bodyColumn < 0 || dateColumn < 0) return@use
+            val senderColumn = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+            if (bodyColumn < 0 || dateColumn < 0 || senderColumn < 0) return@use
             while (cursor.moveToNext() && scanned < MAX_MESSAGES && !isCancelled()) {
                 scanned++
                 val body = cursor.getString(bodyColumn).orEmpty()
                 val receivedAt = cursor.getLong(dateColumn)
-                val draft = parser.parse(body, receivedAt)
+                val sender = cursor.getString(senderColumn).orEmpty()
+                val draft = parser.parse(body, receivedAt, sender)
                 if (draft == null || !knownReceipts.add(draft.receipt)) {
                     skipped++
                 } else {
