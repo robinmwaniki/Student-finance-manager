@@ -49,6 +49,9 @@ class OfflineTransactionSyncTest extends TestCase
         $this->assertSame($first->json('record_id'), $second->json('record_id'));
         $this->assertSame(1, $user->expenses()->count());
         $this->assertSame('180.00', $user->expenses()->firstOrFail()->amount);
+        $wallet = $user->wallets()->where('is_default', true)->firstOrFail();
+        $this->assertSame('KES', $wallet->currency);
+        $this->assertSame('180.00', $wallet->fresh()->balance);
     }
 
     public function test_duplicate_expense_retry_succeeds_even_if_the_exchange_rate_provider_is_unavailable(): void
