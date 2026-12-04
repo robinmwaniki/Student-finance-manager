@@ -24,6 +24,7 @@ class User extends Authenticatable
 
     protected $attributes = [
         'is_active' => true,
+        'base_currency' => 'KES',
     ];
 
     protected $fillable = [
@@ -36,6 +37,7 @@ class User extends Authenticatable
         'dashboard_preferences',
         'notification_preferences',
         'is_active',
+        'base_currency',
     ];
 
     protected $hidden = [
