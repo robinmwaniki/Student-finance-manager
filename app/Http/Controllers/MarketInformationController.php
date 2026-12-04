@@ -15,10 +15,10 @@ class MarketInformationController extends Controller
         return view('finance.market.index', ['dailyQuote' => $market->dailyQuote()]);
     }
 
-    public function data(string $section, MarketInformationService $market): JsonResponse
+    public function data(string $section, MarketInformationService $market, KenyaEconomicIndicatorsService $economy): JsonResponse
     {
         $data = match ($section) {
-            'inflation' => $market->inflation(),
+            'inflation' => $market->inflation(),\n            'economy' => $economy->indicators(),
             'holidays' => $market->holidays(),
             'crypto' => $market->crypto(),
             'stocks' => $market->stocks(),
