@@ -141,3 +141,8 @@ This is intentionally stricter than the same-currency transfer check: a wallet i
 The `WalletTransfer` model now validates every persisted transfer: source and destination must be distinct existing wallets, both wallets must belong to the transfer's `user_id`, and their currency codes must match. This protects direct model writes and future internal jobs in addition to the authenticated controller's user-scoped wallet lookup.
 
 The model guard complements—not replaces—the controller's database transaction, ordered wallet row locks, idempotency-token handling, and database foreign keys. Cross-currency transfers remain disabled until the explicit conversion-transfer workflow in Phase 3 is implemented.
+
+
+## Phase 0 source-level amount audit (issue #239)
+
+The source-level inventory, current KES denomination contract, wallet-affecting writer matrix, reporting consumer matrix, retry/ownership evidence, and blockers for Phase 2 are maintained in [`WALLET_AMOUNT_CONSUMER_AUDIT.md`](WALLET_AMOUNT_CONSUMER_AUDIT.md). The audit confirms that `income.amount`, normalized `expenses.amount`, and ordinary wallet transfers are KES-denominated today; non-KES wallets remain blocked. The audit also records two precision hardening tasks (expense FX conversion and import-preview aggregation) that must be completed before enabling multi-currency ledger writes. No schema or existing financial records are changed by the audit.

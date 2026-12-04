@@ -47,6 +47,13 @@ class TransactionImportTest extends TestCase
             'amount' => '1250.50',
             'original_currency' => 'KES',
         ]);
+        $wallet = $user->wallets()->where('is_default', true)->firstOrFail();
+        $income = $user->income()->firstOrFail();
+        $expense = $user->expenses()->firstOrFail();
+        $this->assertSame('KES', $wallet->currency);
+        $this->assertSame((int) $wallet->id, (int) $income->wallet_id);
+        $this->assertSame((int) $wallet->id, (int) $expense->wallet_id);
+        $this->assertSame('13749.50', $wallet->fresh()->balance);
     }
 
     public function test_invalid_csv_row_rejects_the_entire_file_without_writing_records(): void
