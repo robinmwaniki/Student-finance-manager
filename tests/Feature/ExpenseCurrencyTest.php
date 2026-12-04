@@ -35,6 +35,9 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('USD', $expense->original_currency);
         $this->assertSame('130.0000000000', $expense->exchange_rate);
         $this->assertSame('1300.00', $expense->converted_amount);
+        $wallet = $expense->wallet()->firstOrFail();
+        $this->assertSame('KES', $wallet->currency);
+        $this->assertSame('1300.00', $wallet->balance);
         $this->assertNotNull($expense->exchange_rate_updated_at);
         $this->assertSame('open.er-api.com (Open Access)', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
