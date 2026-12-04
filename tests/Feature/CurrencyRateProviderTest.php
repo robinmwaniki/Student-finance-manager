@@ -93,4 +93,23 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertSame(0.9, $quote['rate']);
         $this->assertTrue($quote['stale']);
     }
+
+    public function test_legacy_cached_rate_without_source_returns_a_safe_provenance_label(): void
+    {
+        Cache::put('public-fx:stale:USD', [
+            'rates' => ['EUR' => 0.91],
+            'updated_at' => '2026-11-30',
+        ], now()->addDays(7));
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([], 503),
+            'open.er-api.com/*' => Http::response([], 503),
+        ]);
+
+        $quote = app(CurrencyRateService::class)->quote('USD', 'EUR');
+
+        $this->assertNotNull($quote);
+        $this->assertSame(0.91, $quote['rate']);
+        $this->assertTrue($quote['stale']);
+        $this->assertSame('Cached public exchange rate (legacy cache)', $quote['source']);
+    }
 }
