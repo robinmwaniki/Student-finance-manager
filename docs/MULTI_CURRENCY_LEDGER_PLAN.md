@@ -127,3 +127,10 @@ A single rate field is insufficient when input, wallet and reporting currencies 
 ### Currency assignment guardrail
 
 The base-currency column is a schema-preparation field only. It remains KES by default and is deliberately excluded from `User::$fillable`; profile/account mass assignment must never change it. Enabling base-currency selection requires a separate, end-to-end reporting migration and explicit user-facing validation.
+
+
+### KES-only wallet write guard (PR #235)
+
+Until Phase 2 has converted every wallet-affecting write and balance/reporting consumer to explicit wallet-denominated amounts, the `Wallet` model rejects persistence of any currency other than KES. This guard applies to both creation and updates, including internal or force-filled writes; the wallet creation endpoint also continues to assign KES server-side and does not accept a client-selected currency.
+
+This is intentionally stricter than the same-currency transfer check: a wallet in another currency cannot safely participate in current balance aggregates. Remove the guard only as part of the complete Phase 2 implementation, with conversion snapshots, wallet-denominated postings, reporting separation, and the required integration test matrix in place.

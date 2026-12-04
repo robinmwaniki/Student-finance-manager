@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Wallet extends Model
 {
     protected $fillable = ['user_id', 'name', 'type', 'currency', 'opening_balance', 'is_default'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Wallet $wallet): void {
+            if ($wallet->currency !== 'KES') {
+                throw new DomainException('Wallets must remain KES-denominated until multi-currency wallet accounting is enabled.');
+            }
+        });
+    }
 
     protected function casts(): array
     {
