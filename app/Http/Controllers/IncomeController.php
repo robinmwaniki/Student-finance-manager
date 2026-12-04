@@ -106,6 +106,16 @@ class IncomeController extends Controller
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
 
+        // Income capture remains KES-only. Keep its immutable currency snapshot
+        // aligned when a user edits the KES amount or transaction details.
+        $data['original_amount'] = $data['amount'];
+        $data['original_currency'] = 'KES';
+        $data['exchange_rate'] = '1.0000000000';
+        $data['converted_amount'] = $data['amount'];
+        $data['exchange_rate_updated_at'] = null;
+        $data['exchange_rate_source'] = 'Same currency';
+        $data['base_currency'] = 'KES';
+
         $updated = $request->user()->income()
             ->whereKey($income)
             ->where('lock_version', $expectedVersion)

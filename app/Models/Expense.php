@@ -7,11 +7,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Expense extends Model
 {
-    protected $fillable = ['user_id', 'wallet_id', 'category_id', 'category', 'amount', 'transaction_date', 'tag', 'submission_token', 'original_amount', 'original_currency', 'exchange_rate', 'converted_amount', 'exchange_rate_updated_at', 'exchange_rate_source'];
+    protected $fillable = [
+        'user_id', 'wallet_id', 'category_id', 'category', 'amount',
+        'transaction_date', 'tag', 'submission_token', 'original_amount',
+        'original_currency', 'exchange_rate', 'converted_amount',
+        'exchange_rate_updated_at', 'exchange_rate_source', 'base_currency',
+    ];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'transaction_date' => 'date', 'original_amount' => 'decimal:2', 'exchange_rate' => 'decimal:10', 'converted_amount' => 'decimal:2', 'exchange_rate_updated_at' => 'datetime'];
+        return [
+            'amount' => 'decimal:2',
+            'transaction_date' => 'date',
+            'original_amount' => 'decimal:2',
+            'exchange_rate' => 'decimal:10',
+            'converted_amount' => 'decimal:2',
+            'exchange_rate_updated_at' => 'datetime',
+        ];
     }
 
     protected static function booted(): void
@@ -23,6 +35,8 @@ class Expense extends Model
                     ['type' => 'cash', 'currency' => 'KES', 'opening_balance' => 0, 'is_default' => true],
                 )->id;
             }
+
+            $expense->base_currency ??= 'KES';
         });
     }
 

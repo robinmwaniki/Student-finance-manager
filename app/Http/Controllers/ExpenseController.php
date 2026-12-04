@@ -168,6 +168,7 @@ class ExpenseController extends Controller
         $data['converted_amount'] = $data['amount'];
         $data['exchange_rate_updated_at'] = now();
         $data['exchange_rate_source'] = 'Same currency';
+        $data['base_currency'] = 'KES';
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)
