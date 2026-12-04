@@ -52,7 +52,7 @@ class CurrencyRateService
             'to' => $to,
             'rate' => (float) $rate,
             'updated_at' => $rates['updated_at'],
-            'source' => $rates['source'],
+            'source' => $rates['source'] ?? 'Cached public exchange rate (legacy cache)',
             'stale' => $rates['stale'],
         ];
     }
