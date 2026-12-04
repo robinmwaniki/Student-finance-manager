@@ -1,0 +1,95 @@
+name: Production database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_migration:
+        description: "Confirm that the production database backup should be created and pending Laravel migrations applied."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Back up and migrate production PostgreSQL
+    if: inputs.confirm_production_migration == true
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ctype, curl, dom, fileinfo, filter, hash, mbstring, openssl, pcre, pdo, pdo_pgsql, session, tokenizer, xml, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install production dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Prepare an ephemeral Laravel CLI environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          DB_CONNECTION: pgsql
+          DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+
+      - name: Verify database connectivity and show migration status
+        run: |
+          php artisan db:show --database=pgsql
+          php artisan migrate:status --no-interaction
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          DB_CONNECTION: pgsql
+          DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+
+      - name: Create a full PostgreSQL backup before schema changes
+        run: |
+          mkdir -p production-backup
+          docker run --rm \
+            -e DATABASE_URL="$DB_URL" \
+            -v "$PWD/production-backup:/backup" \
+            postgres:18-alpine \
+            sh -ec 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl --file="/backup/student-finance-production-${GITHUB_RUN_ID}.dump"'
+        env:
+          DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+
+      - name: Store the pre-migration backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-finance-production-backup-${{ github.run_id }}
+          path: production-backup/*.dump
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Apply pending Laravel migrations
+        run: php artisan migrate --force --no-interaction
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          DB_CONNECTION: pgsql
+          DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+
+      - name: Verify migration completion
+        run: |
+          php artisan migrate:status --no-interaction
+        env:
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          DB_CONNECTION: pgsql
+          DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
