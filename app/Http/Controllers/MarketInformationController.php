@@ -19,7 +19,8 @@ class MarketInformationController extends Controller
     public function data(string $section, MarketInformationService $market, KenyaEconomicIndicatorsService $economy): JsonResponse
     {
         $data = match ($section) {
-            'inflation' => $market->inflation(),\n            'economy' => $economy->indicators(),
+            'inflation' => $market->inflation(),
+            'economy' => $economy->indicators(),
             'holidays' => $market->holidays(),
             'crypto' => $market->crypto(),
             'stocks' => $market->stocks(),
