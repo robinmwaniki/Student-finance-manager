@@ -197,6 +197,60 @@ class WalletManagementTest extends TestCase
         $this->assertCount(1, $aggregateQueries, 'Wallet balances should be calculated by one aggregate query, not four queries per wallet.');
     }
 
+    public function test_wallet_model_rejects_non_kes_currency_on_creation(): void
+    {
+        $user = $this->makeUser();
+
+        $this->expectException(\\DomainException::class);
+        $user->wallets()->create([
+            'name' => 'Foreign wallet',
+            'type' => 'bank',
+            'currency' => 'USD',
+            'opening_balance' => '100.00',
+            'is_default' => false,
+        ]);
+    }
+
+    public function test_wallet_model_rejects_changing_an_existing_wallet_currency(): void
+    {
+        $user = $this->makeUser();
+        $wallet = $user->wallets()->where('is_default', true)->firstOrFail();
+
+        try {
+            $wallet->currency = 'USD';
+            $wallet->save();
+            $this->fail('A wallet currency change must be rejected.');
+        } catch (\\DomainException $exception) {
+            $this->assertSame(
+                'Wallets must remain KES-denominated until multi-currency wallet accounting is enabled.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseHas('wallets', [
+            'id' => $wallet->id,
+            'currency' => 'KES',
+        ]);
+    }
+
+    public function test_wallet_creation_ignores_a_client_supplied_currency(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->post(route('wallets.store'), [
+            'name' => 'Client currency attempt',
+            'type' => 'bank',
+            'currency' => 'USD',
+            'opening_balance' => '25.00',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('wallets', [
+            'user_id' => $user->id,
+            'name' => 'Client currency attempt',
+            'currency' => 'KES',
+        ]);
+    }
+
     private function makeUser(string $email = 'wallet-owner@example.test'): User
     {
         static $counter = 0;
