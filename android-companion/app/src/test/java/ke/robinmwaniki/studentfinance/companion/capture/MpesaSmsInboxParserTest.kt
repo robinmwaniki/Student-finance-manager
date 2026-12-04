@@ -35,6 +35,13 @@ class MpesaSmsInboxParserTest {
         assertNull(parser.parse("x".repeat(3001), 1L))
     }
 
+    @Test fun acceptsMpesasenderAndRejectsUnrelatedSender() {
+        val message = "QHX123ABC4 Confirmed. Ksh100.00 paid to SHOP on 26/11/26."
+        assertNotNull(parser.parse(message, 1L, "MPESA"))
+        assertNotNull(parser.parse(message, 1L, "Safaricom"))
+        assertNull(parser.parse(message, 1L, "BANKALERT"))
+    }
+
     @Test fun ignoresDuplicateReceiptsAtImporterContractLevel() {
         val first = parser.parse("QHX123ABC4 Confirmed. Ksh100.00 paid to SHOP on 26/11/26.", 1L)
         val second = parser.parse("QHX123ABC4 Confirmed. Ksh100.00 paid to SHOP on 26/11/26.", 2L)
