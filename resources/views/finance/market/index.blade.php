@@ -91,6 +91,8 @@
         <div id="weather-result" style="margin-top:14px" aria-live="polite"></div>
     </section>
 </div>
+@include('finance.market.economy')
+
 @endsection
 
 @push('scripts')
