@@ -10,14 +10,14 @@ import java.util.Locale
  * The raw body must remain transient and must never be logged or persisted.
  */
 class MpesaSmsInboxParser {
-    private val receiptRegex = Regex("""^\\s*([A-Z0-9]{8,12})\\s+Confirmed\\b""", RegexOption.IGNORE_CASE)
-    private val amountRegex = Regex("""\\b(?:Ksh|KES)\\s*([0-9][0-9,]*(?:\\.\\d{1,2})?)""", RegexOption.IGNORE_CASE)
-    private val dateRegex = Regex("""\\bon\\s+(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})""", RegexOption.IGNORE_CASE)
+    private val receiptRegex = Regex("""^\s*([A-Z0-9]{8,12})\s+Confirmed\b""", RegexOption.IGNORE_CASE)
+    private val amountRegex = Regex("""\b(?:Ksh|KES)\s*([0-9][0-9,]*(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val dateRegex = Regex("""\bon\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})""", RegexOption.IGNORE_CASE)
 
     fun parse(body: String, receivedAtEpochMillis: Long, sender: String? = null): TransactionDraft? {
         if (sender != null && !sender.contains("mpesa", ignoreCase = true) && !sender.contains("safaricom", ignoreCase = true)) return null
         if (body.isBlank() || body.length > MAX_MESSAGE_LENGTH) return null
-        val normalized = body.replace(Regex("""\\s+"""), " ").trim()
+        val normalized = body.replace(Regex("""\s+"""), " ").trim()
         val lower = normalized.lowercase(Locale.ROOT)
         if (listOf("reversed", "reversal", "balance is", "new m-pesa balance", "fuliza").any(lower::contains)) return null
 
