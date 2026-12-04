@@ -14,7 +14,8 @@ class MpesaSmsInboxParser {
     private val amountRegex = Regex("""\\b(?:Ksh|KES)\\s*([0-9][0-9,]*(?:\\.\\d{1,2})?)""", RegexOption.IGNORE_CASE)
     private val dateRegex = Regex("""\\bon\\s+(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})""", RegexOption.IGNORE_CASE)
 
-    fun parse(body: String, receivedAtEpochMillis: Long): TransactionDraft? {
+    fun parse(body: String, receivedAtEpochMillis: Long, sender: String? = null): TransactionDraft? {
+        if (sender != null && !sender.contains("mpesa", ignoreCase = true) && !sender.contains("safaricom", ignoreCase = true)) return null
         if (body.isBlank() || body.length > MAX_MESSAGE_LENGTH) return null
         val normalized = body.replace(Regex("""\\s+"""), " ").trim()
         val lower = normalized.lowercase(Locale.ROOT)
@@ -53,7 +54,7 @@ class MpesaSmsInboxParser {
             try {
                 val parser = SimpleDateFormat(format, Locale.ROOT).apply { isLenient = false }
                 parser.parse(value)?.let { return it.time }
-            } catch (_: IllegalArgumentException) {
+            } catch (_: Exception) {
                 // Try the next strict date format.
             }
         }
