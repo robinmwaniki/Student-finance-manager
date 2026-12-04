@@ -19,6 +19,17 @@ class MultiCurrencySchemaTest extends TestCase
         $this->assertSame('KES', $user->fresh()->base_currency);
     }
 
+    public function test_user_mass_assignment_cannot_change_reporting_currency(): void
+    {
+        $user = $this->makeUser();
+
+        $user->fill(['base_currency' => 'USD', 'fullname' => 'Updated Profile']);
+        $user->save();
+
+        $this->assertSame('KES', $user->fresh()->base_currency);
+        $this->assertSame('Updated Profile', $user->fresh()->fullname);
+    }
+
     public function test_new_income_records_receive_a_legacy_compatible_kes_snapshot(): void
     {
         $user = $this->makeUser();
