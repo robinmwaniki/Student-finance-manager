@@ -68,7 +68,7 @@
             @php($conversion = session('currency_result'))
             <div style="border-top:1px solid #e8edf4;margin-top:16px;padding-top:14px">
                 <div class="eyebrow">Converted amount</div>
-                <div class="stat-value">{{ $conversion['to'] }} {{ number_format($conversion['converted'],2) }}</div>
+                <div class="stat-value">{{ $conversion['to'] }} {{ $conversion['converted'] }}</div>
                 <p class="muted" style="font-size:10px;line-height:1.7">Rate: 1 {{ $conversion['from'] }} = {{ number_format($conversion['rate'],8) }} {{ $conversion['to'] }}<br>Observation date: {{ $conversion['updated_at'] }}<br>Retrieved: {{ $conversion['retrieved_at'] }}<br>Source: {{ $conversion['source'] }}</p>
                 @if($conversion['stale'])<p style="color:#9a5b0a;font-size:10px">Warning: this result uses a cached stale rate.</p>@endif
             </div>
