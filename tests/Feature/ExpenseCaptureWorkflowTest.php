@@ -8,7 +8,9 @@ use App\Services\MpesaSmsParser;
 use App\Services\VoiceExpenseParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -116,7 +118,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
     {
         Http::fake([
             'world.openfoodfacts.org/*' => Http::response([
-                'status' => 1,
+                'status' => 'success',
                 'product' => ['product_name' => 'Maize Flour', 'brands' => 'Example Brand'],
             ], 200),
         ]);
@@ -130,8 +132,46 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame('barcode', $draft->source);
         $this->assertSame('Maize Flour', $draft->merchant);
         $this->assertSame('Groceries', $draft->category);
+        $this->assertSame('Brand: Example Brand', $draft->tag);
         $this->assertNull($draft->amount);
         $this->assertSame(0, $user->expenses()->count());
+    }
+
+
+    public function test_barcode_lookup_uses_the_v3_contract_and_caches_successful_results(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fake([
+            'world.openfoodfacts.org/api/v3/product/*' => Http::response([
+                'status' => 'success',
+                'product' => ['product_name' => 'Rice', 'brands' => 'Sample Foods'],
+            ], 200),
+        ]);
+
+        $service = app(\App\Services\BarcodeLookupService::class);
+        $first = $service->lookup('1234567890123');
+        $second = $service->lookup('1234567890123');
+
+        $this->assertSame($first, $second);
+        $this->assertSame(['name' => 'Rice', 'brand' => 'Sample Foods', 'category' => 'Groceries'], $first);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/api/v3/product/1234567890123')
+            && str_contains($request->header('User-Agent')[0] ?? '', 'StudentFinanceManager/1.0'));
+    }
+
+    public function test_barcode_lookup_handles_malformed_and_unavailable_provider_responses(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fakeSequence()
+            ->push(['status' => 'success', 'product' => 'invalid'], 200)
+            ->push(['error' => 'temporarily unavailable'], 503);
+
+        $service = app(\App\Services\BarcodeLookupService::class);
+
+        $this->assertNull($service->lookup('1234567890123'));
+        $this->assertNull($service->lookup('1234567890124'));
     }
 
     public function test_receipt_ocr_extracts_a_candidate_but_waits_for_user_confirmation(): void
