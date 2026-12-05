@@ -32,8 +32,8 @@ class CurrencyRateService
         $from = strtoupper($from);
         $to = strtoupper($to);
 
-        if (! in_array($from, self::CURRENCIES, true)
-            || ! in_array($to, self::CURRENCIES, true)
+        if (!in_array($from, self::CURRENCIES, true)
+            || !in_array($to, self::CURRENCIES, true)
             || ($date !== null && ! $this->isValidDate($date))) {
             return null;
         }
@@ -128,7 +128,7 @@ class CurrencyRateService
         }
 
         $pattern = '/"rates"\s*:\s*\{[^}]*"'.preg_quote($quote, '/').'"\s*:\s*(\d+(?:\.\d+)?)/s';
-        if (! preg_match($pattern, $response->body(), $matches)) {
+        if (!preg_match($pattern, $response->body(), $matches)) {
             return null;
         }
 
@@ -172,7 +172,7 @@ class CurrencyRateService
 
     private function isValidDate(string $date): bool
     {
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
             return false;
         }
 
