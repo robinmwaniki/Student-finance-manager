@@ -143,7 +143,8 @@ class ExpenseController extends Controller
         $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
         $data['converted_amount'] = $convertedAmount;
         $data['exchange_rate_date'] = $quote['updated_at'];
-        $data['exchange_rate_updated_at'] = $quote['retrieved_at'];
+        $data['exchange_rate_updated_at'] = $quote['updated_at'];
+        $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
         $data['exchange_rate_source'] = $quote['source'];
 
         $record = $request->user()->expenses()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
@@ -184,7 +185,8 @@ class ExpenseController extends Controller
         $data['exchange_rate'] = 1;
         $data['converted_amount'] = $data['amount'];
         $data['exchange_rate_date'] = $data['transaction_date'];
-        $data['exchange_rate_updated_at'] = now(config('app.timezone'));
+        $data['exchange_rate_updated_at'] = $data['transaction_date'];
+        $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
         $data['exchange_rate_source'] = 'Same currency';
         $data['base_currency'] = 'KES';
 
