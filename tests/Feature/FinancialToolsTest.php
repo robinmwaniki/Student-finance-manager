@@ -149,9 +149,9 @@ class FinancialToolsTest extends TestCase
             'from' => 'USD',
             'to' => 'KES',
         ])->assertRedirect()->assertSessionHas('currency_result', function (array $result): bool {
-            return $result['converted'] === 325.0
+            return $result['converted'] === '325.00'
                 && $result['rate'] === 130.0
-                && $result['source'] === 'open.er-api.com (Open Access)';
+                && $result['source'] === 'Frankfurter v2 — Central Bank of Kenya indicative reference rates';
         });
     }
 
