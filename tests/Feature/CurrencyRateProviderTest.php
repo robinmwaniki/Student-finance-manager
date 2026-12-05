@@ -6,7 +6,6 @@ use App\Services\CurrencyRateService;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CurrencyRateProviderTest extends TestCase
