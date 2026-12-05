@@ -90,7 +90,7 @@ class ExpenseController extends Controller
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
         abort_unless($wallet, 404);
-        $originalAmount = (float) $data['amount'];
+        $originalAmount = (string) $data['amount'];
         $originalCurrency = $data['currency'] ?? 'KES';
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
