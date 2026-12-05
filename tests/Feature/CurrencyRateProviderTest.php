@@ -134,8 +134,8 @@ class CurrencyRateProviderTest extends TestCase
             ], 200),
         ]);
 
-        $this->assertNull(app(CurrencyRateService::class)->quote('USD', 'NGN'));
-        Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), '/v2/rate/usd/ngn'));
+        $this->assertNull(app(CurrencyRateService::class)->quote('KES', 'NGN'));
+        Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), '/v2/rate/kes/ngn'));
         Http::assertNotSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'open.er-api.com'));
     }
 
