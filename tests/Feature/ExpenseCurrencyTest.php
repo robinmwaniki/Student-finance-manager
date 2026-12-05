@@ -58,10 +58,11 @@ class ExpenseCurrencyTest extends TestCase
 
     public function test_stale_rate_requires_explicit_confirmation_before_expense_is_saved(): void
     {
-        Cache::put('public-fx:stale:USD', [
-            'rates' => ['KES' => 128.5],
-            'updated_at' => 'Thu, 12 Nov 2026 00:00:01 +0000',
-        ], now()->addDays(7));
+        Cache::put('public-fx:v2:stale:USD:KES:latest', [
+            'from' => 'USD', 'to' => 'KES', 'rate' => 128.5, 'rate_decimal' => '128.5',
+            'updated_at' => '2026-11-12', 'retrieved_at' => '2026-11-12T00:00:01+00:00',
+            'source' => 'Frankfurter v2 — Central Bank of Kenya indicative reference rates',
+        ], now()->addDays(30));
         Http::fake(['*' => Http::response([], 503)]);
         $user = $this->makeUser();
         $payload = $this->expensePayload(['amount' => '5.00', 'currency' => 'USD']);
