@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
+use App\Services\DecimalArithmetic;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -112,8 +113,8 @@ class ExpenseController extends Controller
                 ->withInput();
         }
 
-        $convertedAmount = round($originalAmount * $quote['rate'], 2);
-        if ($convertedAmount > 999999999999.99) {
+        $convertedAmount = DecimalArithmetic::multiplyToScale($originalAmount, $quote['rate_decimal'], 2);
+        if (DecimalArithmetic::compare($convertedAmount, '999999999999.99') > 0) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The converted KES amount exceeds the maximum supported expense value.'], 422);
             }
