@@ -157,6 +157,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame('Same currency', $expense->exchange_rate_source);
         $this->assertSame(now(config('app.timezone'))->toDateString(), $expense->exchange_rate_date->toDateString());
         $this->assertNotNull($expense->exchange_rate_updated_at);
+        $this->assertNotNull($expense->exchange_rate_retrieved_at);
     }
 
     public function test_barcode_lookup_uses_the_v3_contract_and_caches_successful_results(): void
