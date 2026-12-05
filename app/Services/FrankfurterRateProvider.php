@@ -29,7 +29,7 @@ class FrankfurterRateProvider
                 ->timeout(5)
                 ->connectTimeout(2)
                 ->get($url, $query);
-        } catch (ConnectionException|Throwable) {
+        } catch (Throwable) {
             return ['status' => 'unavailable'];
         }
 
