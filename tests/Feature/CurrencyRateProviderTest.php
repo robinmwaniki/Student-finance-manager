@@ -197,6 +197,30 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertNull(app(CurrencyRateService::class)->quote('USD', 'EUR'));
     }
 
+
+    public function test_today_expense_fallback_with_an_older_observation_requires_acceptance_even_when_cached(): void
+    {
+        $today = now(config('app.timezone'))->toDateString();
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([], 503),
+            'open.er-api.com/*' => Http::response([
+                'result' => 'success',
+                'base_code' => 'USD',
+                'time_last_update_utc' => 'Thu, 03 Dec 2026 00:00:00 +0000',
+                'rates' => ['KES' => 129.5],
+            ], 200),
+        ]);
+
+        $service = app(CurrencyRateService::class);
+        $first = $service->quote('USD', 'KES', $today);
+        $cached = $service->quote('USD', 'KES', $today);
+
+        $this->assertTrue($first['stale']);
+        $this->assertTrue($cached['stale']);
+        $this->assertSame('2026-12-03', $cached['updated_at']);
+        Http::assertSentCount(2);
+    }
+
     public function test_historical_request_does_not_fall_back_to_a_latest_only_provider(): void
     {
         Http::fake([
