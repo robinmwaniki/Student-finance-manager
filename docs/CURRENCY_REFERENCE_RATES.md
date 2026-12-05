@@ -34,7 +34,7 @@ The application requests the exact base/quote pair. A 404/422 unsupported pair i
 
 - API decimal tokens are extracted from the raw JSON body and normalized as decimal strings; they are not first converted to PHP floats.
 - `DecimalMathService` performs multiplication, rounding, comparison and display formatting with decimal-string arithmetic. Foreign-currency expense conversion and the converter do not use binary floating point.
-- Expenses retain the original amount/currency and the exact rate, observation date (`exchange_rate_date`), retrieval timestamp (`exchange_rate_updated_at`), source and normalized KES amount used at posting time. The observation-date column is additive and nullable; historical rows are not backfilled or rewritten.
+- Expenses retain the original amount/currency and the exact rate, observation date (`exchange_rate_date`), retrieval timestamp (`exchange_rate_retrieved_at`), source and normalized KES amount used at posting time. Both snapshot columns are additive and nullable; historical rows are not backfilled or rewritten. The legacy `exchange_rate_updated_at` value is not reinterpreted as a retrieval timestamp.
 - Changing a provider's latest rate never rewrites an existing expense, income record, wallet balance or historical snapshot.
 - Wallets and ordinary transfers remain KES-only. This provider work does not enable non-KES wallet balances, foreign-currency income capture, cross-currency transfers or automatic revaluation.
 
