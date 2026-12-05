@@ -39,7 +39,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame('-1300.00', $wallet->balance);
         $this->assertNotNull($expense->exchange_rate_updated_at);
-        $this->assertSame('open.er-api.com (Open Access)', $expense->exchange_rate_source);
+        $this->assertSame('Frankfurter v2 — Central Bank of Kenya indicative reference rates', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
     }
 
