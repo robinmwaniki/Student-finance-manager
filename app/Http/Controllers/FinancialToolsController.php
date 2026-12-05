@@ -60,6 +60,10 @@ class FinancialToolsController extends Controller
             'manual_rate' => ['nullable', 'numeric', 'gt:0', 'decimal:0,10', 'regex:/^\d{1,12}(?:\.\d{1,10})?$/'],
             'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
+        if (filled($data['manual_rate'] ?? null) && $data['from'] === $data['to']) {
+            return back()->withErrors(['manual_rate' => 'A manual rate is unnecessary when both currencies are the same.'])->withInput();
+        }
+
         $quote = null;
         if (filled($data['manual_rate'] ?? null)) {
             $quote = [
