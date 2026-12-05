@@ -133,6 +133,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame('Maize Flour', $draft->merchant);
         $this->assertSame('Groceries', $draft->category);
         $this->assertSame('Brand: Example Brand', $draft->tag);
+        $this->assertSame('1234567890123', $draft->source_reference);
         $this->assertNull($draft->amount);
         $this->assertSame(0, $user->expenses()->count());
     }
@@ -221,7 +222,9 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
     public function test_barcode_no_match_returns_manual_entry_fallback(): void
     {
-        Http::fake(['*' => Http::response(['status' => 0], 200)]);
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fake(['*' => Http::response(['status' => 'failure'], 200)]);
         $user = $this->makeUser();
 
         $this->actingAs($user)->post(route('expense-capture.barcode'), [
@@ -299,7 +302,9 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->actingAs($user)->get(route('expense-capture.index'))
             ->assertOk()
             ->assertSee('Browser speech recognition requires microphone permission')
-            ->assertSee('Nothing enters your expense ledger until you review and confirm');
+            ->assertSee('Nothing enters your expense ledger until you review and confirm')
+            ->assertSee('Scan with camera')
+            ->assertSee('Open Food Facts');
     }
 
     public function test_webhook_rotation_keeps_previous_credentials_valid_for_the_grace_period(): void
