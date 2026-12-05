@@ -12,7 +12,7 @@ Design plus additive schema preparation. The application remains KES-ledger-firs
 - Income now has original-amount/currency, rate, normalized-amount, rate source/time and base-currency snapshot fields (PR #232). Existing and new KES income remains KES-denominated.
 - Expenses accept a supported input currency, convert it to KES, and store the normalized KES value in `amount`, alongside `original_amount`, `original_currency`, `exchange_rate`, `converted_amount`, `exchange_rate_updated_at` and `exchange_rate_source`.
 - Existing KES expense creation records a 1:1 snapshot. Existing foreign-currency expense snapshots must not be recalculated during any migration.
-- The current FX service uses a public rate endpoint and caches rates; that rate source is not a historical pricing oracle and must not be used to revalue posted records.
+- The FX service uses Frankfurter v2, with the blended official reference feed for non-KES pairs and the Central Bank of Kenya (`cbk`) indicative provider for pairs involving KES. It records the observation date and retrieval timestamp, caches latest and historical pair quotes separately, and exposes an exact decimal rate for string-based conversion arithmetic. This rate source is not an executable pricing oracle and must not be used to revalue posted records.
 
 The key constraint is that `amount` currently has KES semantics for both reporting and wallet balance calculations because wallets are KES-only. Simply allowing a USD wallet would make existing sums and balances ambiguous or incorrect.
 
