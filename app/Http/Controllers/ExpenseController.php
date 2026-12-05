@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
+use App\Services\DecimalMathService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +54,7 @@ class ExpenseController extends Controller
         ]);
     }
 
-    public function store(Request $request, CurrencyRateService $currencies, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
+    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -90,7 +91,7 @@ class ExpenseController extends Controller
             ? $request->user()->wallets()->whereKey($data['wallet_id'])->first()
             : $request->user()->wallets()->where('is_default', true)->first();
         abort_unless($wallet, 404);
-        $originalAmount = (float) $data['amount'];
+        $originalAmount = $data['amount'];
         $originalCurrency = $data['currency'] ?? 'KES';
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
@@ -102,6 +103,7 @@ class ExpenseController extends Controller
 
             return back()->withErrors(['currency' => 'An exchange rate is not available. Choose KES or try again later.'])->withInput();
         }
+        $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
         if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The provider is unavailable. Review and explicitly accept the cached rate before saving.'], 422);
@@ -112,8 +114,8 @@ class ExpenseController extends Controller
                 ->withInput();
         }
 
-        $convertedAmount = round($originalAmount * $quote['rate'], 2);
-        if ($convertedAmount > 999999999999.99) {
+        $convertedAmount = $decimal->multiply($originalAmount, $quote['rate'], 2);
+        if ($decimal->compare($convertedAmount, '999999999999.99') > 0) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The converted KES amount exceeds the maximum supported expense value.'], 422);
             }
@@ -126,7 +128,7 @@ class ExpenseController extends Controller
         $data['amount'] = $convertedAmount;
         $data['original_amount'] = $originalAmount;
         $data['original_currency'] = $originalCurrency;
-        $data['exchange_rate'] = $quote['rate'];
+        $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
         $data['converted_amount'] = $convertedAmount;
         $data['exchange_rate_updated_at'] = $quote['updated_at'];
         $data['exchange_rate_source'] = $quote['source'];
