@@ -100,6 +100,6 @@ class BarcodeLookupServiceTest extends TestCase
         $this->assertNull($service->lookup('55555555'));
         $this->assertNull($service->lookup('55555555'));
 
-        Http::assertSentCount(2);
+        $this->assertSame(2, RateLimiter::attempts('open-food-facts:product-read-limit'));
     }
 }
