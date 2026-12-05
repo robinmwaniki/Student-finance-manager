@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\CurrencyRateService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
