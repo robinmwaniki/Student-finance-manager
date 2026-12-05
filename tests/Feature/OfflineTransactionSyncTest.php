@@ -68,13 +68,8 @@ class OfflineTransactionSyncTest extends TestCase
 
         $first = $this->actingAs($user)->postJson(route('expenses.store'), $payload)->assertCreated();
 
-        $unavailableRates = new class extends CurrencyRateService
-        {
-            public function quote(string $from, string $to, ?string $date = null): ?array
-            {
-                return null;
-            }
-        };
+        $unavailableRates = \Mockery::mock(CurrencyRateService::class);
+        $unavailableRates->shouldReceive('quote')->andReturn(null);
         $this->app->instance(CurrencyRateService::class, $unavailableRates);
 
         $retry = $this->actingAs($user)->postJson(route('expenses.store'), $payload)->assertOk();
