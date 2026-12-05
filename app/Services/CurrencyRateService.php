@@ -55,11 +55,13 @@ class CurrencyRateService
 
         try {
             $url = 'https://api.frankfurter.dev/v2/rate/'.strtolower($from).'/'.strtolower($to);
+            $query = [];
             if ($date !== null) {
-                $url .= '/'.$date;
+                $query['date'] = $date;
             }
-
-            $query = ($from === 'KES' || $to === 'KES') ? ['providers' => 'cbk'] : [];
+            if ($from === 'KES' || $to === 'KES') {
+                $query['providers'] = 'cbk';
+            }
             $response = Http::acceptJson()
                 ->timeout(5)
                 ->connectTimeout(2)
