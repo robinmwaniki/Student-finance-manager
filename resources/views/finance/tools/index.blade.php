@@ -58,6 +58,7 @@
             <div class="field"><label>From</label><select name="from">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected(old('from','USD') === $currency)>{{ $currency }}</option>@endforeach</select></div>
             <div class="field"><label>To</label><select name="to">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected(old('to','KES') === $currency)>{{ $currency }}</option>@endforeach</select></div>
             <div class="field"><label>Observation date (optional)</label><input type="date" name="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ old('date') }}"><small class="muted">Leave blank for the latest available rate.</small></div>
+            <div class="field"><label>Manual rate (optional)</label><input name="manual_rate" type="number" min="0.0000000001" step="0.0000000001" value="{{ old('manual_rate') }}" placeholder="e.g. 129.50"><small class="muted">If entered, this overrides the public rate and is not independently verified.</small></div>
             @if(session('stale_quote'))
                 <label style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1"><span>Accept the cached rate shown below even though it may be outdated.</span></label>
                 <p class="muted" style="font-size:10px">Cached rate: 1 {{ session('stale_quote.from') }} = {{ session('stale_quote.rate_display_6') }} {{ session('stale_quote.to') }} · Observed {{ session('stale_quote.updated_at') }} · Retrieved {{ session('stale_quote.retrieved_at') }}</p>
@@ -71,6 +72,7 @@
                 <div class="stat-value">{{ $conversion['to'] }} {{ $conversion['converted_display'] }}</div>
                 <p class="muted" style="font-size:10px;line-height:1.7">Rate: 1 {{ $conversion['from'] }} = {{ $conversion['rate_display'] }} {{ $conversion['to'] }}<br>Observed: {{ $conversion['updated_at'] }}<br>Retrieved: {{ $conversion['retrieved_at'] }}<br>Source: {{ $conversion['source'] }}</p>
                 @if($conversion['stale'])<p style="color:#9a5b0a;font-size:10px">Warning: this result uses a cached stale rate.</p>@endif
+                @if($conversion['manual'])<p style="color:#9a5b0a;font-size:10px">Manual conversion: the rate was supplied by you and is not verified by a provider.</p>@endif
             </div>
         @endif
     </section>
