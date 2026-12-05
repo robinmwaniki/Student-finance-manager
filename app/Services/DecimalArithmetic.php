@@ -37,6 +37,33 @@ class DecimalArithmetic
         return substr($rounded, 0, -$scale).'.'.substr($rounded, -$scale);
     }
 
+    public static function compare(string $left, string $right): int
+    {
+        if (! self::isDecimal($left) || ! self::isDecimal($right)) {
+            throw new InvalidArgumentException('Values must be non-negative decimal strings.');
+        }
+
+        [$leftWhole, $leftFraction] = array_pad(explode('.', $left, 2), 2, '');
+        [$rightWhole, $rightFraction] = array_pad(explode('.', $right, 2), 2, '');
+        $leftWhole = ltrim($leftWhole, '0') ?: '0';
+        $rightWhole = ltrim($rightWhole, '0') ?: '0';
+
+        if (strlen($leftWhole) !== strlen($rightWhole)) {
+            return strlen($leftWhole) <=> strlen($rightWhole);
+        }
+
+        $wholeComparison = strcmp($leftWhole, $rightWhole);
+        if ($wholeComparison !== 0) {
+            return $wholeComparison <=> 0;
+        }
+
+        $fractionScale = max(strlen($leftFraction), strlen($rightFraction));
+        $leftFraction = str_pad($leftFraction, $fractionScale, '0');
+        $rightFraction = str_pad($rightFraction, $fractionScale, '0');
+
+        return strcmp($leftFraction, $rightFraction) <=> 0;
+    }
+
     private static function isDecimal(string $value): bool
     {
         return preg_match('/^\d+(?:\.\d+)?$/', $value) === 1;
