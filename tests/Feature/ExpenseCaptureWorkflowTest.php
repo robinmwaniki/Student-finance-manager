@@ -166,12 +166,27 @@ class ExpenseCaptureWorkflowTest extends TestCase
         RateLimiter::clear('open-food-facts:product-read-limit');
         Http::fakeSequence()
             ->push(['status' => 'success', 'product' => 'invalid'], 200)
+            ->push(['error' => 'temporarily unavailable'], 503)
             ->push(['error' => 'temporarily unavailable'], 503);
 
         $service = app(\App\Services\BarcodeLookupService::class);
 
         $this->assertNull($service->lookup('1234567890123'));
         $this->assertNull($service->lookup('1234567890124'));
+    }
+
+
+    public function test_barcode_lookup_respects_the_shared_provider_rate_limit(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        for ($attempt = 0; $attempt < 14; $attempt++) {
+            RateLimiter::hit('open-food-facts:product-read-limit', 60);
+        }
+        Http::fake();
+
+        $this->assertNull(app(\App\Services\BarcodeLookupService::class)->lookup('1234567890123'));
+        Http::assertNothingSent();
     }
 
     public function test_receipt_ocr_extracts_a_candidate_but_waits_for_user_confirmation(): void
