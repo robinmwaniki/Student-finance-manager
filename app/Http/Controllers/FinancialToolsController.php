@@ -87,7 +87,7 @@ class FinancialToolsController extends Controller
         $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
 
         if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
-            return back()->withErrors(['currency' => 'The reference-rate providers are unavailable. Review the cached rate and explicitly accept it before converting.'])
+            return back()->withErrors(['currency' => 'The available observation is older than the requested date or uses a cached rate. Review its source and date, then explicitly accept it before converting.'])
                 ->with('stale_quote', $quote)->withInput();
         }
 
