@@ -69,6 +69,41 @@ class CountryReferenceServiceTest extends TestCase
         $this->assertSame('KE', $result['countries'][0]['code']);
     }
 
+
+    public function test_country_reference_service_uses_bundled_catalog_when_provider_and_cache_are_unavailable(): void
+    {
+        Cache::forget('reference:countries:fresh');
+        Cache::forget('reference:countries:stale');
+        Http::fake(['countries.dev/*' => Http::response([], 503)]);
+
+        $result = app(CountryReferenceService::class)->countries();
+
+        $this->assertTrue($result['available']);
+        $this->assertFalse($result['stale']);
+        $this->assertSame('Bundled ISO reference fallback (Kenya remains the default)', $result['source']);
+        $this->assertNotEmpty($result['countries']);
+        $kenya = collect($result['countries'])->firstWhere('code', 'KE');
+        $this->assertSame('KES', $kenya['currencies'][0]['code']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_country_reference_service_keeps_countries_with_missing_currency_metadata(): void
+    {
+        Http::fake([
+            'countries.dev/countries*' => Http::response([
+                ['name' => 'Kenya', 'alpha2Code' => 'KE', 'currencies' => [['code' => 'bad']]],
+                ['name' => 'Uganda', 'alpha2Code' => 'UG'],
+            ], 200),
+        ]);
+
+        $result = app(CountryReferenceService::class)->countries();
+
+        $this->assertTrue($result['available']);
+        $this->assertCount(2, $result['countries']);
+        $this->assertSame([], $result['countries'][0]['currencies']);
+        $this->assertSame([], $result['countries'][1]['currencies']);
+    }
+
     public function test_country_reference_endpoint_requires_authentication(): void
     {
         $this->getJson(route('market.countries'))->assertUnauthorized();
