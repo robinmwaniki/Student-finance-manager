@@ -154,7 +154,6 @@ class ExpenseCaptureWorkflowTest extends TestCase
         ]);
     }
 
-
     public function test_barcode_lookup_uses_the_v3_contract_and_caches_successful_results(): void
     {
         Cache::flush();
@@ -191,7 +190,6 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertNull($service->lookup('1234567890123'));
         $this->assertNull($service->lookup('1234567890124'));
     }
-
 
     public function test_barcode_lookup_respects_the_shared_provider_rate_limit(): void
     {
