@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use Illuminate\\Support\\Facades\\Cache;
-use Illuminate\\Support\\Facades\\Http;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Throwable;
 
 class CurrencyRateService
@@ -107,14 +107,14 @@ class CurrencyRateService
 
     private function isValidDate(string $date): bool
     {
-        $parsed = \\DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 
         return $parsed !== false && $parsed->format('Y-m-d') === $date;
     }
 
     private function extractRateDecimal(string $body): ?string
     {
-        if (preg_match('/"rate"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)/', $body, $matches) !== 1) {
+        if (preg_match('/"rate"\s*:\s*([0-9]+(?:\.[0-9]+)?)/', $body, $matches) !== 1) {
             return null;
         }
 
