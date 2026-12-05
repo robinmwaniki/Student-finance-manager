@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BillSplitService;
 use App\Services\CurrencyRateService;
+use App\Services\DecimalMathService;
 use App\Services\LoanCalculatorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -49,40 +50,56 @@ class FinancialToolsController extends Controller
         return back()->with('split_result', $result)->withInput();
     }
 
-    public function currency(Request $request, CurrencyRateService $currencies): RedirectResponse
+    public function currency(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999.99'],
             'from' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'to' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
+            'date' => ['nullable', 'date', 'before_or_equal:today'],
             'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
-        $quote = $currencies->quote($data['from'], $data['to']);
+        $quote = $currencies->quote($data['from'], $data['to'], $data['date'] ?? null);
 
         if ($quote === null) {
-            return back()->withErrors(['currency' => 'An exchange rate is not available. Try again later or use a different currency pair.'])->withInput();
+            return back()->withErrors(['currency' => 'A reference rate is not available for this exact currency pair and date. Choose another pair/date or enter a manual estimate.'])->withInput();
         }
 
+        $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
+
         if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
-            return back()->withErrors(['currency' => 'The provider is unavailable. Review the cached rate and explicitly accept it before converting.'])
+            return back()->withErrors(['currency' => 'The reference-rate providers are unavailable. Review the cached rate and explicitly accept it before converting.'])
                 ->with('stale_quote', $quote)->withInput();
         }
 
+        $amount = $data['amount'];
+        $converted = $decimal->multiply($amount, $quote['rate'], 2);
+
         return back()->with('currency_result', [
             ...$quote,
-            'amount' => (float) $data['amount'],
-            'converted' => round((float) $data['amount'] * $quote['rate'], 2),
+            'amount' => $amount,
+            'converted' => $converted,
+            'amount_display' => $decimal->formatThousands($amount, 2),
+            'converted_display' => $decimal->formatThousands($converted, 2),
+            'rate_display' => $decimal->formatThousands($quote['rate'], 8),
         ])->withInput();
     }
 
-    public function rate(Request $request, CurrencyRateService $currencies): JsonResponse
+    public function rate(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal): JsonResponse
     {
         $data = $request->validate([
             'from' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'to' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
+            'date' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
-        $quote = $currencies->quote($data['from'], $data['to']);
+        $quote = $currencies->quote($data['from'], $data['to'], $data['date'] ?? null);
 
-        return response()->json($quote ?? ['message' => 'Rate unavailable.'], $quote === null ? 503 : 200);
+        if ($quote === null) {
+            return response()->json(['message' => 'Reference rate unavailable for this exact pair/date.'], 503);
+        }
+
+        $quote['rate_display'] = $decimal->formatThousands($quote['rate'], 8);
+
+        return response()->json($quote);
     }
 }
