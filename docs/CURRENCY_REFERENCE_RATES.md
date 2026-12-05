@@ -9,7 +9,8 @@ The currency tool and foreign-currency expense normalization use the public Fran
 - Optional historical observation: `?date=YYYY-MM-DD`
 - Provider provenance: `?expand=providers`
 - The server requests JSON with bounded 2-second connection and 5-second total timeouts.
-- No API key, account or paid subscription is required. The public API has no monthly or daily quota, but requests are rate-limited to prevent abuse; cache responses rather than requesting on every keystroke.
+- No API key, account or paid subscription is required. Frankfurter documents free commercial use, no monthly or daily quota, and abuse-prevention rate limiting; caching is encouraged. The public service has no SLA.
+- Frankfurter says its blended rates are its own calculation, so underlying provider terms do not carry over to the blended output. Provider-specific endpoints and raw provider figures remain subject to each provider's terms. Attribution is not required, but the application displays the provider/source and observation date.
 - Frankfurter v1 is deprecated in favour of v2. The v1 endpoint remains available, but new development should use v2.
 
 ## KES coverage
