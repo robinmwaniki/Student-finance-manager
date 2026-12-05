@@ -117,7 +117,9 @@ class CurrencyRateService
             return null;
         }
 
-        if (! $response->successful() || $response->json('result') !== 'success') {
+        if (! $response->successful()
+            || $response->json('result') !== 'success'
+            || strtoupper((string) $response->json('base_code')) !== $base) {
             return null;
         }
 
