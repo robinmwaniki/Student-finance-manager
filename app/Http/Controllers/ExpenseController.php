@@ -113,7 +113,8 @@ class ExpenseController extends Controller
                 ->withInput();
         }
 
-        $storedRate = DecimalArithmetic::multiplyToScale('1', $quote['rate_decimal'], 10);\n        $convertedAmount = DecimalArithmetic::multiplyToScale($originalAmount, $storedRate, 2);
+        $storedRate = DecimalArithmetic::multiplyToScale('1', $quote['rate_decimal'], 10);
+        $convertedAmount = DecimalArithmetic::multiplyToScale($originalAmount, $storedRate, 2);
         if (DecimalArithmetic::compare($convertedAmount, '999999999999.99') > 0) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The converted KES amount exceeds the maximum supported expense value.'], 422);
