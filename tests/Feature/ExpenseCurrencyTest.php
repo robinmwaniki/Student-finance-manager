@@ -46,6 +46,7 @@ class ExpenseCurrencyTest extends TestCase
         $wallet = $expense->wallet()->firstOrFail();
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame('-1300.00', $wallet->balance);
+        $this->assertSame('2026-11-19', $expense->exchange_rate_date->toDateString());
         $this->assertNotNull($expense->exchange_rate_updated_at);
         $this->assertSame('Frankfurter v2 blend · Central Bank of Kenya (CBK)', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
