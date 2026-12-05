@@ -152,6 +152,36 @@ class FinancialToolsTest extends TestCase
         });
     }
 
+
+    public function test_currency_converter_accepts_a_historical_observation_date(): void
+    {
+        Http::fake([
+            'api.frankfurter.dev/v2/rate/eur/usd/2025-01-15' => Http::response([
+                'date' => '2025-01-15',
+                'base' => 'EUR',
+                'quote' => 'USD',
+                'rate' => 1.02987654,
+            ], 200),
+        ]);
+        $user = User::create([
+            'fullname' => 'Historical FX User',
+            'email' => 'historical-fx-'.Str::uuid().'@example.test',
+            'password' => 'StrongPassword123',
+        ]);
+
+        $this->actingAs($user)->post(route('tools.currency'), [
+            'amount' => '10.00',
+            'from' => 'EUR',
+            'to' => 'USD',
+            'rate_date' => '2025-01-15',
+        ])->assertRedirect()->assertSessionHas('currency_result', function (array $result): bool {
+            return $result['updated_at'] === '2025-01-15'
+                && $result['converted'] === '10.30';
+        });
+
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/rate/eur/usd/2025-01-15'));
+    }
+
     public function test_financial_tools_page_and_calculator_routes_require_authentication(): void
     {
         $this->get(route('tools.index'))->assertRedirect(route('login'));
