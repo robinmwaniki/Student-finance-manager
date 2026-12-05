@@ -13,13 +13,21 @@ class ExpenseCurrencyTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_foreign_currency_expense_is_converted_to_kes_and_original_metadata_is_preserved(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+    }
+
+    public function test_foreign_currency_expense_uses_frankfurter_v2_and_preserves_decimal_snapshots(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19',
+                'base' => 'USD',
+                'quote' => 'KES',
+                'rate' => 130,
+                'providers' => [['key' => 'cbk', 'date' => '2026-11-19', 'rate' => 130]],
             ], 200),
         ]);
         $user = $this->makeUser();
@@ -27,6 +35,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
             'amount' => '10.00',
             'currency' => 'USD',
+            'transaction_date' => '2026-11-19',
         ]))->assertRedirect();
 
         $expense = $user->expenses()->firstOrFail();
@@ -38,9 +47,59 @@ class ExpenseCurrencyTest extends TestCase
         $wallet = $expense->wallet()->firstOrFail();
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame('-1300.00', $wallet->balance);
+        $this->assertSame('2026-11-19', $expense->exchange_rate_date->toDateString());
         $this->assertNotNull($expense->exchange_rate_updated_at);
-        $this->assertSame('open.er-api.com (Open Access)', $expense->exchange_rate_source);
+        $this->assertNotNull($expense->exchange_rate_retrieved_at);
+        $this->assertSame('Frankfurter v2 blend · Central Bank of Kenya (CBK)', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'open.er-api.com'));
+    }
+
+    public function test_foreign_currency_conversion_rounds_decimal_strings_without_float_arithmetic(): void
+    {
+        Http::fake([
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-12-04',
+                'base' => 'USD',
+                'quote' => 'KES',
+                'rate' => 130.123456789,
+                'providers' => [['key' => 'cbk', 'date' => '2026-12-04', 'rate' => 130.123456789]],
+            ], 200),
+        ]);
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
+            'amount' => '10.01',
+            'currency' => 'USD',
+            'transaction_date' => '2026-12-04',
+        ]))->assertRedirect();
+
+        $expense = $user->expenses()->firstOrFail();
+        $this->assertSame('1302.54', $expense->amount);
+        $this->assertSame('130.1234567890', $expense->exchange_rate);
+        $this->assertSame('10.01', $expense->original_amount);
+    }
+
+    public function test_converted_amount_overflow_is_rejected_without_creating_an_expense(): void
+    {
+        Http::fake([
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-12-04',
+                'base' => 'USD',
+                'quote' => 'KES',
+                'rate' => 130,
+                'providers' => [['key' => 'cbk', 'date' => '2026-12-04', 'rate' => 130]],
+            ], 200),
+        ]);
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
+            'amount' => '999999999999.99',
+            'currency' => 'USD',
+            'transaction_date' => '2026-12-04',
+        ]))->assertSessionHasErrors('amount');
+
+        $this->assertSame(0, $user->expenses()->count());
     }
 
     public function test_kes_expense_defaults_to_one_to_one_and_legacy_requests_remain_supported(): void
@@ -60,11 +119,18 @@ class ExpenseCurrencyTest extends TestCase
 
     public function test_stale_rate_requires_explicit_confirmation_before_expense_is_saved(): void
     {
-        Cache::put('public-fx:stale:USD', [
-            'rates' => ['KES' => 128.5],
-            'updated_at' => 'Thu, 12 Nov 2026 00:00:01 +0000',
+        $transactionDate = now(config('app.timezone'))->toDateString();
+        $cacheId = hash('sha256', implode('|', ['USD', 'KES', $transactionDate]));
+        Cache::put('public-fx:v2:stale:'.$cacheId, [
+            'rate' => '128.5000000000',
+            'updated_at' => $transactionDate,
+            'retrieved_at' => '2026-11-12T00:00:01+03:00',
+            'source' => 'Frankfurter v2 blend · Central Bank of Kenya (CBK)',
         ], now()->addDays(7));
-        Http::fake(['*' => Http::response([], 503)]);
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([], 503),
+            'open.er-api.com/*' => Http::response([], 503),
+        ]);
         $user = $this->makeUser();
         $payload = $this->expensePayload(['amount' => '5.00', 'currency' => 'USD']);
 
@@ -83,7 +149,10 @@ class ExpenseCurrencyTest extends TestCase
 
     public function test_provider_failure_without_cached_rate_does_not_create_foreign_currency_expense(): void
     {
-        Http::fake(['*' => Http::response([], 503)]);
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([], 503),
+            'open.er-api.com/*' => Http::response([], 503),
+        ]);
         $user = $this->makeUser();
 
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
@@ -102,7 +171,7 @@ class ExpenseCurrencyTest extends TestCase
             'amount' => '1300.00',
             'original_amount' => '10.00',
             'original_currency' => 'USD',
-            'exchange_rate' => 130,
+            'exchange_rate' => '130.0000000000',
             'converted_amount' => '1300.00',
             'transaction_date' => now()->toDateString(),
             'submission_token' => (string) Str::uuid(),
@@ -119,6 +188,8 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('KES', $expense->original_currency);
         $this->assertSame('1500.00', $expense->original_amount);
         $this->assertSame('1.0000000000', $expense->exchange_rate);
+        $this->assertSame(now(config('app.timezone'))->toDateString(), $expense->exchange_rate_date->toDateString());
+        $this->assertNotNull($expense->exchange_rate_retrieved_at);
     }
 
     public function test_expense_create_update_and_delete_reconcile_budget_threshold_notifications(): void

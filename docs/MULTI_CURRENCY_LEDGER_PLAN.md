@@ -146,3 +146,12 @@ The model guard complements—not replaces—the controller's database transacti
 ## Phase 0 source-level amount audit (issue #239)
 
 The source-level inventory, current KES denomination contract, wallet-affecting writer matrix, reporting consumer matrix, retry/ownership evidence, and blockers for Phase 2 are maintained in [`WALLET_AMOUNT_CONSUMER_AUDIT.md`](WALLET_AMOUNT_CONSUMER_AUDIT.md). The audit confirms that `income.amount`, normalized `expenses.amount`, and ordinary wallet transfers are KES-denominated today; non-KES wallets remain blocked. The audit also records two precision hardening tasks (expense FX conversion and import-preview aggregation) that must be completed before enabling multi-currency ledger writes. No schema or existing financial records are changed by the audit.
+
+
+## Reference-rate adapter (issue #243)
+
+The currency-conversion experience now uses Frankfurter v2 reference rates, including KES coverage from the Central Bank of Kenya provider. The current provider contract, observation/retrieval timestamps, cache policy, outage fallback, manual conversion boundary and decimal-string arithmetic are documented in CURRENCY_REFERENCE_RATES.md.
+
+This remains a display/conversion capability only. Expenses continue to post normalized KES amounts with immutable original amount/currency and rate metadata. KES-only wallet creation and same-currency transfer guards remain enforced. No historical transaction is recalculated when a new reference rate arrives.
+
+Issue #178 remains the hand-off for immutable multi-currency transaction snapshots, explicit wallet/base currency semantics, conversion transfers, and any later non-KES wallet support. Do not remove the KES guards as part of the rate-provider work.
