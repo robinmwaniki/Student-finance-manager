@@ -152,7 +152,6 @@ class FinancialToolsTest extends TestCase
         });
     }
 
-
     public function test_currency_converter_accepts_a_historical_observation_date(): void
     {
         Http::fake([
