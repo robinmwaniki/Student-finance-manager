@@ -60,6 +60,7 @@ class ExpenseController extends Controller
             'offline_owner_id' => ['sometimes', 'integer'],
             'wallet_id' => ['nullable', 'integer'],
             'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'accept_stale_rate' => ['sometimes', 'boolean'],
@@ -149,6 +150,7 @@ class ExpenseController extends Controller
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
             'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],

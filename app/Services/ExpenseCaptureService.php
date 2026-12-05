@@ -42,6 +42,7 @@ class ExpenseCaptureService
                 ['submission_token' => $draft->submission_token],
                 [
                     'category' => $data['category'],
+                    'description' => $data['description'] ?? null,
                     'amount' => $data['amount'],
                     'transaction_date' => $data['transaction_date'],
                     'tag' => $data['tag'] ?? null,

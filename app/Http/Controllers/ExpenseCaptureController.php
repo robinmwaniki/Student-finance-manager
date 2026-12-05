@@ -76,7 +76,7 @@ class ExpenseCaptureController extends Controller
         $product = $barcode->lookup($data['barcode']);
 
         if ($product === null) {
-            return back()->withErrors(['barcode' => 'No product match was found. Enter the expense manually instead.']);
+            return back()->withErrors(['barcode' => 'The product could not be found or the catalog is temporarily unavailable. Enter the expense manually instead.']);
         }
 
         $draft = $capture->createDraft(
@@ -84,14 +84,15 @@ class ExpenseCaptureController extends Controller
             'barcode',
             [
                 'merchant' => $product['name'],
-                'category' => 'Groceries',
-                'tag' => 'Barcode lookup',
+                'category' => $product['category'],
+                'tag' => filled($product['brand']) ? 'Brand: '.mb_substr($product['brand'], 0, 42) : 'Barcode lookup',
+                'reference' => $data['barcode'],
             ],
             hash('sha256', 'barcode|'.$data['barcode'].'|'.Str::uuid()),
         );
 
         return back()
-            ->with('success', 'Product found. Add the amount and date, then review the draft before saving.')
+            ->with('success', 'Product found. Review or edit its description and category, then enter the actual amount and date.')
             ->with('captured_draft_id', $draft->id);
     }
 
@@ -126,6 +127,7 @@ class ExpenseCaptureController extends Controller
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
             'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],

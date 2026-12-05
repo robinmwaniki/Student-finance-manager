@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\ExpenseCaptureWebhookCredential;
 use App\Models\User;
+use App\Services\BarcodeLookupService;
 use App\Services\MpesaSmsParser;
 use App\Services\VoiceExpenseParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -116,7 +119,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
     {
         Http::fake([
             'world.openfoodfacts.org/*' => Http::response([
-                'status' => 1,
+                'status' => 'success',
                 'product' => ['product_name' => 'Maize Flour', 'brands' => 'Example Brand'],
             ], 200),
         ]);
@@ -130,8 +133,76 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame('barcode', $draft->source);
         $this->assertSame('Maize Flour', $draft->merchant);
         $this->assertSame('Groceries', $draft->category);
+        $this->assertSame('Brand: Example Brand', $draft->tag);
+        $this->assertSame('1234567890123', $draft->source_reference);
         $this->assertNull($draft->amount);
         $this->assertSame(0, $user->expenses()->count());
+
+        $this->actingAs($user)->post(route('expense-capture.confirm', $draft), [
+            'lock_version' => 0,
+            'description' => 'Maize Flour - Example Brand',
+            'category' => 'Groceries',
+            'amount' => '245.00',
+            'transaction_date' => now()->toDateString(),
+            'tag' => 'Brand: Example Brand',
+        ])->assertRedirect(route('expenses.index'));
+
+        $this->assertDatabaseHas('expenses', [
+            'user_id' => $user->id,
+            'description' => 'Maize Flour - Example Brand',
+            'category' => 'Groceries',
+            'amount' => '245.00',
+        ]);
+    }
+
+    public function test_barcode_lookup_uses_the_v3_contract_and_caches_successful_results(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fake([
+            'world.openfoodfacts.org/api/v3/product/*' => Http::response([
+                'status' => 'success',
+                'product' => ['product_name' => 'Rice', 'brands' => 'Sample Foods'],
+            ], 200),
+        ]);
+
+        $service = app(BarcodeLookupService::class);
+        $first = $service->lookup('1234567890123');
+        $second = $service->lookup('1234567890123');
+
+        $this->assertSame($first, $second);
+        $this->assertSame(['name' => 'Rice', 'brand' => 'Sample Foods', 'category' => 'Groceries'], $first);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/api/v3/product/1234567890123')
+            && str_contains($request->header('User-Agent')[0] ?? '', 'StudentFinanceManager/1.0'));
+    }
+
+    public function test_barcode_lookup_handles_malformed_and_unavailable_provider_responses(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fakeSequence()
+            ->push(['status' => 'success', 'product' => 'invalid'], 200)
+            ->push(['error' => 'temporarily unavailable'], 503)
+            ->push(['error' => 'temporarily unavailable'], 503);
+
+        $service = app(BarcodeLookupService::class);
+
+        $this->assertNull($service->lookup('1234567890123'));
+        $this->assertNull($service->lookup('1234567890124'));
+    }
+
+    public function test_barcode_lookup_respects_the_shared_provider_rate_limit(): void
+    {
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        for ($attempt = 0; $attempt < 14; $attempt++) {
+            RateLimiter::hit('open-food-facts:product-read-limit', 60);
+        }
+        Http::fake();
+
+        $this->assertNull(app(BarcodeLookupService::class)->lookup('1234567890123'));
+        Http::assertNothingSent();
     }
 
     public function test_receipt_ocr_extracts_a_candidate_but_waits_for_user_confirmation(): void
@@ -166,7 +237,9 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
     public function test_barcode_no_match_returns_manual_entry_fallback(): void
     {
-        Http::fake(['*' => Http::response(['status' => 0], 200)]);
+        Cache::flush();
+        RateLimiter::clear('open-food-facts:product-read-limit');
+        Http::fake(['*' => Http::response(['status' => 'failure'], 200)]);
         $user = $this->makeUser();
 
         $this->actingAs($user)->post(route('expense-capture.barcode'), [
@@ -244,7 +317,9 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->actingAs($user)->get(route('expense-capture.index'))
             ->assertOk()
             ->assertSee('Browser speech recognition requires microphone permission')
-            ->assertSee('Nothing enters your expense ledger until you review and confirm');
+            ->assertSee('Nothing enters your expense ledger until you review and confirm')
+            ->assertSee('Scan with camera')
+            ->assertSee('Open Food Facts');
     }
 
     public function test_webhook_rotation_keeps_previous_credentials_valid_for_the_grace_period(): void

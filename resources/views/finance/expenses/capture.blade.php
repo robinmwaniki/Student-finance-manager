@@ -41,11 +41,13 @@
 
     <section class="card">
         <h2 class="section-heading">Barcode lookup</h2>
-        <form method="POST" action="{{ route('expense-capture.barcode') }}">@csrf
-            <div class="field"><label for="barcode">Product barcode (8–14 digits)</label><input id="barcode" name="barcode" inputmode="numeric" pattern="[0-9]{8,14}" maxlength="14" required></div>
-            <button class="btn" type="submit">Find product</button>
+        <form id="barcode-lookup-form" method="POST" action="{{ route('expense-capture.barcode') }}">@csrf
+            <div class="field"><label for="barcode">Product barcode (8–14 digits)</label><input id="barcode" name="barcode" inputmode="numeric" autocomplete="off" pattern="[0-9]{8,14}" maxlength="14" required></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-light" type="button" id="start-barcode-scan">Scan with camera</button><button class="btn" type="submit">Find product</button></div>
+            <video id="barcode-camera" playsinline muted hidden style="width:100%;max-height:220px;object-fit:cover;border-radius:9px;margin-top:10px"></video>
+            <p id="barcode-scan-status" class="muted" aria-live="polite" style="font-size:10px;margin-top:8px">Scan a product barcode or enter its digits manually. Camera access requires HTTPS and permission.</p>
         </form>
-        <p class="muted" style="font-size:10px;margin-top:10px">Uses the public Open Food Facts catalog. Product matches do not include a trusted purchase price; enter the amount during review.</p>
+        <p class="muted" style="font-size:10px;margin-top:10px">Product name and brand are editable suggestions only. Enter the actual amount and date yourself; catalog prices are never used. Data: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (ODbL).</p>
     </section>
 </div>
 
@@ -77,6 +79,7 @@
             <form method="POST" action="{{ route('expense-capture.confirm', $draft) }}" class="form-grid" style="margin-top:12px">
                 @csrf
                 <input type="hidden" name="lock_version" value="{{ $draft->lock_version }}">
+                <div class="field"><label>Description</label><input name="description" maxlength="150" value="{{ old('description', $draft->merchant) }}" placeholder="Product or merchant description"></div>
                 <div class="field"><label>Category</label><input name="category" maxlength="50" value="{{ old('category', $draft->category ?: 'General') }}" required></div>
                 <div class="field"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $draft->amount) }}" required></div>
                 <div class="field"><label>Transaction date</label><input name="transaction_date" type="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ old('transaction_date', $draft->transaction_date?->format('Y-m-d')) }}" required></div>
@@ -118,6 +121,78 @@
         recognition.onerror = () => { status.textContent = 'Microphone permission or speech recognition failed. Type the expense instead.'; };
         recognition.start();
     });
+})();
+</script>
+@endpush
+
+@push('scripts')
+<script>
+(() => {
+    const button = document.getElementById('start-barcode-scan');
+    const input = document.getElementById('barcode');
+    const video = document.getElementById('barcode-camera');
+    const status = document.getElementById('barcode-scan-status');
+    if (!button || !input || !video || !status) return;
+
+    let stream = null;
+    let animationFrame = null;
+    let detector = null;
+
+    const stopScanner = () => {
+        if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.srcObject = null;
+        video.hidden = true;
+        button.textContent = 'Scan with camera';
+    };
+
+    const scanFrame = async () => {
+        if (!stream || !detector) return;
+        try {
+            const codes = await detector.detect(video);
+            const match = codes.find(code => /^\d{8,14}$/.test(code.rawValue || ''));
+            if (match) {
+                input.value = match.rawValue;
+                stopScanner();
+                status.textContent = 'Barcode captured. Select Find product to look up its description.';
+                return;
+            }
+        } catch (error) {
+            stopScanner();
+            status.textContent = 'Camera scanning failed. Enter the barcode manually.';
+            return;
+        }
+        animationFrame = requestAnimationFrame(scanFrame);
+    };
+
+    button.addEventListener('click', async () => {
+        if (stream) {
+            stopScanner();
+            status.textContent = 'Camera stopped. You can enter the barcode manually.';
+            return;
+        }
+        if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+            status.textContent = 'Camera barcode scanning is not supported in this browser. Enter the digits manually.';
+            return;
+        }
+        try {
+            detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            video.srcObject = stream;
+            video.hidden = false;
+            await video.play();
+            button.textContent = 'Stop camera';
+            status.textContent = 'Point the camera at the barcode. The camera image stays in your browser; only the decoded digits are submitted.';
+            scanFrame();
+        } catch (error) {
+            stopScanner();
+            status.textContent = 'Camera permission or startup failed. Enter the barcode manually.';
+        }
+    });
+
+    window.addEventListener('pagehide', stopScanner, { once: true });
 })();
 </script>
 @endpush
