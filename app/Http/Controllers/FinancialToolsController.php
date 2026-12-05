@@ -57,7 +57,7 @@ class FinancialToolsController extends Controller
             'from' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'to' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'date' => ['nullable', 'date', 'before_or_equal:today'],
-            'manual_rate' => ['nullable', 'numeric', 'gt:0', 'decimal:0,10', 'max:999999999999.9999999999'],
+            'manual_rate' => ['nullable', 'numeric', 'gt:0', 'decimal:0,10', 'regex:/^\d{1,12}(?:\.\d{1,10})?$/'],
             'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
         $quote = null;
