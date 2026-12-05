@@ -150,8 +150,9 @@ class CurrencyRateService
 
     private function cacheQuote(string $freshKey, string $staleKey, array $data, ?string $date): void
     {
-        $freshMinutes = $date === null ? 60 : 43200;
-        $staleDays = $date === null ? 7 : 365;
+        $isLatestObservation = $date === null || $date === now(config('app.timezone'))->toDateString();
+        $freshMinutes = $isLatestObservation ? 60 : 43200;
+        $staleDays = $isLatestObservation ? 7 : 365;
 
         Cache::put($freshKey, $data, now()->addMinutes($freshMinutes));
         Cache::put($staleKey, $data, now()->addDays($staleDays));
