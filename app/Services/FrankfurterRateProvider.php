@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use InvalidArgumentException;
 use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
 use Throwable;
 
 class FrankfurterRateProvider
@@ -84,6 +84,7 @@ class FrankfurterRateProvider
         $source = $providerNames === []
             ? 'Frankfurter v2 blended reference rates'
             : 'Frankfurter v2 blend · '.implode(', ', $providerNames);
+        $source = mb_substr($source, 0, 100);
 
         return [
             'status' => 'success',
