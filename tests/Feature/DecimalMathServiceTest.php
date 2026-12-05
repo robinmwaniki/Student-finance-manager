@@ -26,6 +26,7 @@ class DecimalMathServiceTest extends TestCase
         $this->assertSame(1, $math->compare('129999999999998.70', '999999999999.99'));
         $this->assertSame(-1, $math->compare('0.99', '1.00'));
         $this->assertSame(0, $math->compare('100.0', '100.00'));
+        $this->assertSame(0, $math->compare('0.00', '0'));
     }
 
     public function test_fixed_precision_and_thousands_formatting_preserve_decimal_digits(): void
