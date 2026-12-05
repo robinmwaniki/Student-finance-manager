@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Expense extends Model
 {
     protected $fillable = [
-        'user_id', 'wallet_id', 'category_id', 'category', 'amount',
+        'user_id', 'wallet_id', 'category_id', 'category', 'description', 'amount',
         'transaction_date', 'tag', 'submission_token', 'original_amount',
         'original_currency', 'exchange_rate', 'converted_amount',
         'exchange_rate_updated_at', 'exchange_rate_source', 'base_currency',
