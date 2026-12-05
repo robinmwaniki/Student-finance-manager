@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ExpenseCaptureWebhookCredential;
 use App\Models\User;
+use App\Services\BarcodeLookupService;
 use App\Services\MpesaSmsParser;
 use App\Services\VoiceExpenseParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -165,7 +166,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
             ], 200),
         ]);
 
-        $service = app(\App\Services\BarcodeLookupService::class);
+        $service = app(BarcodeLookupService::class);
         $first = $service->lookup('1234567890123');
         $second = $service->lookup('1234567890123');
 
@@ -185,7 +186,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
             ->push(['error' => 'temporarily unavailable'], 503)
             ->push(['error' => 'temporarily unavailable'], 503);
 
-        $service = app(\App\Services\BarcodeLookupService::class);
+        $service = app(BarcodeLookupService::class);
 
         $this->assertNull($service->lookup('1234567890123'));
         $this->assertNull($service->lookup('1234567890124'));
@@ -200,7 +201,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
         }
         Http::fake();
 
-        $this->assertNull(app(\App\Services\BarcodeLookupService::class)->lookup('1234567890123'));
+        $this->assertNull(app(BarcodeLookupService::class)->lookup('1234567890123'));
         Http::assertNothingSent();
     }
 
