@@ -47,17 +47,17 @@ class FrankfurterRateProvider
             return ['status' => 'unavailable'];
         }
 
-        if (! is_array($payload)
+        if (!is_array($payload)
             || strtoupper((string) ($payload['base'] ?? '')) !== $base
             || strtoupper((string) ($payload['quote'] ?? '')) !== $quote
-            || ! is_string($payload['date'] ?? null)
-            || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $payload['date'])) {
+            || !is_string($payload['date'] ?? null)
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $payload['date'])) {
             return ['status' => 'unavailable'];
         }
 
         // Read the JSON number token directly from the response body. Decoding
         // a JSON decimal to a PHP float first would lose exact decimal digits.
-        if (! preg_match('/^\s*\{\s*"date"\s*:\s*"[^"]+"\s*,\s*"base"\s*:\s*"[^"]+"\s*,\s*"quote"\s*:\s*"[^"]+"\s*,\s*"rate"\s*:\s*(\d+(?:\.\d+)?)/s', $response->body(), $matches)) {
+        if (!preg_match('/^\s*\{\s*"date"\s*:\s*"[^"]+"\s*,\s*"base"\s*:\s*"[^"]+"\s*,\s*"quote"\s*:\s*"[^"]+"\s*,\s*"rate"\s*:\s*(\d+(?:\.\d+)?)/s', $response->body(), $matches)) {
             return ['status' => 'unavailable'];
         }
 
@@ -73,7 +73,7 @@ class FrankfurterRateProvider
 
         $providerNames = collect($payload['providers'] ?? [])
             ->filter(fn ($provider): bool => is_array($provider)
-                && ! ($provider['excluded'] ?? false)
+                && !($provider['excluded'] ?? false)
                 && filled($provider['key'] ?? null))
             ->pluck('key')
             ->unique()
