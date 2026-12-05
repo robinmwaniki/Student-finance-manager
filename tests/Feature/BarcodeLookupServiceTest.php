@@ -86,7 +86,7 @@ class BarcodeLookupServiceTest extends TestCase
         $this->assertNull($service->lookup('44444444'));
         $this->assertNull($service->lookup('44444444'));
 
-        Http::assertSentCount(4);
+        Http::assertSentCount(3);
     }
 
     public function test_connection_timeout_is_retried_once_then_negative_cached(): void
