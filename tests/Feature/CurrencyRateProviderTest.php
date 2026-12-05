@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\CurrencyRateService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -180,6 +181,20 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertSame('2026-11-30T10:00:00+03:00', $quote['retrieved_at']);
         $this->assertTrue($quote['stale']);
         $this->assertNull(app(CurrencyRateService::class)->quote('EUR', 'USD'));
+    }
+
+
+    public function test_provider_connection_timeout_falls_back_safely_without_throwing(): void
+    {
+        Http::fake(function (ClientRequest $request) {
+            if (str_contains($request->url(), 'api.frankfurter.dev')) {
+                throw new ConnectionException('Connection timed out');
+            }
+
+            return Http::response([], 503);
+        });
+
+        $this->assertNull(app(CurrencyRateService::class)->quote('USD', 'EUR'));
     }
 
     public function test_historical_request_does_not_fall_back_to_a_latest_only_provider(): void
