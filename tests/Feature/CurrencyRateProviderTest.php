@@ -98,7 +98,6 @@ class CurrencyRateProviderTest extends TestCase
         Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'date=2026-12-01'));
     }
 
-
     public function test_malformed_frankfurter_payload_does_not_use_a_nested_provider_rate_as_the_blended_rate(): void
     {
         Http::fake([
@@ -183,7 +182,6 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertNull(app(CurrencyRateService::class)->quote('EUR', 'USD'));
     }
 
-
     public function test_provider_connection_timeout_falls_back_safely_without_throwing(): void
     {
         Http::fake(function (ClientRequest $request) {
@@ -196,7 +194,6 @@ class CurrencyRateProviderTest extends TestCase
 
         $this->assertNull(app(CurrencyRateService::class)->quote('USD', 'EUR'));
     }
-
 
     public function test_today_expense_fallback_with_an_older_observation_requires_acceptance_even_when_cached(): void
     {
