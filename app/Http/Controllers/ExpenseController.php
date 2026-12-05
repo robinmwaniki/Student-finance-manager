@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 class ExpenseController extends Controller
 {
-    public function index(Request $request, CurrencyRateService $currencies, TransactionTaxonomyService $taxonomy): View
+    public function index(Request $request, CurrencyRateService $currencies, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
@@ -40,12 +40,24 @@ class ExpenseController extends Controller
             $page,
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()],
         );
-        $total = $summary->total;
+        $total = (string) $summary->total;
+        $totalDisplay = $decimal->formatThousands($total, 2);
+
+        foreach ($records->getCollection() as $record) {
+            $record->amount_display = $decimal->formatThousands((string) $record->amount, 2);
+            $record->original_amount_display = $record->original_amount !== null
+                ? $decimal->formatThousands((string) $record->original_amount, 2)
+                : null;
+            $record->exchange_rate_display = $record->exchange_rate !== null
+                ? $decimal->formatThousands((string) $record->exchange_rate, 6)
+                : null;
+        }
 
         return view('finance.expenses.index', [
             'records' => $records,
             'month' => $month,
             'total' => $total,
+            'totalDisplay' => $totalDisplay,
             'submissionToken' => (string) Str::uuid(),
             'currencies' => $currencies->currencies(),
             'wallets' => $request->user()->wallets()->orderByDesc('is_default')->orderBy('name')->get(),
