@@ -99,6 +99,19 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertSame('0.900000', $quote['rate_decimal']);
     }
 
+
+    public function test_malformed_provider_payload_and_connection_timeout_return_unavailable(): void
+    {
+        Http::fakeSequence()
+            ->push(['date' => 'not-a-date', 'base' => 'USD', 'quote' => 'EUR', 'rate' => 'not-numeric'], 200)
+            ->whenEmpty(fn () => throw new ConnectionException('Connection timed out'));
+
+        $service = app(CurrencyRateService::class);
+
+        $this->assertNull($service->quote('USD', 'EUR'));
+        $this->assertNull($service->quote('USD', 'GBP'));
+    }
+
     public function test_invalid_date_and_currency_are_rejected_without_requests(): void
     {
         Http::fake();
