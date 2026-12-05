@@ -107,7 +107,7 @@ class ExpenseController extends Controller
         $originalCurrency = $data['currency'] ?? 'KES';
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
-        $quote = $currencies->quote($originalCurrency, 'KES');
+        $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
         if ($quote === null) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'An exchange rate is not available. Choose KES or try again later.'], 422);
@@ -183,7 +183,7 @@ class ExpenseController extends Controller
         $data['original_currency'] = 'KES';
         $data['exchange_rate'] = 1;
         $data['converted_amount'] = $data['amount'];
-        $data['exchange_rate_date'] = now(config('app.timezone'))->toDateString();
+        $data['exchange_rate_date'] = $data['transaction_date'];
         $data['exchange_rate_updated_at'] = now(config('app.timezone'));
         $data['exchange_rate_source'] = 'Same currency';
         $data['base_currency'] = 'KES';
