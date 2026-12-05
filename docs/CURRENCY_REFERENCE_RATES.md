@@ -23,6 +23,7 @@ The application requests the exact base/quote pair. A 404/422 unsupported pair i
 
 - Rates are indicative middle/reference rates, not executable FX quotes, cash/banknote rates, bank card rates, M-Pesa buy/sell prices or guaranteed settlement amounts.
 - Sources publish once or a few times per day; Frankfurter's blended feed updates as provider observations arrive. A rate can differ from a bank or payment provider's offered price.
+- Foreign-currency expenses request the reference rate for the expense's transaction date, not today's live rate. The converter can also request an optional historical date.
 - Every quote stores its exact base and quote, decimal rate string, provider observation date, retrieval timestamp and source label.
 - The UI displays observation date separately from retrieval time and labels provider values as reference rates.
 - Historical requests are cached by base, quote and requested date. Latest quotes are cached separately by base and quote. The fallback provider is latest-only and is never used to answer a historical request.
