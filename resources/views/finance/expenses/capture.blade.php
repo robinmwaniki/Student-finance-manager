@@ -79,6 +79,7 @@
             <form method="POST" action="{{ route('expense-capture.confirm', $draft) }}" class="form-grid" style="margin-top:12px">
                 @csrf
                 <input type="hidden" name="lock_version" value="{{ $draft->lock_version }}">
+                <div class="field"><label>Description</label><input name="description" maxlength="150" value="{{ old('description', $draft->merchant) }}" placeholder="Product or merchant description"></div>
                 <div class="field"><label>Category</label><input name="category" maxlength="50" value="{{ old('category', $draft->category ?: 'General') }}" required></div>
                 <div class="field"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', $draft->amount) }}" required></div>
                 <div class="field"><label>Transaction date</label><input name="transaction_date" type="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ old('transaction_date', $draft->transaction_date?->format('Y-m-d')) }}" required></div>
