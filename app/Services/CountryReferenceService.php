@@ -54,7 +54,8 @@ class CountryReferenceService
                 $currencies = array_values(array_filter(
                     is_array($row['currencies'] ?? null) ? $row['currencies'] : [],
                     fn ($currency): bool => is_array($currency)
-                        && preg_match('/^[A-Z]{3}$/', (string) ($currency['code'] ?? '')),
+                        && preg_match('/^[A-Z]{3}$/', (string) ($currency['code'] ?? ''))
+                        && is_string($currency['name'] ?? null),
                 ));
 
                 $countries[] = [
@@ -95,10 +96,11 @@ class CountryReferenceService
             return [
                 'available' => false,
                 'countries' => [],
-                'source' => 'countries.dev',
+                'countries' => config('country_reference_fallback', []),
+                'source' => 'Bundled ISO reference fallback (Kenya remains the default)',
                 'fetched_at' => now('UTC')->toIso8601String(),
                 'stale' => false,
-                'message' => 'Country reference data is temporarily unavailable.',
+                'message' => 'Live country metadata is unavailable; showing the bundled reference subset.',
             ];
         }
     }
