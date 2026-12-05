@@ -119,6 +119,7 @@ class CurrencyRateProviderTest extends TestCase
             'api.frankfurter.dev/*' => Http::response([], 503),
             'open.er-api.com/*' => Http::response([
                 'result' => 'success',
+                'base_code' => 'USD',
                 'time_last_update_utc' => 'Thu, 03 Dec 2026 00:00:00 +0000',
                 'rates' => ['KES' => 129.5, 'USD' => 1],
             ], 200),
