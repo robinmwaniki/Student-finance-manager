@@ -136,6 +136,22 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame('1234567890123', $draft->source_reference);
         $this->assertNull($draft->amount);
         $this->assertSame(0, $user->expenses()->count());
+
+        $this->actingAs($user)->post(route('expense-capture.confirm', $draft), [
+            'lock_version' => 0,
+            'description' => 'Maize Flour - Example Brand',
+            'category' => 'Groceries',
+            'amount' => '245.00',
+            'transaction_date' => now()->toDateString(),
+            'tag' => 'Brand: Example Brand',
+        ])->assertRedirect(route('expenses.index'));
+
+        $this->assertDatabaseHas('expenses', [
+            'user_id' => $user->id,
+            'description' => 'Maize Flour - Example Brand',
+            'category' => 'Groceries',
+            'amount' => '245.00',
+        ]);
     }
 
 
