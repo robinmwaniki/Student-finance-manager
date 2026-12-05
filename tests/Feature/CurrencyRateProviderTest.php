@@ -100,7 +100,6 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertSame('0.900000', $quote['rate_decimal']);
     }
 
-
     public function test_malformed_provider_payload_and_connection_timeout_return_unavailable(): void
     {
         Http::fakeSequence()
