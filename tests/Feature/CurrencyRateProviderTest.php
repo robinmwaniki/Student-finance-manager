@@ -200,7 +200,7 @@ class CurrencyRateProviderTest extends TestCase
 
     public function test_today_expense_fallback_with_an_older_observation_requires_acceptance_even_when_cached(): void
     {
-        $previousObservation = now(config('app.timezone'))->subDay()->startOfDay();
+        $previousObservation = now('UTC')->subDay()->startOfDay();
         $today = now(config('app.timezone'))->toDateString();
         Http::fake([
             'api.frankfurter.dev/*' => Http::response([], 503),
