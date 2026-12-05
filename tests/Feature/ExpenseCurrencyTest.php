@@ -49,6 +49,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('-1300.00', $wallet->balance);
         $this->assertSame('2026-11-19', $expense->exchange_rate_date->toDateString());
         $this->assertNotNull($expense->exchange_rate_updated_at);
+        $this->assertNotNull($expense->exchange_rate_retrieved_at);
         $this->assertSame('Frankfurter v2 blend · Central Bank of Kenya (CBK)', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
         Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'open.er-api.com'));
