@@ -74,7 +74,7 @@ class ExpenseController extends Controller
             'wallet_id' => ['nullable', 'integer'],
             'category' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:150'],
-            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999.99'],
             'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'accept_stale_rate' => ['sometimes', 'boolean'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
