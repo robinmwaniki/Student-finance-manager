@@ -57,7 +57,7 @@ class FrankfurterRateProvider
 
         // Read the JSON number token directly from the response body. Decoding
         // a JSON decimal to a PHP float first would lose exact decimal digits.
-        if (! preg_match('/"rate"\s*:\s*(\d+(?:\.\d+)?)/', $response->body(), $matches)) {
+        if (! preg_match('/^\s*\{\s*"date"\s*:\s*"[^"]+"\s*,\s*"base"\s*:\s*"[^"]+"\s*,\s*"quote"\s*:\s*"[^"]+"\s*,\s*"rate"\s*:\s*(\d+(?:\.\d+)?)/s', $response->body(), $matches)) {
             return ['status' => 'unavailable'];
         }
 
