@@ -16,10 +16,8 @@ class ExpenseCurrencyTest extends TestCase
     public function test_foreign_currency_expense_is_converted_to_kes_and_original_metadata_is_preserved(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19', 'base' => 'USD', 'quote' => 'KES', 'rate' => 130,
             ], 200),
         ]);
         $user = $this->makeUser();
@@ -39,7 +37,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame('-1300.00', $wallet->balance);
         $this->assertNotNull($expense->exchange_rate_updated_at);
-        $this->assertSame('open.er-api.com (Open Access)', $expense->exchange_rate_source);
+        $this->assertSame('Frankfurter v2 — Central Bank of Kenya indicative reference rates', $expense->exchange_rate_source);
         $this->assertEquals(1300, $user->expenses()->sum('amount'));
     }
 
@@ -60,10 +58,11 @@ class ExpenseCurrencyTest extends TestCase
 
     public function test_stale_rate_requires_explicit_confirmation_before_expense_is_saved(): void
     {
-        Cache::put('public-fx:stale:USD', [
-            'rates' => ['KES' => 128.5],
-            'updated_at' => 'Thu, 12 Nov 2026 00:00:01 +0000',
-        ], now()->addDays(7));
+        Cache::put('public-fx:v2:stale:USD:KES:latest', [
+            'from' => 'USD', 'to' => 'KES', 'rate' => 128.5, 'rate_decimal' => '128.5',
+            'updated_at' => '2026-11-12', 'retrieved_at' => '2026-11-12T00:00:01+00:00',
+            'source' => 'Frankfurter v2 — Central Bank of Kenya indicative reference rates',
+        ], now()->addDays(30));
         Http::fake(['*' => Http::response([], 503)]);
         $user = $this->makeUser();
         $payload = $this->expensePayload(['amount' => '5.00', 'currency' => 'USD']);

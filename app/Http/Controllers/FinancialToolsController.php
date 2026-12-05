@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\BillSplitService;
 use App\Services\CurrencyRateService;
+use App\Services\DecimalArithmetic;
 use App\Services\LoanCalculatorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -56,8 +57,9 @@ class FinancialToolsController extends Controller
             'from' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'to' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'accept_stale_rate' => ['sometimes', 'boolean'],
+            'rate_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ]);
-        $quote = $currencies->quote($data['from'], $data['to']);
+        $quote = $currencies->quote($data['from'], $data['to'], $data['rate_date'] ?? null);
 
         if ($quote === null) {
             return back()->withErrors(['currency' => 'An exchange rate is not available. Try again later or use a different currency pair.'])->withInput();
@@ -70,8 +72,8 @@ class FinancialToolsController extends Controller
 
         return back()->with('currency_result', [
             ...$quote,
-            'amount' => (float) $data['amount'],
-            'converted' => round((float) $data['amount'] * $quote['rate'], 2),
+            'amount' => (string) $data['amount'],
+            'converted' => DecimalArithmetic::multiplyToScale((string) $data['amount'], $quote['rate_decimal'], 2),
         ])->withInput();
     }
 
@@ -80,8 +82,9 @@ class FinancialToolsController extends Controller
         $data = $request->validate([
             'from' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'to' => ['required', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
+            'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ]);
-        $quote = $currencies->quote($data['from'], $data['to']);
+        $quote = $currencies->quote($data['from'], $data['to'], $data['date'] ?? null);
 
         return response()->json($quote ?? ['message' => 'Rate unavailable.'], $quote === null ? 503 : 200);
     }

@@ -57,6 +57,7 @@
             <div class="field"><label>Amount</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount', 100) }}" required></div>
             <div class="field"><label>From</label><select name="from">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected(old('from','USD') === $currency)>{{ $currency }}</option>@endforeach</select></div>
             <div class="field"><label>To</label><select name="to">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected(old('to','KES') === $currency)>{{ $currency }}</option>@endforeach</select></div>
+            <div class="field"><label>Reference date (optional)</label><input name="rate_date" type="date" max="{{ now('UTC')->toDateString() }}" value="{{ old('rate_date') }}"><small class="muted">Leave blank for the latest available observation.</small></div>
             @if(session('stale_quote'))
                 <label style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1"><span>Accept the cached rate shown below even though it may be outdated.</span></label>
                 <p class="muted" style="font-size:10px">Cached rate: 1 {{ session('stale_quote.from') }} = {{ number_format(session('stale_quote.rate'),6) }} {{ session('stale_quote.to') }} · {{ session('stale_quote.updated_at') }}</p>
@@ -67,8 +68,8 @@
             @php($conversion = session('currency_result'))
             <div style="border-top:1px solid #e8edf4;margin-top:16px;padding-top:14px">
                 <div class="eyebrow">Converted amount</div>
-                <div class="stat-value">{{ $conversion['to'] }} {{ number_format($conversion['converted'],2) }}</div>
-                <p class="muted" style="font-size:10px;line-height:1.7">Rate: 1 {{ $conversion['from'] }} = {{ number_format($conversion['rate'],8) }} {{ $conversion['to'] }}<br>Updated: {{ $conversion['updated_at'] }}<br>Source: {{ $conversion['source'] }}</p>
+                <div class="stat-value">{{ $conversion['to'] }} {{ $conversion['converted'] }}</div>
+                <p class="muted" style="font-size:10px;line-height:1.7">Rate: 1 {{ $conversion['from'] }} = {{ number_format($conversion['rate'],8) }} {{ $conversion['to'] }}<br>Observation date: {{ $conversion['updated_at'] }}<br>Retrieved: {{ $conversion['retrieved_at'] }}<br>Source: {{ $conversion['source'] }}</p>
                 @if($conversion['stale'])<p style="color:#9a5b0a;font-size:10px">Warning: this result uses a cached stale rate.</p>@endif
             </div>
         @endif
