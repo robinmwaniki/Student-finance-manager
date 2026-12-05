@@ -49,7 +49,7 @@ class CurrencyRateService
         $staleKey = 'public-fx:v2:stale:'.$pair;
         $fresh = Cache::get($freshKey);
 
-        if (is_array($fresh) && is_numeric($fresh['rate_decimal'] ?? null) && (float) $fresh['rate_decimal'] > 0) {
+        if (is_array($fresh) && is_string($fresh['rate_decimal'] ?? null) && DecimalArithmetic::compare($fresh['rate_decimal'], '0') > 0) {
             return [...$fresh, 'stale' => false];
         }
 
@@ -75,7 +75,7 @@ class CurrencyRateService
                     && is_string($payload['date'] ?? null)
                     && $this->isValidDate($payload['date'])
                     && $rateDecimal !== null
-                    && (float) $rateDecimal > 0) {
+                    && DecimalArithmetic::compare($rateDecimal, '0') > 0) {
                     $data = [
                         'from' => $from,
                         'to' => $to,
@@ -98,7 +98,7 @@ class CurrencyRateService
         }
 
         $stale = Cache::get($staleKey);
-        if (is_array($stale) && is_numeric($stale['rate_decimal'] ?? null) && (float) $stale['rate_decimal'] > 0) {
+        if (is_array($stale) && is_string($stale['rate_decimal'] ?? null) && DecimalArithmetic::compare($stale['rate_decimal'], '0') > 0) {
             return [...$stale, 'stale' => true];
         }
 
