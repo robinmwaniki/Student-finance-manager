@@ -53,10 +53,8 @@ class FinancialToolsTest extends TestCase
     public function test_currency_rates_are_cached_and_include_provider_timestamp(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130.5, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19', 'base' => 'USD', 'quote' => 'KES', 'rate' => 130.5,
             ], 200),
         ]);
 
@@ -132,10 +130,8 @@ class FinancialToolsTest extends TestCase
     public function test_currency_converter_route_returns_amount_and_rate_provenance(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19', 'base' => 'USD', 'quote' => 'KES', 'rate' => 130,
             ], 200),
         ]);
         $user = User::create([
