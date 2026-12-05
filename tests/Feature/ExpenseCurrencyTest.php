@@ -183,6 +183,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame('KES', $expense->original_currency);
         $this->assertSame('1500.00', $expense->original_amount);
         $this->assertSame('1.0000000000', $expense->exchange_rate);
+        $this->assertSame(now(config('app.timezone'))->toDateString(), $expense->exchange_rate_date->toDateString());
     }
 
     public function test_expense_create_update_and_delete_reconcile_budget_threshold_notifications(): void
