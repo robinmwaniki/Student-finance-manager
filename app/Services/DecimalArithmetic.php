@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
 use InvalidArgumentException;
 
@@ -39,7 +39,7 @@ class DecimalArithmetic
 
     private static function isDecimal(string $value): bool
     {
-        return preg_match('/^\\d+(?:\\.\\d+)?$/', $value) === 1;
+        return preg_match('/^\d+(?:\.\d+)?$/', $value) === 1;
     }
 
     private static function parts(string $value): array
