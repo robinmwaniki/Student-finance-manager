@@ -48,7 +48,7 @@ class ExpenseCaptureService
                     'original_currency' => 'KES',
                     'exchange_rate' => '1.0000000000',
                     'converted_amount' => $data['amount'],
-                    'exchange_rate_date' => now(config('app.timezone'))->toDateString(),
+                    'exchange_rate_date' => $data['transaction_date'],
                     'exchange_rate_updated_at' => now(config('app.timezone')),
                     'exchange_rate_source' => 'Same currency',
                     'base_currency' => 'KES',
