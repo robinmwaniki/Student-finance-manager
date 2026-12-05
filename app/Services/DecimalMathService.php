@@ -48,8 +48,8 @@ class DecimalMathService
         [$rightDigits, $rightScale] = $this->parts($right);
         $scale = max($leftScale, $rightScale);
 
-        $leftDigits .= str_repeat('0', $scale - $leftScale);
-        $rightDigits .= str_repeat('0', $scale - $rightScale);
+        $leftDigits = ltrim($leftDigits.str_repeat('0', $scale - $leftScale), '0') ?: '0';
+        $rightDigits = ltrim($rightDigits.str_repeat('0', $scale - $rightScale), '0') ?: '0';
 
         if (strlen($leftDigits) !== strlen($rightDigits)) {
             return strlen($leftDigits) <=> strlen($rightDigits);
