@@ -42,7 +42,7 @@ class BarcodeLookupService
                 ])
                 ->timeout(5)
                 ->connectTimeout(2)
-                ->retry(1, 250, fn ($exception): bool => $exception !== null, throw: false)
+                ->retry(2, 250, function ($exception, $request, $response): bool {\n                    return $exception !== null || ($response !== null && ($response->status() === 429 || $response->serverError()));\n                }, throw: false)
                 ->get('https://world.openfoodfacts.org/api/v3/product/'.rawurlencode($barcode), [
                     'fields' => 'product_name,brands,categories_tags',
                 ]);
