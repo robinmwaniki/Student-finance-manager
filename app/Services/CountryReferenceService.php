@@ -94,8 +94,7 @@ class CountryReferenceService
             }
 
             return [
-                'available' => false,
-                'countries' => [],
+                'available' => true,
                 'countries' => config('country_reference_fallback', []),
                 'source' => 'Bundled ISO reference fallback (Kenya remains the default)',
                 'fetched_at' => now('UTC')->toIso8601String(),
