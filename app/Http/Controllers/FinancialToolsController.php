@@ -71,7 +71,7 @@ class FinancialToolsController extends Controller
         return back()->with('currency_result', [
             ...$quote,
             'amount' => (float) $data['amount'],
-            'converted' => round((float) $data['amount'] * $quote['rate'], 2),
+            'converted' => DecimalArithmetic::multiplyToScale((string) $data['amount'], $quote['rate_decimal'], 2),
         ])->withInput();
     }
 
