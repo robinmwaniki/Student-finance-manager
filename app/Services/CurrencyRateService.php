@@ -70,16 +70,18 @@ class CurrencyRateService
         }
 
         if ($providerResult['status'] === 'success') {
+            $requiresAcceptance = $date !== null && $providerResult['date'] < $date;
             $data = [
                 'rate' => $providerResult['rate'],
                 'updated_at' => $providerResult['date'],
                 'retrieved_at' => $retrievedAt,
                 'source' => $providerResult['source'],
+                'requires_acceptance' => $requiresAcceptance,
             ];
 
             $this->cacheQuote($freshKey, $staleKey, $data, $date);
 
-            return [...$data, 'from' => $from, 'to' => $to, 'stale' => false];
+            return [...$data, 'from' => $from, 'to' => $to, 'stale' => $requiresAcceptance];
         }
 
         // The fallback provider offers current rates only. Historical requests
