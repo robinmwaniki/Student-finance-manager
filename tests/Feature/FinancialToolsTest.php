@@ -156,7 +156,7 @@ class FinancialToolsTest extends TestCase
     public function test_currency_converter_accepts_a_historical_observation_date(): void
     {
         Http::fake([
-            'api.frankfurter.dev/v2/rate/eur/usd/2025-01-15' => Http::response([
+            'api.frankfurter.dev/v2/rate/eur/usd*' => Http::response([
                 'date' => '2025-01-15',
                 'base' => 'EUR',
                 'quote' => 'USD',
@@ -179,7 +179,7 @@ class FinancialToolsTest extends TestCase
                 && $result['converted'] === '10.30';
         });
 
-        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/rate/eur/usd/2025-01-15'));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/rate/eur/usd') && str_contains($request->url(), 'date=2025-01-15'));
     }
 
     public function test_financial_tools_page_and_calculator_routes_require_authentication(): void
