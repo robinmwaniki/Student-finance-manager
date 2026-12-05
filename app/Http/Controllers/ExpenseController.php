@@ -127,7 +127,7 @@ class ExpenseController extends Controller
         $data['amount'] = $convertedAmount;
         $data['original_amount'] = $originalAmount;
         $data['original_currency'] = $originalCurrency;
-        $data['exchange_rate'] = $quote['rate'];
+        $data['exchange_rate'] = $quote['rate_decimal'];
         $data['converted_amount'] = $convertedAmount;
         $data['exchange_rate_updated_at'] = $quote['updated_at'];
         $data['exchange_rate_source'] = $quote['source'];
