@@ -70,7 +70,7 @@ class OfflineTransactionSyncTest extends TestCase
 
         $unavailableRates = new class extends CurrencyRateService
         {
-            public function quote(string $from, string $to): ?array
+            public function quote(string $from, string $to, ?string $date = null): ?array
             {
                 return null;
             }
