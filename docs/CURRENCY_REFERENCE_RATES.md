@@ -27,7 +27,7 @@ The application requests the exact base/quote pair. A 404/422 unsupported pair i
 - Every quote stores its exact base and quote, decimal rate string, provider observation date, retrieval timestamp and source label.
 - The UI displays observation date separately from retrieval time and labels provider values as reference rates.
 - Historical requests are cached by base, quote and requested date. Latest quotes are cached separately by base and quote. The fallback provider is latest-only and is never used to answer a historical request.
-- Successful quotes are cached for one hour (latest) or 30 days (historical); stale fallback snapshots are retained for seven days (latest) or one year (historical). A stale quote is not silently accepted when saving an expense; the user must explicitly accept it.
+- Successful latest and current-day quotes are cached for one hour; older historical quotes are cached for 30 days. Stale fallback snapshots are retained for seven days (latest/current day) or one year (older historical dates). A stale quote is not silently accepted when saving an expense; the user must explicitly accept it.
 - If both public providers are unavailable and no exact stale quote exists, expense creation is blocked for that foreign-currency amount. Users can still enter KES expenses. The standalone converter also supports an explicitly user-entered manual rate, labelled as unverified.
 
 ## Decimal and ledger safety
