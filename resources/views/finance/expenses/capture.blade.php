@@ -151,7 +151,7 @@
         if (!stream || !detector) return;
         try {
             const codes = await detector.detect(video);
-            const match = codes.find(code => /^\\d{8,14}$/.test(code.rawValue || ''));
+            const match = codes.find(code => /^\d{8,14}$/.test(code.rawValue || ''));
             if (match) {
                 input.value = match.rawValue;
                 stopScanner();
