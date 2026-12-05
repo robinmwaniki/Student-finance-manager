@@ -53,10 +53,8 @@ class FinancialToolsTest extends TestCase
     public function test_currency_rates_are_cached_and_include_provider_timestamp(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130.5, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19', 'base' => 'USD', 'quote' => 'KES', 'rate' => 130.5,
             ], 200),
         ]);
 
@@ -64,7 +62,7 @@ class FinancialToolsTest extends TestCase
 
         $this->assertEquals(130.5, $quote['rate']);
         $this->assertFalse($quote['stale']);
-        $this->assertStringContainsString('19 Nov 2026', $quote['updated_at']);
+        $this->assertSame('2026-11-19', $quote['updated_at']);
         Http::assertSentCount(1);
 
         app(CurrencyRateService::class)->quote('USD', 'KES');
@@ -73,10 +71,11 @@ class FinancialToolsTest extends TestCase
 
     public function test_currency_service_uses_explicitly_stale_cache_when_provider_fails(): void
     {
-        Cache::put('public-fx:stale:USD', [
-            'rates' => ['KES' => 129.25],
-            'updated_at' => 'Thu, 12 Nov 2026 00:00:01 +0000',
-        ], now()->addDays(7));
+        Cache::put('public-fx:v2:stale:USD:KES:latest', [
+            'from' => 'USD', 'to' => 'KES', 'rate' => 129.25, 'rate_decimal' => '129.25',
+            'updated_at' => '2026-11-12', 'retrieved_at' => '2026-11-12T00:00:01+00:00',
+            'source' => 'Frankfurter v2 — Central Bank of Kenya indicative reference rates',
+        ], now()->addDays(30));
         Http::fake(['*' => Http::response([], 503)]);
 
         $quote = app(CurrencyRateService::class)->quote('USD', 'KES');
@@ -132,10 +131,8 @@ class FinancialToolsTest extends TestCase
     public function test_currency_converter_route_returns_amount_and_rate_provenance(): void
     {
         Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'time_last_update_utc' => 'Thu, 19 Nov 2026 00:00:01 +0000',
-                'rates' => ['KES' => 130, 'USD' => 1],
+            'api.frankfurter.dev/v2/rate/usd/kes*' => Http::response([
+                'date' => '2026-11-19', 'base' => 'USD', 'quote' => 'KES', 'rate' => 130,
             ], 200),
         ]);
         $user = User::create([
@@ -149,10 +146,39 @@ class FinancialToolsTest extends TestCase
             'from' => 'USD',
             'to' => 'KES',
         ])->assertRedirect()->assertSessionHas('currency_result', function (array $result): bool {
-            return $result['converted'] === 325.0
+            return $result['converted'] === '325.00'
                 && $result['rate'] === 130.0
-                && $result['source'] === 'open.er-api.com (Open Access)';
+                && $result['source'] === 'Frankfurter v2 — Central Bank of Kenya indicative reference rates';
         });
+    }
+
+    public function test_currency_converter_accepts_a_historical_observation_date(): void
+    {
+        Http::fake([
+            'api.frankfurter.dev/v2/rate/eur/usd*' => Http::response([
+                'date' => '2025-01-15',
+                'base' => 'EUR',
+                'quote' => 'USD',
+                'rate' => 1.02987654,
+            ], 200),
+        ]);
+        $user = User::create([
+            'fullname' => 'Historical FX User',
+            'email' => 'historical-fx-'.Str::uuid().'@example.test',
+            'password' => 'StrongPassword123',
+        ]);
+
+        $this->actingAs($user)->post(route('tools.currency'), [
+            'amount' => '10.00',
+            'from' => 'EUR',
+            'to' => 'USD',
+            'rate_date' => '2025-01-15',
+        ])->assertRedirect()->assertSessionHas('currency_result', function (array $result): bool {
+            return $result['updated_at'] === '2025-01-15'
+                && $result['converted'] === '10.30';
+        });
+
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/rate/eur/usd') && str_contains($request->url(), 'date=2025-01-15'));
     }
 
     public function test_financial_tools_page_and_calculator_routes_require_authentication(): void
