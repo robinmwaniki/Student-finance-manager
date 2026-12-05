@@ -61,7 +61,7 @@
             <div class="field"><label>Manual rate (optional)</label><input name="manual_rate" type="number" min="0.0000000001" step="0.0000000001" value="{{ old('manual_rate') }}" placeholder="e.g. 129.50"><small class="muted">If entered, this overrides the public rate and is not independently verified.</small></div>
             @if(session('stale_quote'))
                 <label style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1"><span>Accept the cached rate shown below even though it may be outdated.</span></label>
-                <p class="muted" style="font-size:10px">Cached rate: 1 {{ session('stale_quote.from') }} = {{ session('stale_quote.rate_display_6') }} {{ session('stale_quote.to') }} · Observed {{ session('stale_quote.updated_at') }} · Retrieved {{ session('stale_quote.retrieved_at') }}</p>
+                <p class="muted" style="font-size:10px">Cached rate: 1 {{ session('stale_quote.from') }} = {{ session('stale_quote.rate_display_6') }} {{ session('stale_quote.to') }} · Observed {{ session('stale_quote.updated_at') }} · Retrieved {{ session('stale_quote.retrieved_at') }} · {{ session('stale_quote.source') }}</p>
             @endif
             <div><button class="btn" type="submit">Convert</button></div>
         </form>
