@@ -29,3 +29,17 @@ The token identifies the user's credential. The HMAC authenticates the exact raw
 - Webhook events retain only event IDs, SHA-256 payload hashes and receipt timestamps for replay protection.
 - OCR requires server-side Gemini credentials. Barcode lookup requires outbound HTTPS access to Open Food Facts. Speech recognition requires a supported browser and microphone permission.
 - All capture features have manual expense entry as a fallback.
+
+## Open Food Facts integration
+
+- Product lookup endpoint: `GET https://world.openfoodfacts.org/api/v3/product/{barcode}` with a restricted `fields` list. API v3 is the current recommended API; v2 is deprecated.
+- Read requests do not require an API key. Every request identifies this application with a descriptive `StudentFinanceManager/1.0` User-Agent and the public project URL.
+- The provider publishes a limit of 15 product-read requests per minute per IP. The application caps uncached outbound lookups at 14 per minute and the authenticated route has its own per-user/IP throttle. Successful lookups are cached for 24 hours; not-found and unavailable responses are negatively cached for five minutes. Connection failures receive one bounded retry; request and connection timeouts are 5 and 2 seconds.
+- The application requests only product name, brand and category tags. The provider's product record is community-contributed and can be missing, outdated or inaccurate. Users can edit every suggestion before confirming the draft.
+- Camera detection runs in the browser. Video frames are not uploaded; only the decoded barcode digits are submitted to the application server.
+- The expense capture UI attributes product data to [Open Food Facts](https://world.openfoodfacts.org). Open Food Facts states that its database is under the Open Database License (ODbL), individual database contents under the Database Contents License, and product images under CC BY-SA. This integration does not download or replicate the catalog; it fetches a small field selection for an individual barcode. Review the provider's current terms and ODbL obligations before materially expanding storage, redistribution or bulk reuse. The API usage form is recommended by the provider.
+- Automated tests use mocked HTTP responses. For manual integration checks, follow the provider's guidance to use its staging deployment; no live product lookup is required in CI.
+
+Official provider references:
+- [API introduction, API versions, rate limits, User-Agent and licences](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/)
+- [API v3 product lookup contract](https://openfoodfacts.github.io/documentation/docs/Product-Opener/v3/products/get-api-v3-product-code/)
