@@ -56,7 +56,7 @@ class CurrencyRateProviderTest extends TestCase
     public function test_historical_rate_uses_requested_date_and_is_cached_per_date(): void
     {
         Http::fake([
-            'api.frankfurter.dev/v2/rate/eur/usd/2025-01-15' => Http::response([
+            'api.frankfurter.dev/v2/rate/eur/usd*' => Http::response([
                 'date' => '2025-01-15', 'base' => 'EUR', 'quote' => 'USD', 'rate' => 1.02987654,
             ], 200),
         ]);
@@ -68,6 +68,7 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertSame('2025-01-15', $first['updated_at']);
         $this->assertSame($first, $second);
         Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/v2/rate/eur/usd') && str_contains($request->url(), 'date=2025-01-15'));
     }
 
     public function test_unsupported_kes_pair_is_unavailable_without_substituting_another_provider(): void
