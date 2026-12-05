@@ -200,13 +200,14 @@ class CurrencyRateProviderTest extends TestCase
 
     public function test_today_expense_fallback_with_an_older_observation_requires_acceptance_even_when_cached(): void
     {
+        $previousObservation = now(config('app.timezone'))->subDay()->startOfDay();
         $today = now(config('app.timezone'))->toDateString();
         Http::fake([
             'api.frankfurter.dev/*' => Http::response([], 503),
             'open.er-api.com/*' => Http::response([
                 'result' => 'success',
                 'base_code' => 'USD',
-                'time_last_update_utc' => 'Thu, 03 Dec 2026 00:00:00 +0000',
+                'time_last_update_utc' => $previousObservation->toRfc7231String(),
                 'rates' => ['KES' => 129.5],
             ], 200),
         ]);
@@ -217,7 +218,7 @@ class CurrencyRateProviderTest extends TestCase
 
         $this->assertTrue($first['stale']);
         $this->assertTrue($cached['stale']);
-        $this->assertSame('2026-12-03', $cached['updated_at']);
+        $this->assertSame($previousObservation->toDateString(), $cached['updated_at']);
         Http::assertSentCount(2);
     }
 
