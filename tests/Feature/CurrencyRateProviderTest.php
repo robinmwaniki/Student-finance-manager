@@ -97,6 +97,31 @@ class CurrencyRateProviderTest extends TestCase
         Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'date=2026-12-01'));
     }
 
+
+    public function test_malformed_frankfurter_payload_does_not_use_a_nested_provider_rate_as_the_blended_rate(): void
+    {
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([
+                'date' => '2026-12-03',
+                'base' => 'USD',
+                'quote' => 'EUR',
+                'providers' => [['key' => 'ecb', 'date' => '2026-12-03', 'rate' => 0.91]],
+            ], 200),
+            'open.er-api.com/*' => Http::response([
+                'result' => 'success',
+                'base_code' => 'USD',
+                'time_last_update_utc' => 'Thu, 03 Dec 2026 00:00:00 +0000',
+                'rates' => ['EUR' => 0.90],
+            ], 200),
+        ]);
+
+        $quote = app(CurrencyRateService::class)->quote('USD', 'EUR');
+
+        $this->assertNotNull($quote);
+        $this->assertSame('0.9000000000', $quote['rate']);
+        $this->assertSame('open.er-api.com (fallback reference rate)', $quote['source']);
+    }
+
     public function test_unsupported_pair_returns_unavailable_without_substituting_another_provider_or_base(): void
     {
         Http::fake([
