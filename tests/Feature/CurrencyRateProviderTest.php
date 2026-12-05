@@ -195,6 +195,30 @@ class CurrencyRateProviderTest extends TestCase
         $this->assertNull(app(CurrencyRateService::class)->quote('USD', 'EUR'));
     }
 
+    public function test_provider_observation_older_than_requested_transaction_date_requires_acceptance(): void
+    {
+        $previousDate = now('UTC')->subDay()->toDateString();
+        $today = now(config('app.timezone'))->toDateString();
+        Http::fake([
+            'api.frankfurter.dev/*' => Http::response([
+                'date' => $previousDate,
+                'base' => 'USD',
+                'quote' => 'KES',
+                'rate' => 129.5,
+                'providers' => [['key' => 'cbk', 'date' => $previousDate, 'rate' => 129.5]],
+            ], 200),
+        ]);
+
+        $service = app(CurrencyRateService::class);
+        $first = $service->quote('USD', 'KES', $today);
+        $cached = $service->quote('USD', 'KES', $today);
+
+        $this->assertTrue($first['stale']);
+        $this->assertTrue($cached['stale']);
+        $this->assertSame($previousDate, $cached['updated_at']);
+        Http::assertSentCount(1);
+    }
+
     public function test_today_expense_fallback_with_an_older_observation_requires_acceptance_even_when_cached(): void
     {
         $previousObservation = now('UTC')->subDay()->startOfDay();
