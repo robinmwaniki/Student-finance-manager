@@ -58,7 +58,7 @@ class CurrencyRateService
 
         $fresh = Cache::get($freshKey);
         if ($this->isCachedQuote($fresh)) {
-            return [...$fresh, 'from' => $from, 'to' => $to, 'stale' => false];
+            return [...$fresh, 'from' => $from, 'to' => $to, 'stale' => (bool) ($fresh['requires_acceptance'] ?? false)];
         }
 
         $providerResult = $this->frankfurter->quote($from, $to, $date);
@@ -84,17 +84,19 @@ class CurrencyRateService
 
         // The fallback provider offers current rates only. Historical requests
         // remain tied to the exact Frankfurter observation date.
-        if ($date === null) {
+        if ($date === null || $date === now(config('app.timezone'))->toDateString()) {
             $fallback = $this->fallbackLatestQuote($from, $to);
 
             if ($fallback !== null) {
+                $requiresAcceptance = $date !== null && $fallback['updated_at'] < $date;
                 $data = [
                     ...$fallback,
                     'retrieved_at' => $retrievedAt,
+                    'requires_acceptance' => $requiresAcceptance,
                 ];
-                $this->cacheQuote($freshKey, $staleKey, $data, null);
+                $this->cacheQuote($freshKey, $staleKey, $data, $date);
 
-                return [...$data, 'from' => $from, 'to' => $to, 'stale' => false];
+                return [...$data, 'from' => $from, 'to' => $to, 'stale' => $requiresAcceptance];
             }
         }
 
