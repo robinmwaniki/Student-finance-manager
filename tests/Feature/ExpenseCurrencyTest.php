@@ -35,6 +35,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
             'amount' => '10.00',
             'currency' => 'USD',
+            'transaction_date' => '2026-11-19',
         ]))->assertRedirect();
 
         $expense = $user->expenses()->firstOrFail();
@@ -69,6 +70,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
             'amount' => '10.01',
             'currency' => 'USD',
+            'transaction_date' => '2026-12-04',
         ]))->assertRedirect();
 
         $expense = $user->expenses()->firstOrFail();
@@ -93,6 +95,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload([
             'amount' => '999999999999.99',
             'currency' => 'USD',
+            'transaction_date' => '2026-12-04',
         ]))->assertSessionHasErrors('amount');
 
         $this->assertSame(0, $user->expenses()->count());
@@ -115,10 +118,11 @@ class ExpenseCurrencyTest extends TestCase
 
     public function test_stale_rate_requires_explicit_confirmation_before_expense_is_saved(): void
     {
-        $cacheId = hash('sha256', implode('|', ['USD', 'KES', 'latest']));
+        $transactionDate = now(config('app.timezone'))->toDateString();
+        $cacheId = hash('sha256', implode('|', ['USD', 'KES', $transactionDate]));
         Cache::put('public-fx:v2:stale:'.$cacheId, [
             'rate' => '128.5000000000',
-            'updated_at' => '2026-11-12',
+            'updated_at' => $transactionDate,
             'retrieved_at' => '2026-11-12T00:00:01+03:00',
             'source' => 'Frankfurter v2 blend · Central Bank of Kenya (CBK)',
         ], now()->addDays(7));
