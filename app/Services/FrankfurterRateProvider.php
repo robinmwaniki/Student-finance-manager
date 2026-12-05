@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Http\Client\ConnectionException;
+use InvalidArgumentException;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -63,7 +63,7 @@ class FrankfurterRateProvider
 
         try {
             $rate = $this->decimal->toFixed($matches[1], 10);
-        } catch (\InvalidArgumentException) {
+        } catch (InvalidArgumentException) {
             return ['status' => 'unavailable'];
         }
 
