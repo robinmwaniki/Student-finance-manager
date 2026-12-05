@@ -62,7 +62,7 @@ class FinancialToolsTest extends TestCase
 
         $this->assertEquals(130.5, $quote['rate']);
         $this->assertFalse($quote['stale']);
-        $this->assertStringContainsString('19 Nov 2026', $quote['updated_at']);
+        $this->assertSame('2026-11-19', $quote['updated_at']);
         Http::assertSentCount(1);
 
         app(CurrencyRateService::class)->quote('USD', 'KES');
@@ -71,10 +71,11 @@ class FinancialToolsTest extends TestCase
 
     public function test_currency_service_uses_explicitly_stale_cache_when_provider_fails(): void
     {
-        Cache::put('public-fx:stale:USD', [
-            'rates' => ['KES' => 129.25],
-            'updated_at' => 'Thu, 12 Nov 2026 00:00:01 +0000',
-        ], now()->addDays(7));
+        Cache::put('public-fx:v2:stale:USD:KES:latest', [
+            'from' => 'USD', 'to' => 'KES', 'rate' => 129.25, 'rate_decimal' => '129.25',
+            'updated_at' => '2026-11-12', 'retrieved_at' => '2026-11-12T00:00:01+00:00',
+            'source' => 'Frankfurter v2 — Central Bank of Kenya indicative reference rates',
+        ], now()->addDays(30));
         Http::fake(['*' => Http::response([], 503)]);
 
         $quote = app(CurrencyRateService::class)->quote('USD', 'KES');
