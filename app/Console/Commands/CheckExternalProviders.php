@@ -45,7 +45,11 @@ class CheckExternalProviders extends Command
 
         $check('Nominatim geocoding', fn () => Http::withHeaders($headers)->acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://nominatim.openstreetmap.org/search', ['q' => 'Nairobi, Kenya', 'format' => 'jsonv2', 'limit' => 1]),
-            function ($response): bool {\n                $firstResult = $response->json('0');\n\n                return is_array($firstResult) && isset($firstResult['lat'], $firstResult['lon']);\n            });
+            function ($response): bool {
+                $firstResult = $response->json('0');
+
+                return is_array($firstResult) && isset($firstResult['lat'], $firstResult['lon']);
+            });
 
         $check('Open-Meteo weather', fn () => Http::acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://api.open-meteo.com/v1/forecast', [
