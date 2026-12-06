@@ -247,13 +247,17 @@
                     }
                     await save(entry);
                     detail.textContent = entry.status;
+                    window.dispatchEvent(new CustomEvent('sfm:sound', {detail: {event: 'operation_failed', eventId: 'offline-failure-' + entry.id}}));
                     break;
                 }
             }
         } finally {
             syncInProgress = false;
             await render();
-            if (synced) detail.textContent = synced + ' transaction(s) synchronised. Refresh the page to see updated balances.';
+            if (synced) {
+                detail.textContent = synced + ' transaction(s) synchronised. Refresh the page to see updated balances.';
+                window.dispatchEvent(new CustomEvent('sfm:sound', {detail: {event: 'sync_completed', eventId: 'sync-' + synced + '-' + Math.floor(Date.now() / 1000)}}));
+            }
             await scheduleNextRetry();
         }
     };
