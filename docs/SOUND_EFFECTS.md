@@ -12,6 +12,7 @@ The browser synthesizes short tones with the Web Audio API; the application does
 | --- | --- | --- |
 | `income_saved` | An income record is saved | Short rising two-note tone |
 | `expense_saved` | An expense record is saved | Short rising two-note tone |
+| `savings_saved` | A savings contribution is saved without completing its goal | Short rising two-note tone |
 | `budget_threshold` | A new unread budget threshold notification is displayed | Two-note warning |
 | `budget_exceeded` | A new unread 100% budget threshold notification is displayed | Three descending notes |
 | `savings_goal_reached` | A contribution changes a goal from active to completed | Four-note completion chime |
