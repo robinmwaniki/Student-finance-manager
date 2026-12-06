@@ -95,13 +95,13 @@
     };
 
     // Browsers require a user gesture before audio output can be activated.
-    document.addEventListener('pointerdown', () => { unlockAudio(); }, {once: true, capture: true});
-    document.addEventListener('keydown', () => { unlockAudio(); }, {once: true, capture: true});
+    document.addEventListener('pointerdown', () => { unlockAudio(); }, {capture: true});
+    document.addEventListener('keydown', () => { unlockAudio(); }, {capture: true});
 
     window.addEventListener('sfm:sound', event => {
         const detail = event.detail || {};
         if (typeof detail.event !== 'string') return;
-        if (!unlocked) {
+        if (!unlocked || !audioContext || audioContext.state !== 'running') {
             if (enabled && !pendingEvent) {
                 pendingEvent = detail.event;
                 pendingEventId = detail.eventId || detail.event;
