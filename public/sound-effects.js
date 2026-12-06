@@ -95,8 +95,12 @@
     };
 
     // Browsers require a user gesture before audio output can be activated.
-    document.addEventListener('pointerdown', () => { unlockAudio(); }, {capture: true});
-    document.addEventListener('keydown', () => { unlockAudio(); }, {capture: true});
+    // Do not create an AudioContext at all when effects are disabled, except
+    // when the user explicitly opens Settings and requests the preview.
+    if (enabled) {
+        document.addEventListener('pointerdown', () => { unlockAudio(); }, {capture: true});
+        document.addEventListener('keydown', () => { unlockAudio(); }, {capture: true});
+    }
 
     window.addEventListener('sfm:sound', event => {
         const detail = event.detail || {};
