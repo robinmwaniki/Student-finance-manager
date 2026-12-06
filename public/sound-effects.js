@@ -16,6 +16,7 @@
     const patterns = {
         income_saved: [660, 880],
         expense_saved: [520, 660],
+        savings_saved: [587, 784],
         budget_threshold: [740, 587],
         budget_exceeded: [440, 330, 262],
         savings_goal_reached: [523, 659, 784, 1047],
@@ -106,6 +107,22 @@
             }
         });
     }
+
+    document.querySelectorAll('[data-sound-notification-id][data-sound-event]').forEach(node => {
+        const notificationId = node.dataset.soundNotificationId;
+        const createdAt = Number(node.dataset.soundCreatedAt || 0) * 1000;
+        if (!notificationId || !createdAt || Date.now() - createdAt > 300000) return;
+        const storageKey = 'sfm-sound-notification-' + notificationId;
+        try {
+            if (sessionStorage.getItem(storageKey)) return;
+            sessionStorage.setItem(storageKey, '1');
+        } catch (_) {
+            // In-memory duplicate protection still applies when storage is unavailable.
+        }
+        window.dispatchEvent(new CustomEvent('sfm:sound', {
+            detail: {event: node.dataset.soundEvent, eventId: storageKey}
+        }));
+    });
 
     if (pendingEvent && !enabled) pendingEvent = null;
 })();
