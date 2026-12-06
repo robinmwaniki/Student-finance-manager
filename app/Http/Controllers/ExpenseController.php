@@ -141,10 +141,12 @@ class ExpenseController extends Controller
             : 'Expense record saved.';
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => $message, 'record_id' => $record->getKey(), 'sound_event' => 'expense_saved'], 201);
+            return response()->json(['message' => $message, 'record_id' => $record->getKey(), 'sound_event' => $record->wasRecentlyCreated ? 'expense_saved' : null], 201);
         }
 
-        return back()->with('success', $message)->with('sound_event', 'expense_saved');
+        $response = back()->with('success', $message);
+
+        return $record->wasRecentlyCreated ? $response->with('sound_event', 'expense_saved') : $response;
     }
 
     public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse
