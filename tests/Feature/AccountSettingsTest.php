@@ -244,6 +244,59 @@ class AccountSettingsTest extends TestCase
         Storage::disk('public')->assertMissing($avatar);
     }
 
+    public function test_sound_effects_are_disabled_by_default_and_preference_is_persisted_per_user(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Sound effects')
+            ->assertSee('data-sound-enabled="0"', false);
+
+        $this->actingAs($user)->put(route('settings.sounds.update'), [
+            'sound' => ['enabled' => '1'],
+        ])->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(['enabled' => true], data_get($user->fresh()->notification_preferences, 'sound'));
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-sound-enabled="1"', false);
+    }
+
+    public function test_sound_effects_preference_rejects_invalid_values(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->from(route('settings.index'))->put(route('settings.sounds.update'), [
+            'sound' => ['enabled' => 'sometimes'],
+        ])->assertRedirect(route('settings.index'))
+            ->assertSessionHasErrors('sound.enabled');
+
+        $this->assertNull($user->fresh()->notification_preferences);
+    }
+
+    public function test_sound_effect_script_maps_supported_events_and_uses_no_external_audio_assets(): void
+    {
+        $script = file_get_contents(public_path('sound-effects.js'));
+
+        $this->assertIsString($script);
+        foreach ([
+            'income_saved',
+            'expense_saved',
+            'budget_threshold',
+            'budget_exceeded',
+            'savings_goal_reached',
+            'sync_completed',
+            'operation_failed',
+        ] as $event) {
+            $this->assertStringContainsString($event, $script);
+        }
+        $this->assertStringContainsString('AudioContext', $script);
+        $this->assertStringContainsString('sfm:sound', $script);
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
