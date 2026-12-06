@@ -11,6 +11,7 @@
     let audioContext = null;
     let unlocked = false;
     let pendingEvent = body.dataset.soundEvent || null;
+    let pendingEventId = pendingEvent ? 'page-flash-' + pendingEvent : null;
     const recentlyPlayed = new Map();
 
     const patterns = {
@@ -39,7 +40,9 @@
             if (unlocked && pendingEvent) {
                 const eventName = pendingEvent;
                 pendingEvent = null;
-                play(eventName, {force: false});
+                const eventId = pendingEventId;
+                pendingEventId = null;
+                play(eventName, {force: false, eventId});
             }
             return unlocked;
         } catch (_) {
@@ -54,7 +57,6 @@
         const now = Date.now();
         const lastPlayed = recentlyPlayed.get(eventId);
         if (lastPlayed && now - lastPlayed < 1200) return false;
-        recentlyPlayed.set(eventId, now);
         for (const [key, timestamp] of recentlyPlayed) {
             if (now - timestamp > 5000) recentlyPlayed.delete(key);
         }
@@ -66,6 +68,7 @@
             else return false;
         }
         if (context.state !== 'running') return false;
+        recentlyPlayed.set(eventId, now);
 
         const notes = patterns[eventName];
         const startAt = context.currentTime + 0.015;
@@ -94,6 +97,14 @@
     window.addEventListener('sfm:sound', event => {
         const detail = event.detail || {};
         if (typeof detail.event !== 'string') return;
+        const context = createContext();
+        if (!context || context.state !== 'running') {
+            if (enabled && !pendingEvent) {
+                pendingEvent = detail.event;
+                pendingEventId = detail.eventId || detail.event;
+            }
+            return;
+        }
         play(detail.event, {eventId: detail.eventId || detail.event});
     });
 
