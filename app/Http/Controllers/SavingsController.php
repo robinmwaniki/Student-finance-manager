@@ -97,10 +97,10 @@ class SavingsController extends Controller
         $goalId = $data['goal_id'] ?? null;
         $goal = $goalId ? $request->user()->savingsGoals()->whereKey($goalId)->firstOrFail() : null;
 
-        $goalReached = DB::transaction(function () use ($request, $data, $token, $goal): bool {
+        $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
             // PostgreSQL INSERT ... ON CONFLICT DO NOTHING makes retries safe even
             // when two identical submissions arrive at the same time.
-            DB::table('savings')->insertOrIgnore([
+            $inserted = DB::table('savings')->insertOrIgnore([
                 'user_id' => $request->user()->id,
                 'goal_id' => $goal?->id,
                 'goal' => $goal?->title ?? $data['goal'],
@@ -112,12 +112,21 @@ class SavingsController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            return $goal ? $this->syncGoal($goal) : false;
+            if ($inserted !== 1) {
+                return ['created' => false, 'goal_reached' => false];
+            }
+
+            return ['created' => true, 'goal_reached' => $goal ? $this->syncGoal($goal) : false];
         });
 
         $response = back()->with('success', 'Savings contribution saved.');
+        if (! $saveResult['created']) {
+            return $response;
+        }
 
-        return $goalReached ? $response->with('sound_event', 'savings_goal_reached') : $response->with('sound_event', 'savings_saved');
+        return $saveResult['goal_reached']
+            ? $response->with('sound_event', 'savings_goal_reached')
+            : $response->with('sound_event', 'savings_saved');
     }
 
     public function update(Request $request, int $saving): RedirectResponse
