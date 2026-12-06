@@ -124,6 +124,23 @@ class NotificationDeliveryPreferencesTest extends TestCase
         ]);
     }
 
+    public function test_email_preference_updates_preserve_sound_effect_preference(): void
+    {
+        $user = $this->makeUser([
+            'notification_preferences' => [
+                'sound' => ['enabled' => true],
+                'email' => ['budget_alerts' => false],
+            ],
+        ]);
+
+        $this->actingAs($user)->put(route('settings.notifications.update'), [
+            'email' => ['budget_alerts' => '1'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(true, data_get($user->fresh()->notification_preferences, 'sound.enabled'));
+        $this->assertSame(true, data_get($user->fresh()->notification_preferences, 'email.budget_alerts'));
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;

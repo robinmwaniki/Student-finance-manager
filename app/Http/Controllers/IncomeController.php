@@ -79,10 +79,12 @@ class IncomeController extends Controller
         $record = $request->user()->income()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Income record saved.', 'record_id' => $record->getKey()], 201);
+            return response()->json(['message' => 'Income record saved.', 'record_id' => $record->getKey(), 'sound_event' => $record->wasRecentlyCreated ? 'income_saved' : null], 201);
         }
 
-        return back()->with('success', 'Income record saved.');
+        $response = back()->with('success', 'Income record saved.');
+
+        return $record->wasRecentlyCreated ? $response->with('sound_event', 'income_saved') : $response;
     }
 
     public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy): RedirectResponse

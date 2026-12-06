@@ -63,6 +63,22 @@
     </section>
 
     <section class="card settings-card">
+        <h2>Sound effects</h2>
+        <p class="settings-help">Optional, short sounds for successful saves, budget alerts, completed savings goals, sync results and operation errors. Sounds are off by default and only play after you interact with the app.</p>
+        <form method="POST" action="{{ route('settings.sounds.update') }}">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="sound[enabled]" value="0">
+            <label class="settings-check"><input type="checkbox" name="sound[enabled]" value="1" @checked(old('sound.enabled', $soundEffectsEnabled))><span>Enable in-app sound effects<small>Your preference is saved to your account and follows you across sessions.</small></span></label>
+            <div class="settings-actions">
+                <button class="btn" type="submit">Save sound preference</button>
+                <button class="btn btn-light" type="button" id="sound-effects-preview">Preview sound</button>
+            </div>
+            <p class="settings-help" id="sound-effects-preview-status" role="status" aria-live="polite" style="margin-top:10px">Preview works after tapping the button. No sound files or external services are required.</p>
+        </form>
+    </section>
+
+    <section class="card settings-card">
         <h2>Appearance & dashboard</h2>
         <p class="settings-help">Choose a theme and decide which optional cards appear on your financial overview. Your choices are saved to your account and apply on your next page load.</p>
         <form method="POST" action="{{ route('settings.preferences.update') }}">

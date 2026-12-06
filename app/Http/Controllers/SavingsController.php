@@ -97,10 +97,10 @@ class SavingsController extends Controller
         $goalId = $data['goal_id'] ?? null;
         $goal = $goalId ? $request->user()->savingsGoals()->whereKey($goalId)->firstOrFail() : null;
 
-        DB::transaction(function () use ($request, $data, $token, $goal): void {
+        $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
             // PostgreSQL INSERT ... ON CONFLICT DO NOTHING makes retries safe even
             // when two identical submissions arrive at the same time.
-            DB::table('savings')->insertOrIgnore([
+            $inserted = DB::table('savings')->insertOrIgnore([
                 'user_id' => $request->user()->id,
                 'goal_id' => $goal?->id,
                 'goal' => $goal?->title ?? $data['goal'],
@@ -112,12 +112,21 @@ class SavingsController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            if ($goal) {
-                $this->syncGoal($goal);
+            if ($inserted !== 1) {
+                return ['created' => false, 'goal_reached' => false];
             }
+
+            return ['created' => true, 'goal_reached' => $goal ? $this->syncGoal($goal) : false];
         });
 
-        return back()->with('success', 'Savings contribution saved.');
+        $response = back()->with('success', 'Savings contribution saved.');
+        if (! $saveResult['created']) {
+            return $response;
+        }
+
+        return $saveResult['goal_reached']
+            ? $response->with('sound_event', 'savings_goal_reached')
+            : $response->with('sound_event', 'savings_saved');
     }
 
     public function update(Request $request, int $saving): RedirectResponse
@@ -176,10 +185,11 @@ class SavingsController extends Controller
     }
 
     /** Derive the denormalized balance from the ledger after each contribution mutation. */
-    private function syncGoal(SavingsGoal $goal): void
+    private function syncGoal(SavingsGoal $goal): bool
     {
         // Serialize balance reconciliation for this goal when concurrent contributions arrive.
         $lockedGoal = SavingsGoal::query()->whereKey($goal->id)->lockForUpdate()->firstOrFail();
+        $wasCompleted = $lockedGoal->status === 'completed';
         $total = $lockedGoal->contributions()->sum('amount');
         $completed = $lockedGoal->target_amount !== null
             && $this->toMinorUnits((string) $total) >= $this->toMinorUnits((string) $lockedGoal->target_amount);
@@ -188,6 +198,8 @@ class SavingsController extends Controller
             'current_amount' => $total,
             'status' => $completed ? 'completed' : 'active',
         ])->save();
+
+        return ! $wasCompleted && $completed;
     }
 
     /** Convert a non-negative decimal money value to integer cents without floats. */
