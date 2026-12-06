@@ -125,6 +125,7 @@ body[data-theme="dark"] #offline-sync-panel{background:#142035!important;border-
 <div id="offline-sync-detail" class="muted" role="status" aria-live="polite" aria-atomic="true" style="margin-top:5px">Offline transactions stay on this device until they sync. Do not use this feature on a shared device.</div>
 <div id="offline-sync-items" role="list" aria-label="Pending offline transactions" style="margin-top:8px;max-height:180px;overflow:auto"></div>
 </section>
+<script src="/finance-sound-effects.js" data-enabled="{{ (bool) data_get(auth()->user()->notification_preferences, 'sound_effects.enabled', false) ? '1' : '0' }}" defer></script>
 <script src="/offline-retry-policy.js" defer></script>
 <script src="/offline-transactions.js" defer></script>
 @endauth
