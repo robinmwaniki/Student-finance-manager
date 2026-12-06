@@ -58,7 +58,7 @@ class CheckExternalProvidersTest extends TestCase
             return Http::response([], 404);
         });
 
-        $this->assertSame(Artisan::SUCCESS, Artisan::call('finance:check-providers'));
+        $this->assertSame(0, Artisan::call('finance:check-providers'));
 
         $output = Artisan::output();
         $this->assertStringContainsString('Open-Meteo weather', $output);
@@ -115,7 +115,7 @@ class CheckExternalProvidersTest extends TestCase
             return Http::response([], 404);
         });
 
-        $this->assertSame(Artisan::FAILURE, Artisan::call('finance:check-providers'));
+        $this->assertSame(1, Artisan::call('finance:check-providers'));
         $this->assertStringContainsString('unavailable', Artisan::output());
     }
 }
