@@ -81,7 +81,7 @@ body[data-theme="dark"] #offline-sync-panel{background:#142035!important;border-
 </style>
 @stack('head')
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#24385f">
-</head><body data-theme="{{ auth()->check() ? auth()->user()->theme : 'light' }}" @auth data-user-id="{{ auth()->id() }}" @endauth><div class="shell">
+</head><body data-theme="{{ auth()->check() ? auth()->user()->theme : 'light' }}" data-sound-enabled="{{ auth()->check() && data_get(auth()->user()->notification_preferences ?? [], 'sound.enabled', false) ? '1' : '0' }}" data-sound-event="{{ session('sound_event') }}" @auth data-user-id="{{ auth()->id() }}" @endauth><div class="shell">
 @auth
 <aside class="sidebar"><a class="brand brand-link" href="{{ route('home') }}" aria-label="Go to homepage"><span class="brand-mark">SF</span>Student Finance</a><div class="nav-label">Workspace</div>
 <nav class="nav-items">
@@ -127,6 +127,7 @@ body[data-theme="dark"] #offline-sync-panel{background:#142035!important;border-
 </section>
 <script src="/offline-retry-policy.js" defer></script>
 <script src="/offline-transactions.js" defer></script>
+<script src="/sound-effects.js" defer></script>
 @endauth
 <script>
 if ('serviceWorker' in navigator) {
