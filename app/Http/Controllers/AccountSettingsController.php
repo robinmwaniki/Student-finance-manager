@@ -35,6 +35,7 @@ class AccountSettingsController extends Controller
             'user' => $user,
             'preferences' => $preferences,
             'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null,
+            'soundEffectsEnabled' => (bool) data_get($user->notification_preferences ?? [], 'sound.enabled', false),
             'notificationPreferences' => array_replace_recursive([
                 'email' => [
                     'bill_reminders' => false,
@@ -85,18 +86,30 @@ class AccountSettingsController extends Controller
             'email.account_security' => ['sometimes', 'boolean'],
         ]);
 
-        $request->user()->forceFill([
-            'notification_preferences' => [
-                'email' => [
-                    'bill_reminders' => $request->boolean('email.bill_reminders'),
-                    'budget_alerts' => $request->boolean('email.budget_alerts'),
-                    'recurring_processing' => $request->boolean('email.recurring_processing'),
-                    'account_security' => $request->boolean('email.account_security'),
-                ],
-            ],
-        ])->save();
+        $preferences = $request->user()->notification_preferences ?? [];
+        $preferences['email'] = [
+            'bill_reminders' => $request->boolean('email.bill_reminders'),
+            'budget_alerts' => $request->boolean('email.budget_alerts'),
+            'recurring_processing' => $request->boolean('email.recurring_processing'),
+            'account_security' => $request->boolean('email.account_security'),
+        ];
+        $request->user()->forceFill(['notification_preferences' => $preferences])->save();
 
         return back()->with('success', 'Your notification delivery preferences have been saved.');
+    }
+
+    public function updateSoundPreferences(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'sound' => ['required', 'array'],
+            'sound.enabled' => ['required', 'boolean'],
+        ]);
+
+        $preferences = $request->user()->notification_preferences ?? [];
+        $preferences['sound'] = ['enabled' => (bool) $validated['sound']['enabled']];
+        $request->user()->forceFill(['notification_preferences' => $preferences])->save();
+
+        return back()->with('success', 'Sound effect preferences have been saved.');
     }
 
     public function updatePassword(Request $request, AccountSecurityAuditService $audit): RedirectResponse
