@@ -18,7 +18,7 @@ This document records the no-key public data providers used by Student Finance M
 
 ## Currency provider behavior
 
-Frankfurter is attempted for pairs it supports. The service validates the requested quote before accepting it. If the base/quote pair is not supported (including KES pairs), the existing open.er-api.com Open Access provider is used. A failed provider lookup falls back to the last cached valid result. Rates are informational and never authorize foreign-currency wallet writes.
+Frankfurter is attempted for pairs it supports. The service validates the requested quote before accepting it. For KES pairs, the request asks Frankfurter v2 to use its CBK provider where supported. The current `CurrencyRateService` does not call `open.er-api.com` or another secondary provider. If the requested pair is unsupported or the live request fails, only an exact-pair cached value may be returned; otherwise the quote is unavailable. Do not document or rely on an Open Access fallback unless it is separately implemented and tested. Rates are informational and never authorize foreign-currency wallet writes.
 
 ## Country metadata
 
@@ -40,3 +40,7 @@ The country endpoint is authenticated and does not use IP geolocation. It does n
 ## Existing integrations
 
 The World Bank, Nager.Date, CoinGecko, Open Food Facts, Google News RSS, Open-Meteo and OpenStreetMap integrations already exist in the application. This consolidated API work must extend rather than duplicate those services.
+
+## On-demand provider diagnostics
+
+Run `php artisan finance:check-providers` when investigating external integrations. This command checks connectivity and a basic response contract for Nominatim, Open-Meteo, Overpass, World Bank, Nager.Date, CoinGecko, Google News RSS, countries.dev, Frankfurter and Open Food Facts. It uses a generic Nairobi test location, does not use account/user coordinates or financial data, and does not write to the database. Alpha Vantage is checked for credential presence only; the key value is never displayed and no Alpha Vantage request is sent. The command is deliberately not scheduled and is not part of normal CI because public providers can throttle or be temporarily unavailable. A successful check is a point-in-time connectivity/schema signal, not proof of the full browser UI or a provider uptime guarantee.

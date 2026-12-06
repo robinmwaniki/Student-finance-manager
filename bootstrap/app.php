@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([__DIR__.'/../app/Console/Commands'])
     ->withMiddleware(function (Middleware $middleware): void {
         // Trust the Render reverse proxy so Laravel detects HTTPS and the public host.
         // The container is exposed through Render's managed proxy, not directly to clients.
