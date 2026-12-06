@@ -124,6 +124,45 @@ class NotificationDeliveryPreferencesTest extends TestCase
         ]);
     }
 
+    public function test_sound_effects_preference_is_opt_in_persisted_and_preserves_email_preferences(): void
+    {
+        $user = $this->makeUser([
+            'notification_preferences' => ['email' => ['budget_alerts' => true]],
+        ]);
+
+        $this->actingAs($user)->put(route('settings.notifications.update'), [
+            'email' => ['budget_alerts' => '1'],
+            'sound_effects' => ['enabled' => '1'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $preferences = $user->fresh()->notification_preferences;
+        $this->assertTrue(data_get($preferences, 'sound_effects.enabled'));
+        $this->assertTrue(data_get($preferences, 'email.budget_alerts'));
+
+        $this->actingAs($user)->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Enable in-app sound effects')
+            ->assertSee('Preview sound');
+    }
+
+    public function test_sound_effects_are_disabled_by_default_and_private_to_each_user(): void
+    {
+        $owner = $this->makeUser();
+        $other = $this->makeUser();
+
+        $this->actingAs($owner)->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Enable in-app sound effects')
+            ->assertDontSee('name="sound_effects[enabled]" value="1" checked', false);
+
+        $this->actingAs($owner)->put(route('settings.notifications.update'), [
+            'sound_effects' => ['enabled' => '1'],
+        ])->assertRedirect();
+
+        $this->assertTrue(data_get($owner->fresh()->notification_preferences, 'sound_effects.enabled'));
+        $this->assertFalse((bool) data_get($other->fresh()->notification_preferences, 'sound_effects.enabled', false));
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
