@@ -9,7 +9,7 @@ This document records the no-key public data providers used by Student Finance M
 | Kenya inflation and purchasing-power illustration | World Bank API, indicator FP.CPI.TOTL.ZG | None | 1 day fresh; 7 days stale | Public annual macroeconomic observations only |
 | Kenya public holidays | Nager.Date | None | 7 days fresh; 30 days stale | Public holiday dates; never changes transactions |
 | Crypto reference prices | CoinGecko simple-price endpoint | No key for the public endpoint | 5 minutes fresh; 24 hours stale | Informational quotes only; no exchange accounts or trading |
-| Currency reference rates | Frankfurter, with open.er-api.com fallback for unsupported pairs | None | 1 hour fresh; 7 days stale | Calculator/reference only; no ledger conversion |
+| Currency reference rates | Frankfurter v2; CBK provider for KES pairs | None | Exact pair/date cache; stale fallback | Indicative reference rates only; no automatic ledger revaluation |
 | Country and currency metadata | countries.dev | None | 1 day fresh; 30 days stale | ISO country/currency metadata only |
 | Grocery barcode identity lookup | Open Food Facts | None; descriptive User-Agent supplied | No persistent price data | Product name/brand only; never uses catalog price as purchase price |
 | Kenya finance headlines | Google News RSS | None | 30 minutes fresh; 24 hours stale | External headlines and publisher links |
@@ -22,7 +22,7 @@ Frankfurter is attempted for pairs it supports. The service validates the reques
 
 ## Country metadata
 
-The country catalog is fetched from countries.dev using a limited field list. Responses are normalized, invalid ISO alpha-2 codes are discarded, duplicate country codes are ignored, and currency codes are checked for ISO 4217 shape. The catalog is cached for one day with a 30-day stale fallback. Source attribution identifies GeoNames data under CC BY 4.0.
+The country catalog is fetched from countries.dev using a limited field list. Responses are normalized, invalid ISO alpha-2 codes are discarded, duplicate country codes are ignored, and currency codes are checked for ISO 4217 shape and a display name. The live catalog is cached for one day with a 30-day stale fallback. If both the provider and stale cache are unavailable, a small bundled ISO reference subset is returned, including Kenya (KE/KES) and commonly used countries. This subset is a resilience fallback, not a replacement for the full catalog. Source attribution identifies GeoNames data under CC BY 4.0; see https://creativecommons.org/licenses/by/4.0/ and https://www.geonames.org/.
 
 The country endpoint is authenticated and does not use IP geolocation. It does not infer a user's country or change account preferences.
 
