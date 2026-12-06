@@ -228,6 +228,9 @@
 
                 try {
                     await postEntry(entry);
+                    window.dispatchEvent(new CustomEvent('finance:sound', {
+                        detail: { event: entry.kind === 'income' ? 'income_saved' : 'expense_saved', id: entry.id },
+                    }));
                     await remove(entry.id);
                     synced++;
                 } catch (error) {
@@ -246,6 +249,9 @@
                             : ' Review this entry or refresh your session, then select Sync now.');
                     }
                     await save(entry);
+                    window.dispatchEvent(new CustomEvent('finance:sound', {
+                        detail: { event: 'operation_failed', id: entry.id + ':' + attempts },
+                    }));
                     detail.textContent = entry.status;
                     break;
                 }
@@ -253,7 +259,12 @@
         } finally {
             syncInProgress = false;
             await render();
-            if (synced) detail.textContent = synced + ' transaction(s) synchronised. Refresh the page to see updated balances.';
+            if (synced) {
+                detail.textContent = synced + ' transaction(s) synchronised. Refresh the page to see updated balances.';
+                window.setTimeout(() => window.dispatchEvent(new CustomEvent('finance:sound', {
+                    detail: { event: 'sync_complete', id: 'offline-sync-' + Date.now() },
+                })), 400);
+            }
             await scheduleNextRetry();
         }
     };
