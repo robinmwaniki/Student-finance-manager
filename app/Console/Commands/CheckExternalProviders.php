@@ -1,10 +1,9 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Illuminate\\Http\\Client\\RequestException;
-use Illuminate\\Support\\Facades\\Http;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Http;
 use Throwable;
 
 class CheckExternalProviders extends Command
@@ -36,12 +35,9 @@ class CheckExternalProviders extends Command
                 }
 
                 $checks[] = [$name, 'healthy', $latency.' ms', 'HTTP '.$response->status().' · schema valid'];
-            } catch (Throwable $exception) {
+            } catch (Throwable) {
                 $latency = (int) round((microtime(true) - $startedAt) * 1000);
-                $category = str_contains(strtolower($exception::class), 'timeout')
-                    ? 'Timeout or connection failure'
-                    : 'Request failed';
-                $checks[] = [$name, 'unavailable', $latency.' ms', $category];
+                $checks[] = [$name, 'unavailable', $latency.' ms', 'Request or connection failure'];
             }
         };
 
@@ -83,7 +79,7 @@ class CheckExternalProviders extends Command
         $check('Google News RSS', fn () => Http::withHeaders($headers)->timeout(8)->connectTimeout(3)
             ->get('https://news.google.com/rss/search', ['q' => 'Kenya finance economy', 'hl' => 'en-KE', 'gl' => 'KE', 'ceid' => 'KE:en']),
             function ($response): bool {
-                $xml = @simplexml_load_string($response->body(), \\SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+                $xml = @simplexml_load_string($response->body(), \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
 
                 return $xml !== false && isset($xml->channel);
             });
