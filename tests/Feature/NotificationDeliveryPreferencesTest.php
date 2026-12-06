@@ -163,6 +163,28 @@ class NotificationDeliveryPreferencesTest extends TestCase
         $this->assertFalse((bool) data_get($other->fresh()->notification_preferences, 'sound_effects.enabled', false));
     }
 
+    public function test_sound_effects_client_maps_financial_events_and_guards_duplicate_playback(): void
+    {
+        $script = file_get_contents(public_path('finance-sound-effects.js'));
+
+        foreach ([
+            'income_saved',
+            'expense_saved',
+            'budget_threshold',
+            'budget_exceeded',
+            'savings_goal_reached',
+            'sync_complete',
+            'operation_failed',
+        ] as $event) {
+            $this->assertStringContainsString($event, $script);
+        }
+
+        $this->assertStringContainsString('dedupeWindowMs', $script);
+        $this->assertStringContainsString('!enabled', $script);
+        $this->assertStringContainsString('|| playing', $script);
+        $this->assertStringContainsString("finance:sound", $script);
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
