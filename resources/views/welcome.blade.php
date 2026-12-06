@@ -106,10 +106,10 @@
                 </ul>
             </div>
             <div class="demo-player reveal">
-                @if (file_exists(public_path('videos/product-demo.mp4')) || file_exists(public_path('videos/product-demo.webm')))
+                @if (file_exists(public_path('videos/WhatsApp Video 2026-12-06 at 17.14.36.mp4')) || file_exists(public_path('videos/product-demo.webm')))
                     <video controls preload="none" playsinline poster="/videos/product-demo-poster.svg" aria-label="Student Finance Manager product walkthrough">
                         @if (file_exists(public_path('videos/product-demo.webm')))<source src="/videos/product-demo.webm" type="video/webm">@endif
-                        @if (file_exists(public_path('videos/product-demo.mp4')))<source src="/videos/product-demo.mp4" type="video/mp4">@endif
+                        @if (file_exists(public_path('videos/WhatsApp Video 2026-12-06 at 17.14.36.mp4')))<source src="/videos/WhatsApp%20Video%202026-12-06%20at%2017.14.36.mp4" type="video/mp4">@endif
                         @if (file_exists(public_path('videos/product-demo-en.vtt')))<track kind="captions" src="/videos/product-demo-en.vtt" srclang="en" label="English" default>@endif
                         Your browser does not support HTML video. Read the walkthrough transcript below.
                     </video>
