@@ -263,6 +263,15 @@ class AccountSettingsTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
             ->assertSee('data-sound-enabled="1"', false);
+
+        $this->actingAs($user)->put(route('settings.sounds.update'), [
+            'sound' => ['enabled' => '0'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(['enabled' => false], data_get($user->fresh()->notification_preferences, 'sound'));
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-sound-enabled="0"', false);
     }
 
     public function test_sound_effects_preference_rejects_invalid_values(): void
@@ -295,6 +304,8 @@ class AccountSettingsTest extends TestCase
         }
         $this->assertStringContainsString('AudioContext', $script);
         $this->assertStringContainsString('sfm:sound', $script);
+        $this->assertStringContainsString('if (!patterns[eventName] || (!enabled && !options.force))', $script);
+        $this->assertStringContainsString('recentlyPlayed.get(eventId)', $script);
     }
 
     private function makeUser(array $overrides = []): User
