@@ -40,7 +40,7 @@
         Student Finance
     </a>
     <nav class="nav-links" aria-label="Main navigation">
-        <a href="#features">Features</a><a href="#preview">Preview</a><a href="#how-it-works">How it works</a>
+        <a href="#features">Features</a><a href="#preview">Preview</a><a href="#product-demo">Watch demo</a><a href="#how-it-works">How it works</a>
     </nav>
     <div class="nav-actions">
         @auth
