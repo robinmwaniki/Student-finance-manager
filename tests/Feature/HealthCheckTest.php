@@ -11,13 +11,17 @@ class HealthCheckTest extends TestCase
         $this->get('/up')->assertOk();
     }
 
-    public function test_home_page_displays_the_public_landing_page(): void
+    public function test_home_page_displays_video_experiences_and_accessible_fallbacks(): void
     {
         $this->get('/')
             ->assertOk()
             ->assertSee('Student Finance Manager')
             ->assertSee('Make your money')
             ->assertSee('Track income')
-            ->assertSee('Explore features');
+            ->assertSee('Explore features')
+            ->assertSee('data-video-experience="hero-background"', false)
+            ->assertSee('product-demo-heading')
+            ->assertSee('product-demo-transcript')
+            ->assertSee('prefers-reduced-motion');
     }
 }
