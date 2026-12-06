@@ -85,16 +85,23 @@ class AccountSettingsController extends Controller
             'email.account_security' => ['sometimes', 'boolean'],
         ]);
 
-        $request->user()->forceFill([
-            'notification_preferences' => [
-                'email' => [
-                    'bill_reminders' => $request->boolean('email.bill_reminders'),
-                    'budget_alerts' => $request->boolean('email.budget_alerts'),
-                    'recurring_processing' => $request->boolean('email.recurring_processing'),
-                    'account_security' => $request->boolean('email.account_security'),
-                ],
-            ],
-        ])->save();
+        $request->validate([
+            'sound_effects' => ['sometimes', 'array'],
+            'sound_effects.enabled' => ['sometimes', 'boolean'],
+        ]);
+
+        $preferences = $request->user()->notification_preferences ?? [];
+        $preferences['email'] = [
+            'bill_reminders' => $request->boolean('email.bill_reminders'),
+            'budget_alerts' => $request->boolean('email.budget_alerts'),
+            'recurring_processing' => $request->boolean('email.recurring_processing'),
+            'account_security' => $request->boolean('email.account_security'),
+        ];
+        $preferences['sound_effects'] = [
+            'enabled' => $request->boolean('sound_effects.enabled'),
+        ];
+
+        $request->user()->forceFill(['notification_preferences' => $preferences])->save();
 
         return back()->with('success', 'Your notification delivery preferences have been saved.');
     }
