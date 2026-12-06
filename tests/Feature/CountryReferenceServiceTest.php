@@ -69,7 +69,6 @@ class CountryReferenceServiceTest extends TestCase
         $this->assertSame('KE', $result['countries'][0]['code']);
     }
 
-
     public function test_country_reference_service_uses_bundled_catalog_when_provider_and_cache_are_unavailable(): void
     {
         Cache::forget('reference:countries:fresh');
