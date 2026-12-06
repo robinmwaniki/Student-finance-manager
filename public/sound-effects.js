@@ -13,6 +13,7 @@
     let pendingEvent = body.dataset.soundEvent || null;
     let pendingEventId = pendingEvent ? 'page-flash-' + pendingEvent : null;
     const recentlyPlayed = new Map();
+    let audioBusyUntil = 0;
 
     const patterns = {
         income_saved: [660, 880],
@@ -71,12 +72,15 @@
         recentlyPlayed.set(eventId, now);
 
         const notes = patterns[eventName];
+        if (context.currentTime < audioBusyUntil) return false;
         const startAt = context.currentTime + 0.015;
+        const noteDuration = eventName === 'operation_failed' ? 0.13 : 0.095;
+        audioBusyUntil = startAt + (notes.length - 1) * 0.105 + noteDuration + 0.01;
         notes.forEach((frequency, index) => {
             const oscillator = context.createOscillator();
             const gain = context.createGain();
             const noteStart = startAt + index * 0.105;
-            const duration = eventName === 'operation_failed' ? 0.13 : 0.095;
+            const duration = noteDuration;
             oscillator.type = eventName === 'operation_failed' ? 'triangle' : 'sine';
             oscillator.frequency.setValueAtTime(frequency, noteStart);
             gain.gain.setValueAtTime(0.0001, noteStart);
@@ -97,8 +101,7 @@
     window.addEventListener('sfm:sound', event => {
         const detail = event.detail || {};
         if (typeof detail.event !== 'string') return;
-        const context = createContext();
-        if (!context || context.state !== 'running') {
+        if (!unlocked) {
             if (enabled && !pendingEvent) {
                 pendingEvent = detail.event;
                 pendingEventId = detail.eventId || detail.event;
