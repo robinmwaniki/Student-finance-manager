@@ -101,7 +101,7 @@ class CheckExternalProviders extends Command
 
         $check('Open Food Facts barcode lookup', fn () => Http::withHeaders($headers)->acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://world.openfoodfacts.org/api/v2/product/3017620422003.json'),
-            fn ($response): bool => is_array($response->json()) && isset($response->json('status')));
+            fn ($response): bool => is_array($response->json()) && array_key_exists('status', $response->json()));
 
         $checks[] = [
             'Alpha Vantage (optional)',
