@@ -68,6 +68,7 @@
         <form method="POST" action="{{ route('settings.sounds.update') }}">
             @csrf
             @method('PUT')
+            <input type="hidden" name="sound[enabled]" value="0">
             <label class="settings-check"><input type="checkbox" name="sound[enabled]" value="1" @checked(old('sound.enabled', $soundEffectsEnabled))><span>Enable in-app sound effects<small>Your preference is saved to your account and follows you across sessions.</small></span></label>
             <div class="settings-actions">
                 <button class="btn" type="submit">Save sound preference</button>
