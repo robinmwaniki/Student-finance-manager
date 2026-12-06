@@ -53,8 +53,8 @@ class SavingsWorkflowTest extends TestCase
             'transaction_date' => now()->toDateString(),
         ];
 
-        $this->actingAs($user)->post(route('savings.store'), $payload)->assertRedirect();
-        $this->actingAs($user)->post(route('savings.store'), $payload)->assertRedirect();
+        $this->actingAs($user)->post(route('savings.store'), $payload)->assertRedirect()->assertSessionHas('sound_event', 'savings_saved');
+        $this->actingAs($user)->post(route('savings.store'), $payload)->assertRedirect()->assertSessionMissing('sound_event');
 
         $this->assertDatabaseCount('savings', 1);
         $this->assertDatabaseHas('savings_goals', ['id' => $goal->id, 'current_amount' => '500.00']);
@@ -98,7 +98,7 @@ class SavingsWorkflowTest extends TestCase
             'goal_id' => $goal->id,
             'amount' => '2500.00',
             'transaction_date' => now()->toDateString(),
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('sound_event', 'savings_goal_reached');
 
         $this->assertDatabaseHas('savings_goals', [
             'id' => $goal->id,
