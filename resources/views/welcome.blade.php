@@ -25,6 +25,12 @@
         @media(max-width:700px){body{background-attachment:scroll}}
         @media(max-width:560px){.shell{width:min(100% - 32px,1160px)}.nav{height:70px}.brand{font-size:15px}.nav-actions{gap:4px}.nav-actions .btn{padding:10px 12px;font-size:12px}.nav-actions .btn-quiet{display:none}.hero{padding:48px 0 30px;min-height:auto}.hero h1{font-size:43px;letter-spacing:-2.5px}.hero-copy>p{font-size:15px}.visual{min-height:345px;margin:4px -7px 0}.orb{width:290px;height:290px}.dashboard{padding:14px;border-radius:17px}.balance{padding:14px}.balance-amount{font-size:22px}.chart{height:80px}.float-card{padding:10px 11px}.float-card.income{left:0;top:38px}.float-card.savings{right:0;bottom:25px}.float-value{font-size:13px}.section{padding:52px 0}.features{grid-template-columns:1fr}.feature{padding:21px}.band{padding:10px 0 52px}.band-inner{align-items:flex-start;flex-direction:column;padding:27px 23px}.band h2{font-size:22px}.footer-row{align-items:flex-start;flex-direction:column}.footer-links{gap:15px}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
+        /* Homepage video experiences: retain a static fallback when media is unavailable. */
+        .hero{isolation:isolate;border-radius:28px}.hero-motion{position:absolute;inset:18px -28px;z-index:0;overflow:hidden;border-radius:28px;background:linear-gradient(105deg,rgba(247,248,252,.94),rgba(247,248,252,.72)),url('/bg.jpg') center/cover}.hero-motion video{width:100%;height:100%;object-fit:cover;opacity:.24}.hero-copy,.visual{z-index:2}.hero-motion::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(247,248,252,.9),rgba(247,248,252,.45) 60%,rgba(247,248,252,.75))}
+        .demo-section{padding:38px 0 82px}.demo-grid{display:grid;grid-template-columns:.82fr 1.18fr;gap:42px;align-items:center}.demo-copy h2{margin:12px 0;font:800 clamp(28px,3.5vw,40px)/1.15 Manrope;letter-spacing:-1.6px}.demo-copy p{color:var(--muted);line-height:1.8;font-size:14px}.demo-points{display:grid;gap:11px;margin:22px 0 0;padding:0;list-style:none;color:#526078;font-size:13px}.demo-points li{display:flex;gap:10px;align-items:center}.demo-points li::before{content:'✓';display:grid;place-items:center;flex:0 0 22px;height:22px;border-radius:7px;background:#e4f8ee;color:#12845a;font-weight:800}.demo-player{min-width:0;padding:12px;border:1px solid #e4e8f1;border-radius:22px;background:#fff;box-shadow:0 24px 60px rgba(31,41,75,.1)}.demo-player video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:13px;background:#20234f}.demo-placeholder{position:relative;display:grid;place-items:center;min-height:270px;aspect-ratio:16/9;overflow:hidden;border-radius:13px;background:radial-gradient(circle at 80% 10%,#5955b9,#20234f 62%);color:#fff;text-align:center;padding:24px}.demo-placeholder img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.62}.demo-placeholder::before,.demo-placeholder::after{content:'';position:absolute;border:1px solid #ffffff24;border-radius:50%;width:250px;height:250px}.demo-placeholder::after{width:330px;height:330px}.demo-placeholder-content{position:relative;z-index:1;max-width:360px}.demo-play-icon{width:54px;height:54px;margin:0 auto 15px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:50%;background:#ffffff20;font-size:20px}.demo-placeholder strong{display:block;font:800 19px Manrope}.demo-placeholder p{margin:8px 0 0;color:#d7daf5;font-size:12px;line-height:1.6}.demo-transcript{margin:14px 4px 4px;color:#68748a;font-size:12px;line-height:1.65}.demo-transcript summary{cursor:pointer;color:#4f46e5;font-weight:700}.demo-transcript p{margin:8px 0 0}.demo-note{margin-top:12px;color:#8791a4;font-size:11px}
+        @media(max-width:900px){.demo-grid{grid-template-columns:1fr;gap:25px}.demo-copy{text-align:center}.demo-points{width:max-content;max-width:100%;margin-left:auto;margin-right:auto;text-align:left}.hero-motion{inset:12px -16px}}
+        @media(max-width:560px){.hero{border-radius:18px}.hero-motion{inset:8px -10px;border-radius:18px}.demo-section{padding:20px 0 56px}.demo-player{padding:8px;border-radius:16px}.demo-placeholder{min-height:210px}.demo-placeholder strong{font-size:16px}}
+        @media(prefers-reduced-motion:reduce){.hero-motion video{display:none}}
     </style>
 </head>
 <body>
@@ -34,7 +40,7 @@
         Student Finance
     </a>
     <nav class="nav-links" aria-label="Main navigation">
-        <a href="#features">Features</a><a href="#preview">Preview</a><a href="#how-it-works">How it works</a>
+        <a href="#features">Features</a><a href="#preview">Preview</a><a href="#product-demo">Watch demo</a><a href="#how-it-works">How it works</a>
     </nav>
     <div class="nav-actions">
         @auth
@@ -48,6 +54,14 @@
 </header>
 <main>
     <section class="shell hero" id="preview">
+        <div class="hero-motion" data-video-experience="hero-background" aria-hidden="true">
+            @if (file_exists(public_path('videos/hero-background.mp4')) || file_exists(public_path('videos/hero-background.webm')))
+                <video id="hero-background-video" muted loop playsinline preload="none" poster="/bg.jpg">
+                    @if (file_exists(public_path('videos/hero-background.webm')))<source data-src="/videos/hero-background.webm" type="video/webm">@endif
+                    @if (file_exists(public_path('videos/hero-background.mp4')))<source data-src="/videos/hero-background.mp4" type="video/mp4">@endif
+                </video>
+            @endif
+        </div>
         <div class="hero-copy">
             <div class="pill"><span class="pill-dot"></span> Your money, in one clear view</div>
             <h1>Make your money <span>make sense.</span></h1>
@@ -78,6 +92,41 @@
             <div class="float-card savings"><div class="float-kicker"><span class="float-icon purple">◎</span> Savings goals</div><div class="float-value">Small steps add up</div><div class="float-note" style="color:#625bd7">Keep your goals in sight</div></div>
         </div>
     </section>
+    <section class="demo-section" id="product-demo" aria-labelledby="product-demo-heading">
+        <div class="shell demo-grid">
+            <div class="demo-copy reveal">
+                <div class="eyebrow">See how it works</div>
+                <h2 id="product-demo-heading">A simpler way to stay on top of your money.</h2>
+                <p>Take a quick tour of the tools that bring your everyday finances together. The walkthrough uses illustrative data only.</p>
+                <ul class="demo-points">
+                    <li>Record income and everyday expenses</li>
+                    <li>Set budgets and follow your spending</li>
+                    <li>Build savings goals and review reports</li>
+                    <li>Keep track of reminders and notifications</li>
+                </ul>
+            </div>
+            <div class="demo-player reveal">
+                @if (file_exists(public_path('videos/product-demo.mp4')) || file_exists(public_path('videos/product-demo.webm')))
+                    <video controls preload="none" playsinline poster="/videos/product-demo-poster.svg" aria-label="Student Finance Manager product walkthrough">
+                        @if (file_exists(public_path('videos/product-demo.webm')))<source src="/videos/product-demo.webm" type="video/webm">@endif
+                        @if (file_exists(public_path('videos/product-demo.mp4')))<source src="/videos/product-demo.mp4" type="video/mp4">@endif
+                        @if (file_exists(public_path('videos/product-demo-en.vtt')))<track kind="captions" src="/videos/product-demo-en.vtt" srclang="en" label="English" default>@endif
+                        Your browser does not support HTML video. Read the walkthrough transcript below.
+                    </video>
+                @else
+                    <div class="demo-placeholder">
+                        <img src="/videos/product-demo-poster.svg" alt="" width="1280" height="720">
+                        <div class="demo-placeholder-content"><span class="demo-play-icon" aria-hidden="true">▶</span><strong>Product walkthrough coming soon</strong><p>We are preparing a clear tour of the real application using safe sample financial data.</p></div>
+                    </div>
+                @endif
+                <details class="demo-transcript" id="product-demo-transcript" open>
+                    <summary>Walkthrough transcript</summary>
+                    <p>Start from the overview dashboard. Add income when money comes in and record expenses as you spend. Create budgets to monitor category limits, set savings goals to track progress, and use reports and notifications to review your financial activity.</p>
+                </details>
+                <p class="demo-note">All figures shown in the public preview are illustrative, not real customer records.</p>
+            </div>
+        </div>
+    </section>
     <section class="section" id="features">
         <div class="shell">
             <div class="section-head reveal"><div class="eyebrow">Everything in one place</div><h2>A clearer picture of your finances.</h2><p>Simple tools to help you stay organised, spot patterns and make your next money decision with confidence.</p></div>
@@ -95,6 +144,30 @@
 </main>
 <footer><div class="shell footer-row"><span>© {{ date('Y') }} Student Finance Manager. Built for better money habits.</span><div class="footer-links">@auth<a href="{{ route('dashboard') }}">Dashboard</a>@else<a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a>@endauth</div></div></footer>
 <script>
+    (() => {
+        const video = document.getElementById('hero-background-video');
+        if (!video) return;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const dataSaver = Boolean(connection?.saveData) || ['slow-2g', '2g'].includes(connection?.effectiveType);
+        if (reducedMotion || dataSaver) return;
+        video.querySelectorAll('source[data-src]').forEach(source => { source.src = source.dataset.src; source.removeAttribute('data-src'); });
+        video.load();
+        const playWhenVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            video.play().catch(() => { /* Keep the poster fallback if autoplay is blocked. */ });
+        };
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) { playWhenVisible(); observer.disconnect(); }
+            }, { threshold: 0.1 });
+            observer.observe(video);
+        } else { playWhenVisible(); }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') video.pause();
+            else if (!reducedMotion && !dataSaver) playWhenVisible();
+        });
+    })();
     (() => {
         const items = document.querySelectorAll('.reveal');
         if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
