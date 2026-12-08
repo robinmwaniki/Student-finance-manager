@@ -116,7 +116,7 @@ GitHub Pages is not a deployment target for this application: it serves static f
 
 For the isolated disposable Render Blueprint setup and its limitations, see [docs/RENDER-STAGING.md](docs/RENDER-STAGING.md). For production requirements, environment configuration, migrations, scheduler/queue operation, backups and smoke tests, follow [docs/PRODUCTION-DEPLOYMENT.md](docs/PRODUCTION-DEPLOYMENT.md).
 
-Do not describe the application as production-ready until the release gate in the production deployment guide has been met.
+This deployment status is a point-in-time snapshot; check the Render dashboard before relying on its availability or running version. Do not describe the application as production-ready until the release gate in the production deployment guide has been met.
 
 ## Legacy data and privacy
 
