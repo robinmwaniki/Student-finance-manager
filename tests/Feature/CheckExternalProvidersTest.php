@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class CheckExternalProvidersTest extends TestCase
+{
+    public function test_provider_diagnostic_checks_keyless_endpoints_and_only_reports_alpha_vantage_key_presence(): void
+    {
+        config(['services.alpha_vantage.key' => 'never-print-this-secret']);
+        Http::fake(function (Request $request) {
+            $url = $request->url();
+
+            if (str_contains($url, 'nominatim.openstreetmap.org')) {
+                return Http::response([['lat' => '-1.28', 'lon' => '36.81']], 200);
+            }
+
+            if (str_contains($url, 'api.open-meteo.com')) {
+                return Http::response(['current' => ['temperature_2m' => 23.5]], 200);
+            }
+
+            if (str_contains($url, 'overpass-api.de')) {
+                return Http::response(['elements' => []], 200);
+            }
+
+            if (str_contains($url, 'api.worldbank.org')) {
+                return Http::response([['page' => 1], []], 200);
+            }
+
+            if (str_contains($url, 'date.nager.at')) {
+                return Http::response([], 200);
+            }
+
+            if (str_contains($url, 'api.coingecko.com')) {
+                return Http::response(['bitcoin' => ['usd' => 65000]], 200);
+            }
+
+            if (str_contains($url, 'news.google.com')) {
+                return Http::response('<rss><channel><item><title>Finance update</title></item></channel></rss>', 200);
+            }
+
+            if (str_contains($url, 'countries.dev')) {
+                return Http::response([['name' => 'Kenya', 'alpha2Code' => 'KE']], 200);
+            }
+
+            if (str_contains($url, 'api.frankfurter.dev')) {
+                return Http::response(['base' => 'USD', 'quote' => 'EUR', 'rate' => 0.92], 200);
+            }
+
+            if (str_contains($url, 'world.openfoodfacts.org')) {
+                return Http::response(['status' => 1], 200);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->assertSame(0, Artisan::call('finance:check-providers'));
+
+        $output = Artisan::output();
+        $this->assertStringContainsString('Open-Meteo weather', $output);
+        $this->assertStringContainsString('Overpass nearby places', $output);
+        $this->assertStringContainsString('Alpha Vantage (optional)', $output);
+        $this->assertStringContainsString('configured', $output);
+        $this->assertStringNotContainsString('never-print-this-secret', $output);
+        Http::assertSentCount(10);
+    }
+
+    public function test_provider_diagnostic_returns_failure_when_a_provider_is_unavailable(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.coingecko.com')) {
+                return Http::response(['error' => 'rate limited'], 429);
+            }
+
+            if (str_contains($request->url(), 'nominatim.openstreetmap.org')) {
+                return Http::response([['lat' => '-1.28', 'lon' => '36.81']], 200);
+            }
+
+            if (str_contains($request->url(), 'api.open-meteo.com')) {
+                return Http::response(['current' => ['temperature_2m' => 23.5]], 200);
+            }
+
+            if (str_contains($request->url(), 'overpass-api.de')) {
+                return Http::response(['elements' => []], 200);
+            }
+
+            if (str_contains($request->url(), 'api.worldbank.org')) {
+                return Http::response([['page' => 1], []], 200);
+            }
+
+            if (str_contains($request->url(), 'date.nager.at')) {
+                return Http::response([], 200);
+            }
+
+            if (str_contains($request->url(), 'news.google.com')) {
+                return Http::response('<rss><channel /></rss>', 200);
+            }
+
+            if (str_contains($request->url(), 'countries.dev')) {
+                return Http::response([['name' => 'Kenya']], 200);
+            }
+
+            if (str_contains($request->url(), 'api.frankfurter.dev')) {
+                return Http::response(['base' => 'USD', 'quote' => 'EUR', 'rate' => 0.92], 200);
+            }
+
+            if (str_contains($request->url(), 'world.openfoodfacts.org')) {
+                return Http::response(['status' => 1], 200);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->assertSame(1, Artisan::call('finance:check-providers'));
+        $this->assertStringContainsString('unavailable', Artisan::output());
+    }
+}
