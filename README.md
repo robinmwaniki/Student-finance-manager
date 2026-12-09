@@ -2,7 +2,7 @@
 
 A full-stack personal finance management application built with **Laravel 13, PHP 8.5 and PostgreSQL 18**. It helps users record and understand income, expenses, budgets, savings, debts and recurring transactions, with reporting, learning tools and optional market information.
 
-> **Development status:** The Laravel application and the current feature roadmap are implemented on `develop`. The project is not yet verified as a production deployment. The repository's default branch is still `main`; use `develop` for the current application source and integration work.
+> **Development status:** `develop` is the active integration branch. A Render-hosted evaluation instance is currently live from this branch; it is not a production release. The repository's default branch remains `main`, which has not yet been promoted to the current integration state.
 
 ## Current capabilities
 
@@ -12,7 +12,8 @@ A full-stack personal finance management application built with **Laravel 13, PH
 - Savings goals and contributions, debt tracking, reminders and financial journal.
 - Reports, charts, CSV/PDF exports and email delivery configuration.
 - Achievements, financial learning quizzes and streaks.
-- Financial calculators, currency-aware expense handling and a browser-local QR code generator.
+- Financial calculators, currency-aware expense handling with Frankfurter v2 / CBK reference-rate support, and a browser-local QR code generator.
+- On-demand external-provider diagnostics via `php artisan finance:check-providers`; checks are not part of routine CI and do not guarantee provider uptime.
 - Optional AI financial assistance and Kenya/market information widgets.
 - User-scoped financial records, account controls and security-focused validation.
 
@@ -101,11 +102,21 @@ Do not create new feature work from the old `feature/laravel-13-postgresql-migra
 
 ## Deployment
 
-This repository does **not** currently establish a verified production host. The GitHub Pages homepage setting is not a deployment target for this application: GitHub Pages serves static files and cannot run Laravel/PHP, scheduled jobs, queue workers or PostgreSQL.
+A Render-hosted evaluation instance is currently configured and was verified live on **8 December 2026**:
 
-Use a PHP-capable application host and a managed or separately provisioned PostgreSQL database. Follow [docs/PRODUCTION-DEPLOYMENT.md](docs/PRODUCTION-DEPLOYMENT.md) for the deployment checklist, required environment configuration, scheduler/queue operation, backup and restore guidance, and post-deployment smoke tests. For the disposable Render staging setup, see [docs/RENDER-STAGING.md](docs/RENDER-STAGING.md).
+- **URL:** https://student-finance-manager-5yly.onrender.com
+- **Render service:** `student-finance-manager`
+- **Deployment branch:** `develop` (automatic deploys on new commits)
+- **Plan / region:** Free / Singapore
+- **Verified live commit:** `1c8a2a9` (provider-health diagnostics)
 
-Do not describe the application as live until a real deployment has been configured and the smoke tests have been completed.
+This is a **staging/evaluation deployment, not a production release**. Render's free web service can sleep after inactivity and its local filesystem is not durable across restarts or redeploys. Do not use it as the sole storage location for uploads or as a production environment for real financial records. The current deployment's database durability, backups, queue worker and scheduler must be verified independently before production use.
+
+GitHub Pages is not a deployment target for this application: it serves static files and cannot run Laravel/PHP, scheduled jobs, queue workers or PostgreSQL.
+
+For the isolated disposable Render Blueprint setup and its limitations, see [docs/RENDER-STAGING.md](docs/RENDER-STAGING.md). For production requirements, environment configuration, migrations, scheduler/queue operation, backups and smoke tests, follow [docs/PRODUCTION-DEPLOYMENT.md](docs/PRODUCTION-DEPLOYMENT.md).
+
+This deployment status is a point-in-time snapshot; check the Render dashboard before relying on its availability or running version. Do not describe the application as production-ready until the release gate in the production deployment guide has been met.
 
 ## Legacy data and privacy
 
