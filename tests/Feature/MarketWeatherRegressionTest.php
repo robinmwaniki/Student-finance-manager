@@ -42,7 +42,7 @@ class MarketWeatherRegressionTest extends TestCase
             ->assertJsonPath('current.temperature_2m', 24.5)
             ->assertJsonPath('current.relative_humidity_2m', 55)
             ->assertJsonPath('current.apparent_temperature', 25)
-            ->assertJsonPath('current.wind_speed_10m', 12.0)
+            ->assertJsonPath('current.wind_speed_10m', 12)
             ->assertJsonPath('timezone', 'Africa/Nairobi')
             ->assertJsonPath('source', 'Open-Meteo')
             ->assertJsonPath('location', 'Location selected in your browser')
