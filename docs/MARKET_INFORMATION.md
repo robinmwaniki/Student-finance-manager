@@ -13,18 +13,21 @@ The market page loads each information section asynchronously. Provider outages 
 | Commodity references | Alpha Vantage WTI and Brent monthly series | Optional ALPHA_VANTAGE_API_KEY | 12 hours fresh; 14 days stale fallback |
 | Kenya finance news | Google News RSS search | None | 30 minutes fresh; 24 hours stale fallback |
 | Weather | Open-Meteo | None | 15 minutes fresh; 3 hours stale fallback |
-| Nearby banks and ATMs | Nominatim + Overpass / OpenStreetMap | None | User-initiated request; not stored in application records |
+| Nearby banks and ATMs | Nominatim + Overpass / OpenStreetMap | None | Geocoding: 7 days; nearby results: 15 minutes fresh, 6 hours stale |
 
 Stock and commodity quotes are optional and disabled when no server-side Alpha Vantage key is configured. The application does not require external providers to load core finance pages.
 
-## Location privacy
+## Location privacy and provider handling
 
 - The market and dashboard pages do not request geolocation on load.
 - Browser geolocation is invoked only from an explicit “Use my location” button click, after which the browser asks the user for permission.
 - A manual town, estate or landmark search is also available and is sent to Nominatim only after form submission.
 - Coordinates are used for the immediate weather or nearby-place request and are not written to user records.
-- Weather cache keys use coordinates rounded to two decimal places and expire after 15 minutes; nearby-place searches are not cached.
-- Nearby search is limited to banks and ATMs within a 3 km radius. OpenStreetMap coverage may be incomplete or stale; confirm details with the provider.
+- Weather cache keys use coordinates rounded to two decimal places and expire after 15 minutes; stale weather is retained for up to 3 hours.
+- Successful and unsuccessful manual geocoding lookups are cached for 7 days. Nominatim requests are serialized through a shared cache lock and paced at least one second apart. No autocomplete or bulk geocoding is performed.
+- Nearby search is limited to banks and ATMs within a 3 km radius. Coordinates are rounded to four decimal places for the nearby cache key; results are cached for 15 minutes with a stale fallback of up to 6 hours. This cache is operational cache data, not a user profile or finance record.
+- OpenStreetMap coverage may be incomplete or stale; confirm details with the provider.
+- Open-Meteo requires visible attribution and its free API terms are limited to non-commercial use. Obtain permission or use a suitably licensed provider before using the free endpoint in a commercial product/service.
 
 ## Inflation and purchasing power
 
@@ -39,10 +42,15 @@ The inflation chart uses annual Kenya consumer-price inflation observations from
 - None of these widgets is a source for financial transactions, investment advice or a guaranteed executable price.
 - Weather data is model-based and may differ from local observations.
 
+## Currency reference rates
+
+The currency converter uses Frankfurter v2 as its primary provider for current and historical reference rates. Frankfurter's response may identify the Central Bank of Kenya (CBK) among the contributing providers for a blended quote; the application reports the source metadata returned by the provider.
+
+If Frankfurter is unavailable, the application may use open.er-api.com v6 for a latest/current reference quote only. This fallback is not used for historical-date requests and does not override an unsupported currency pair. Both sources provide indicative reference data, not executable bank, card or M-Pesa rates. The returned observation date and source are retained with the quote; older observations may require explicit user acceptance.
+
 ## Operations
 
 Set ALPHA_VANTAGE_API_KEY in the server environment to enable stock and commodity widgets. Do not expose the key in Blade, JavaScript or browser requests. Clear the Laravel configuration cache after changing provider credentials.
-
 
 ## Country reference catalog
 
@@ -50,4 +58,4 @@ The authenticated `/market/countries` endpoint returns normalized ISO country co
 
 ## On-demand provider diagnostics
 
-Run `php artisan finance:check-providers` to check current connectivity and basic response shapes across the keyless providers, including the weather geocoder and forecast endpoint. The diagnostic uses a generic Nairobi coordinate/location, never a user's coordinates or financial data, and does not modify application records. Alpha Vantage is checked for configuration presence only; its secret is never printed or sent. Do not schedule this command as part of routine CI or every page request: provider throttling and outages must not make the core application or CI unreliable. The result is a point-in-time check, not an SLA or a complete browser-level test.
+Run `php artisan finance:check-providers` to check current connectivity and basic response shapes across the keyless providers, including the weather geocoder and forecast endpoint. The diagnostic uses a generic Nairobi coordinate/location, never a user's coordinates or financial data, and does not modify application records. Alpha Vantage is checked for configuration presence only; its secret is never printed or sent. The currency diagnostic checks Frankfurter directly, not the open.er-api.com fallback. Do not schedule this command as part of routine CI or every page request: provider throttling and outages must not make the core application or CI unreliable. The result is a point-in-time check, not an SLA or a complete browser-level test.
