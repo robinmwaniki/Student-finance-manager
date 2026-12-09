@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -12,13 +13,18 @@ class CurrencyRateService
         'KES', 'USD', 'EUR', 'GBP', 'TZS', 'UGX', 'ZAR', 'AED', 'INR', 'CAD', 'AUD', 'JPY', 'CHF', 'CNY', 'NGN',
     ];
 
+    public function __construct(
+        private readonly FrankfurterRateProvider $frankfurter,
+        private readonly DecimalMathService $decimal,
+    ) {}
+
     public function currencies(): array
     {
         return self::CURRENCIES;
     }
 
     /**
-     * @return array{from: string, to: string, rate: float, rate_decimal: string, updated_at: string, retrieved_at: string, source: string, stale: bool}|null
+     * @return array{from: string, to: string, rate: string, updated_at: string, retrieved_at: string, source: string, stale: bool}|null
      */
     public function quote(string $from, string $to, ?string $date = null): ?array
     {
@@ -31,95 +37,146 @@ class CurrencyRateService
             return null;
         }
 
+        $retrievedAt = now(config('app.timezone'))->toIso8601String();
+
         if ($from === $to) {
             return [
                 'from' => $from,
                 'to' => $to,
-                'rate' => 1.0,
-                'rate_decimal' => '1',
-                'updated_at' => $date ?? now('UTC')->toDateString(),
-                'retrieved_at' => now('UTC')->toIso8601String(),
+                'rate' => '1.0000000000',
+                'updated_at' => $date ?? now(config('app.timezone'))->toDateString(),
+                'retrieved_at' => $retrievedAt,
                 'source' => 'Same currency',
                 'stale' => false,
             ];
         }
 
-        $pair = $from.':'.$to.':'.($date ?? 'latest');
-        $freshKey = 'public-fx:v2:fresh:'.$pair;
-        $staleKey = 'public-fx:v2:stale:'.$pair;
-        $fresh = Cache::get($freshKey);
+        $cacheId = hash('sha256', implode('|', [$from, $to, $date ?? 'latest']));
+        $freshKey = 'public-fx:v2:fresh:'.$cacheId;
+        $staleKey = 'public-fx:v2:stale:'.$cacheId;
 
-        if (is_array($fresh) && is_string($fresh['rate_decimal'] ?? null) && DecimalArithmetic::compare($fresh['rate_decimal'], '0') > 0) {
-            return [...$fresh, 'stale' => false];
+        $fresh = Cache::get($freshKey);
+        if ($this->isCachedQuote($fresh)) {
+            return [...$fresh, 'from' => $from, 'to' => $to, 'stale' => (bool) ($fresh['requires_acceptance'] ?? false)];
         }
 
-        try {
-            $url = 'https://api.frankfurter.dev/v2/rate/'.strtolower($from).'/'.strtolower($to);
-            $query = [];
-            if ($date !== null) {
-                $query['date'] = $date;
-            }
-            if ($from === 'KES' || $to === 'KES') {
-                $query['providers'] = 'cbk';
-            }
-            $response = Http::acceptJson()
-                ->timeout(5)
-                ->connectTimeout(2)
-                ->get($url, $query);
+        $providerResult = $this->frankfurter->quote($from, $to, $date);
 
-            if ($response->successful()) {
-                $payload = $response->json();
-                $rateDecimal = $this->extractRateDecimal($response->body());
+        if ($providerResult['status'] === 'unsupported') {
+            // A 404/422 means this exact pair/date is not available. Do not
+            // substitute a different base currency or an unrelated stale pair.
+            return null;
+        }
 
-                if (is_array($payload)
-                    && strtoupper((string) ($payload['base'] ?? '')) === $from
-                    && strtoupper((string) ($payload['quote'] ?? '')) === $to
-                    && is_string($payload['date'] ?? null)
-                    && $this->isValidDate($payload['date'])
-                    && $rateDecimal !== null
-                    && DecimalArithmetic::compare($rateDecimal, '0') > 0) {
-                    $data = [
-                        'from' => $from,
-                        'to' => $to,
-                        'rate' => (float) $rateDecimal,
-                        'rate_decimal' => $rateDecimal,
-                        'updated_at' => $payload['date'],
-                        'retrieved_at' => now('UTC')->toIso8601String(),
-                        'source' => ($from === 'KES' || $to === 'KES')
-                            ? 'Frankfurter v2 — Central Bank of Kenya indicative reference rates'
-                            : 'Frankfurter v2 — blended official reference rates',
-                    ];
-                    Cache::put($freshKey, $data, $date === null ? now()->addHour() : now()->addDays(30));
-                    Cache::put($staleKey, $data, now()->addDays(30));
+        if ($providerResult['status'] === 'success') {
+            $requiresAcceptance = $date !== null && $providerResult['date'] < $date;
+            $data = [
+                'rate' => $providerResult['rate'],
+                'updated_at' => $providerResult['date'],
+                'retrieved_at' => $retrievedAt,
+                'source' => $providerResult['source'],
+                'requires_acceptance' => $requiresAcceptance,
+            ];
 
-                    return [...$data, 'stale' => false];
-                }
+            $this->cacheQuote($freshKey, $staleKey, $data, $date);
+
+            return [...$data, 'from' => $from, 'to' => $to, 'stale' => $requiresAcceptance];
+        }
+
+        // The fallback provider offers current rates only. Historical requests
+        // remain tied to the exact Frankfurter observation date.
+        if ($date === null || $date === now(config('app.timezone'))->toDateString()) {
+            $fallback = $this->fallbackLatestQuote($from, $to);
+
+            if ($fallback !== null) {
+                $requiresAcceptance = $date !== null && $fallback['updated_at'] < $date;
+                $data = [
+                    ...$fallback,
+                    'retrieved_at' => $retrievedAt,
+                    'requires_acceptance' => $requiresAcceptance,
+                ];
+                $this->cacheQuote($freshKey, $staleKey, $data, $date);
+
+                return [...$data, 'from' => $from, 'to' => $to, 'stale' => $requiresAcceptance];
             }
-        } catch (Throwable) {
-            // The exact-pair cached value below is the only permitted fallback.
         }
 
         $stale = Cache::get($staleKey);
-        if (is_array($stale) && is_string($stale['rate_decimal'] ?? null) && DecimalArithmetic::compare($stale['rate_decimal'], '0') > 0) {
-            return [...$stale, 'stale' => true];
+        if ($this->isCachedQuote($stale)) {
+            return [...$stale, 'from' => $from, 'to' => $to, 'stale' => true];
         }
 
         return null;
     }
 
-    private function isValidDate(string $date): bool
+    private function fallbackLatestQuote(string $base, string $quote): ?array
     {
-        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-
-        return $parsed !== false && $parsed->format('Y-m-d') === $date;
-    }
-
-    private function extractRateDecimal(string $body): ?string
-    {
-        if (preg_match('/"rate"\s*:\s*([0-9]+(?:\.[0-9]+)?)/', $body, $matches) !== 1) {
+        try {
+            $response = Http::acceptJson()
+                ->timeout(5)
+                ->connectTimeout(2)
+                ->get('https://open.er-api.com/v6/latest/'.rawurlencode($base));
+        } catch (Throwable) {
             return null;
         }
 
-        return $matches[1];
+        if (! $response->successful()
+            || $response->json('result') !== 'success'
+            || strtoupper((string) $response->json('base_code')) !== $base) {
+            return null;
+        }
+
+        $pattern = '/"rates"\s*:\s*\{[^}]*"'.preg_quote($quote, '/').'"\s*:\s*(\d+(?:\.\d+)?)/s';
+        if (! preg_match($pattern, $response->body(), $matches)) {
+            return null;
+        }
+
+        try {
+            $rate = $this->decimal->toFixed($matches[1], 10);
+            $updatedAt = Carbon::parse((string) $response->json('time_last_update_utc'))->toDateString();
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($this->decimal->compare($rate, '0') <= 0) {
+            return null;
+        }
+
+        return [
+            'rate' => $rate,
+            'updated_at' => $updatedAt,
+            'source' => 'open.er-api.com (fallback reference rate)',
+        ];
+    }
+
+    private function cacheQuote(string $freshKey, string $staleKey, array $data, ?string $date): void
+    {
+        $isLatestObservation = $date === null || $date === now(config('app.timezone'))->toDateString();
+        $freshMinutes = $isLatestObservation ? 60 : 43200;
+        $staleDays = $isLatestObservation ? 7 : 365;
+
+        Cache::put($freshKey, $data, now()->addMinutes($freshMinutes));
+        Cache::put($staleKey, $data, now()->addDays($staleDays));
+    }
+
+    private function isCachedQuote(mixed $quote): bool
+    {
+        return is_array($quote)
+            && is_string($quote['rate'] ?? null)
+            && preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
+            && is_string($quote['updated_at'] ?? null)
+            && is_string($quote['retrieved_at'] ?? null)
+            && is_string($quote['source'] ?? null);
+    }
+
+    private function isValidDate(string $date): bool
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+            return false;
+        }
+
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+
+        return checkdate($month, $day, $year) && $date <= now(config('app.timezone'))->toDateString();
     }
 }
