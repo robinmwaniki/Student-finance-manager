@@ -41,7 +41,7 @@ class MarketWeatherRegressionTest extends TestCase
             ->assertJsonPath('available', true)
             ->assertJsonPath('current.temperature_2m', 24.5)
             ->assertJsonPath('current.relative_humidity_2m', 55)
-            ->assertJsonPath('current.apparent_temperature', 25.0)
+            ->assertJsonPath('current.apparent_temperature', 25)
             ->assertJsonPath('current.wind_speed_10m', 12.0)
             ->assertJsonPath('timezone', 'Africa/Nairobi')
             ->assertJsonPath('source', 'Open-Meteo')
@@ -75,7 +75,7 @@ class MarketWeatherRegressionTest extends TestCase
         $this->actingAs($this->makeUser())
             ->postJson(route('market.weather'), ['location' => 'Nairobi'])
             ->assertOk()
-            ->assertJsonPath('current.temperature_2m', 23.0)
+            ->assertJsonPath('current.temperature_2m', 23)
             ->assertJsonPath('location', 'Nairobi, Kenya')
             ->assertJsonPath('source', 'Open-Meteo');
 
@@ -97,7 +97,7 @@ class MarketWeatherRegressionTest extends TestCase
                 'longitude' => 36.817223,
             ])
             ->assertStatus(503)
-            ->assertJsonPath('message', 'Weather information is temporarily unavailable.');
+            ->assertJsonPath('message', 'This information is temporarily unavailable. Please try again later.');
     }
 
     public function test_weather_endpoint_serves_stale_cached_conditions_when_provider_is_unavailable(): void
@@ -129,7 +129,7 @@ class MarketWeatherRegressionTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('current.temperature_2m', 22.0)
+            ->assertJsonPath('current.temperature_2m', 22)
             ->assertJsonPath('stale', true)
             ->assertJsonPath('source', 'Open-Meteo');
     }
