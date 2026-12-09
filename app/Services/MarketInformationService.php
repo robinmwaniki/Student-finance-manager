@@ -298,81 +298,109 @@ class MarketInformationService
 
     public function geocode(string $location): ?array
     {
-        $location = trim($location);
+        $location = trim(preg_replace('/\\s+/u', ' ', $location) ?? $location);
         if ($location === '' || mb_strlen($location) > 120) {
             return null;
         }
 
-        $response = Http::withHeaders(['User-Agent' => 'StudentFinanceManager/1.0 (location lookup)'])
-            ->acceptJson()->timeout(5)->connectTimeout(3)
-            ->get('https://nominatim.openstreetmap.org/search', [
-                'q' => $location,
-                'format' => 'jsonv2',
-                'limit' => 1,
-            ]);
-        if (! $response->successful()) {
-            return null;
-        }
-        $place = $response->json('0');
-        if (! is_array($place) || ! is_numeric($place['lat'] ?? null) || ! is_numeric($place['lon'] ?? null)) {
-            return null;
-        }
+        $cacheKey = 'market:geocode:'.hash('sha256', mb_strtolower($location));
 
-        return [
-            'latitude' => (float) $place['lat'],
-            'longitude' => (float) $place['lon'],
-            'label' => $this->safeText((string) ($place['display_name'] ?? $location), 160),
-        ];
+        return Cache::remember($cacheKey, now()->addDays(7), function () use ($location): ?array {
+            try {
+                $response = Cache::lock('market:nominatim:request-lock', 15)->block(6, function () use ($location) {
+                    $lastRequestAt = Cache::get('market:nominatim:last-request-at');
+                    if (is_numeric($lastRequestAt)) {
+                        $remainingMicroseconds = (int) max(0, (1 - (microtime(true) - (float) $lastRequestAt)) * 1_000_000);
+                        if ($remainingMicroseconds > 0) {
+                            usleep($remainingMicroseconds);
+                        }
+                    }
+
+                    Cache::put('market:nominatim:last-request-at', microtime(true), now()->addMinutes(2));
+
+                    return Http::withHeaders([
+                        'User-Agent' => 'StudentFinanceManager/1.0 (location lookup; contact: support@studentfinancemanager.app)',
+                    ])->acceptJson()->timeout(5)->connectTimeout(3)
+                        ->get('https://nominatim.openstreetmap.org/search', [
+                            'q' => $location,
+                            'format' => 'jsonv2',
+                            'limit' => 1,
+                        ]);
+                });
+
+                if (! $response->successful()) {
+                    return null;
+                }
+
+                $place = $response->json('0');
+                if (! is_array($place) || ! is_numeric($place['lat'] ?? null) || ! is_numeric($place['lon'] ?? null)) {
+                    return null;
+                }
+
+                return [
+                    'latitude' => (float) $place['lat'],
+                    'longitude' => (float) $place['lon'],
+                    'label' => $this->safeText((string) ($place['display_name'] ?? $location), 160),
+                ];
+            } catch (Throwable) {
+                return null;
+            }
+        });
     }
 
     public function nearby(float $latitude, float $longitude): array
     {
         abort_if($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180, 422);
-        $query = '[out:json][timeout:15];(node(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];way(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];);out center tags;';
-        $response = Http::asForm()->acceptJson()->timeout(18)->connectTimeout(4)
-            ->post('https://overpass-api.de/api/interpreter', ['data' => $query]);
-        $response->throw();
-        $elements = $response->json('elements');
-        if (! is_array($elements)) {
-            throw new \RuntimeException('Invalid OpenStreetMap response.');
-        }
+        $cacheKey = 'nearby-banks-atms:'.round($latitude, 3).':'.round($longitude, 3);
 
-        $places = [];
-        foreach ($elements as $element) {
-            $tags = $element['tags'] ?? [];
-            $lat = $element['lat'] ?? $element['center']['lat'] ?? null;
-            $lon = $element['lon'] ?? $element['center']['lon'] ?? null;
-            if (! is_array($tags) || ! is_numeric($lat) || ! is_numeric($lon)) {
-                continue;
+        return $this->cached($cacheKey, 15, 360, function () use ($latitude, $longitude): array {
+            $query = '[out:json][timeout:15];(node(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];way(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];);out center tags;';
+            $response = Http::asForm()->acceptJson()->timeout(18)->connectTimeout(4)
+                ->post('https://overpass-api.de/api/interpreter', ['data' => $query]);
+            $response->throw();
+            $elements = $response->json('elements');
+            if (! is_array($elements)) {
+                throw new \\RuntimeException('Invalid OpenStreetMap response.');
             }
-            $distance = $this->distanceKm($latitude, $longitude, (float) $lat, (float) $lon);
-            if ($distance > 3.0) {
-                continue;
+
+            $places = [];
+            foreach ($elements as $element) {
+                $tags = $element['tags'] ?? [];
+                $lat = $element['lat'] ?? $element['center']['lat'] ?? null;
+                $lon = $element['lon'] ?? $element['center']['lon'] ?? null;
+                if (! is_array($tags) || ! is_numeric($lat) || ! is_numeric($lon)) {
+                    continue;
+                }
+                $distance = $this->distanceKm($latitude, $longitude, (float) $lat, (float) $lon);
+                if ($distance > 3.0) {
+                    continue;
+                }
+                $places[] = [
+                    'name' => $this->safeText((string) ($tags['name'] ?? (($tags['amenity'] ?? '') === 'atm' ? 'ATM' : 'Bank')), 100),
+                    'type' => ($tags['amenity'] ?? '') === 'atm' ? 'ATM' : 'Bank',
+                    'distance_km' => round($distance, 2),
+                    'address' => $this->safeText(implode(', ', array_filter([
+                        $tags['addr:street'] ?? null,
+                        $tags['addr:suburb'] ?? null,
+                        $tags['addr:city'] ?? null,
+                    ])), 160),
+                    'latitude' => (float) $lat,
+                    'longitude' => (float) $lon,
+                ];
             }
-            $places[] = [
-                'name' => $this->safeText((string) ($tags['name'] ?? (($tags['amenity'] ?? '') === 'atm' ? 'ATM' : 'Bank')), 100),
-                'type' => ($tags['amenity'] ?? '') === 'atm' ? 'ATM' : 'Bank',
-                'distance_km' => round($distance, 2),
-                'address' => $this->safeText(implode(', ', array_filter([
-                    $tags['addr:street'] ?? null,
-                    $tags['addr:suburb'] ?? null,
-                    $tags['addr:city'] ?? null,
-                ])), 160),
-                'latitude' => (float) $lat,
-                'longitude' => (float) $lon,
+
+            usort($places, fn (array $a, array $b): int => $a['distance_km'] <=> $b['distance_km']);
+
+            return [
+                'available' => true,
+                'places' => array_slice($places, 0, 20),
+                'radius_km' => 3,
+                'source' => 'OpenStreetMap contributors · Overpass API',
+                'source_url' => 'https://www.openstreetmap.org/copyright',
+                'fetched_at' => now('UTC')->toIso8601String(),
+                'disclaimer' => 'Map data may be incomplete or out of date. Confirm opening hours and services with the provider.',
             ];
-        }
-
-        usort($places, fn (array $a, array $b): int => $a['distance_km'] <=> $b['distance_km']);
-
-        return [
-            'available' => true,
-            'places' => array_slice($places, 0, 20),
-            'radius_km' => 3,
-            'source' => 'OpenStreetMap contributors · Overpass API',
-            'fetched_at' => now('UTC')->toIso8601String(),
-            'disclaimer' => 'Map data may be incomplete or out of date. Confirm opening hours and services with the provider.',
-        ];
+        });
     }
 
     public function purchasingPower(float $amount, int $years): ?array
