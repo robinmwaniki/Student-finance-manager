@@ -362,7 +362,7 @@ class MarketInformationService
             $response->throw();
             $elements = $response->json('elements');
             if (! is_array($elements)) {
-                throw new \\RuntimeException('Invalid OpenStreetMap response.');
+                throw new \RuntimeException('Invalid OpenStreetMap response.');
             }
 
             $places = [];
