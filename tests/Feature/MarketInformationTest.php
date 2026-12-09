@@ -221,6 +221,42 @@ class MarketInformationTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_geocoding_results_are_cached_by_normalized_location(): void
+    {
+        Http::fake([
+            'nominatim.openstreetmap.org/*' => Http::response([
+                ['lat' => '-1.286389', 'lon' => '36.817223', 'display_name' => 'Nairobi, Kenya'],
+            ], 200),
+        ]);
+
+        $market = app(MarketInformationService::class);
+        $first = $market->geocode('  Nairobi   Kenya ');
+        $second = $market->geocode('nairobi kenya');
+
+        $this->assertSame($first, $second);
+        $this->assertSame('Nairobi, Kenya', $second['label']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_nearby_results_are_cached_for_rounded_coordinates(): void
+    {
+        Http::fake([
+            'overpass-api.de/*' => Http::response([
+                'elements' => [
+                    ['type' => 'node', 'lat' => -1.29, 'lon' => 36.82, 'tags' => ['amenity' => 'atm', 'name' => 'ATM Westlands']],
+                ],
+            ], 200),
+        ]);
+
+        $market = app(MarketInformationService::class);
+        $first = $market->nearby(-1.2864, 36.8172);
+        $second = $market->nearby(-1.28641, 36.81721);
+
+        $this->assertSame($first['places'], $second['places']);
+        $this->assertSame('https://www.openstreetmap.org/copyright', $first['source_url']);
+        Http::assertSentCount(1);
+    }
+
     public function test_weather_endpoint_supports_manual_location_and_provider_failure_is_graceful(): void
     {
         Http::fake([
