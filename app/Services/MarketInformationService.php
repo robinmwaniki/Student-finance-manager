@@ -351,7 +351,9 @@ class MarketInformationService
     public function nearby(float $latitude, float $longitude): array
     {
         abort_if($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180, 422);
-        $cacheKey = 'nearby-banks-atms:'.round($latitude, 3).':'.round($longitude, 3);
+        $latitude = round($latitude, 4);
+        $longitude = round($longitude, 4);
+        $cacheKey = 'nearby-banks-atms:'.$latitude.':'.$longitude;
 
         return $this->cached($cacheKey, 15, 360, function () use ($latitude, $longitude): array {
             $query = '[out:json][timeout:15];(node(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];way(around:3000,'.$latitude.','.$longitude.')[amenity~"^(bank|atm)$"];);out center tags;';
