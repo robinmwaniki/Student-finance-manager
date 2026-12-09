@@ -77,12 +77,12 @@
         </form>
         <div id="nearby-status" class="muted" style="font-size:11px;margin-top:12px" aria-live="polite"></div>
         <div id="nearby-list" style="margin-top:8px"></div>
-        <p class="muted" style="font-size:10px;margin-top:10px">OpenStreetMap data may be incomplete or out of date. Confirm opening hours and services with the provider.</p>
+        <p class="muted" style="font-size:10px;margin-top:10px">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · Data available under the <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">Open Database License (ODbL)</a>. Map data may be incomplete or out of date. Confirm opening hours and services with the provider.</p>
     </section>
 
     <section class="card">
         <h2 class="section-heading">Weather · optional</h2>
-        <p class="muted" style="font-size:11px">Weather is an optional dashboard enhancement. Search for a city or choose to share your location with this request only.</p>
+        <p class="muted" style="font-size:11px">Weather is an optional dashboard enhancement. Search for a city or choose to share your location with this request only. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
         <form id="weather-search" style="display:flex;gap:8px">
             <input name="location" type="text" maxlength="120" placeholder="e.g. Nairobi" required style="min-width:0;flex:1">
             <button class="btn" type="submit">Get weather</button>
