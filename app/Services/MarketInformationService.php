@@ -319,7 +319,7 @@ class MarketInformationService
                     Cache::put('market:nominatim:last-request-at', microtime(true), now()->addMinutes(2));
 
                     return Http::withHeaders([
-                        'User-Agent' => 'StudentFinanceManager/1.0 (location lookup; contact: support@studentfinancemanager.app)',
+                        'User-Agent' => 'StudentFinanceManager/1.0 (location lookup)',
                     ])->acceptJson()->timeout(5)->connectTimeout(3)
                         ->get('https://nominatim.openstreetmap.org/search', [
                             'q' => $location,
