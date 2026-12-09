@@ -1,5 +1,7 @@
 # Keyless public API integrations
 
+Assessment last reviewed: 2026-12-09. Recheck provider terms before material changes in deployment, monetization or usage volume.
+
 This document records the current no-key public data providers used by Student Finance Manager and the conditions that apply to retaining them. All providers are optional enrichment: the authenticated finance application and financial ledger must continue to work when any external provider is unavailable.
 
 "Keyless" describes authentication only. It does not mean unlimited use, a service-level agreement, unrestricted commercial use, or permission to redistribute provider data.
