@@ -92,12 +92,20 @@ class CheckExternalProviders extends Command
             ->get('https://countries.dev/countries', ['fields' => 'name,alpha2Code,currencies']),
             fn ($response): bool => is_array($response->json()) && array_is_list($response->json()));
 
-        $check('Frankfurter reference rates', fn () => Http::acceptJson()->timeout(8)->connectTimeout(3)
-            ->get('https://api.frankfurter.dev/v2/rate/usd/eur'),
+        $check('Frankfurter KES reference rate', fn () => Http::acceptJson()->timeout(8)->connectTimeout(3)
+            ->get('https://api.frankfurter.dev/v2/rate/kes/usd'),
             fn ($response): bool => is_array($response->json())
-                && strtoupper((string) $response->json('base')) === 'USD'
-                && strtoupper((string) $response->json('quote')) === 'EUR'
-                && is_numeric($response->json('rate')));
+                && strtoupper((string) $response->json('base')) === 'KES'
+                && strtoupper((string) $response->json('quote')) === 'USD'
+                && is_numeric($response->json('rate'))
+                && (float) $response->json('rate') > 0);
+
+        $check('open.er-api current-rate fallback', fn () => Http::acceptJson()->timeout(8)->connectTimeout(3)
+            ->get('https://open.er-api.com/v6/latest/KES'),
+            fn ($response): bool => $response->json('result') === 'success'
+                && strtoupper((string) $response->json('base_code')) === 'KES'
+                && is_numeric($response->json('rates.USD'))
+                && (float) $response->json('rates.USD') > 0);
 
         $check('Open Food Facts barcode lookup', fn () => Http::withHeaders($headers)->acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://world.openfoodfacts.org/api/v2/product/3017620422003.json'),
