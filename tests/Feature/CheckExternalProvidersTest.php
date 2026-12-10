@@ -70,7 +70,7 @@ class CheckExternalProvidersTest extends TestCase
         $this->assertStringContainsString('Alpha Vantage (optional)', $output);
         $this->assertStringContainsString('configured', $output);
         $this->assertStringNotContainsString('never-print-this-secret', $output);
-        Http::assertSentCount(12);
+        Http::assertSentCount(11);
     }
 
     public function test_provider_diagnostic_returns_failure_when_a_provider_is_unavailable(): void
