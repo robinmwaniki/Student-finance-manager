@@ -48,9 +48,6 @@ class BudgetController extends Controller
 
             $budget->spent = $spentAmount;
             $budget->remaining = Money::fromMinorUnits($budgetCents - $spentCents);
-            $budget->amount_display = Money::format((string) $budget->amount);
-            $budget->spent_display = Money::format($spentAmount);
-            $budget->remaining_display = Money::format(Money::fromMinorUnits($budgetCents - $spentCents));
             $budget->utilization = $budgetCents > 0
                 ? ($spentCents / $budgetCents) * 100
                 : 0;
@@ -75,9 +72,6 @@ class BudgetController extends Controller
                     'budget_total' => Money::fromMinorUnits($budgetTotalCents),
                     'spent_total' => Money::fromMinorUnits($spentTotalCents),
                     'remaining_total' => Money::fromMinorUnits($budgetTotalCents - $spentTotalCents),
-                    'budget_total_display' => Money::format(Money::fromMinorUnits($budgetTotalCents)),
-                    'spent_total_display' => Money::format(Money::fromMinorUnits($spentTotalCents)),
-                    'remaining_total_display' => Money::format(Money::fromMinorUnits($budgetTotalCents - $spentTotalCents)),
                 ];
             })
             ->sortKeys()
