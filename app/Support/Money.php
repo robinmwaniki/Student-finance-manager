@@ -41,6 +41,16 @@ final class Money
         return $sign.number_format($whole).'.'.$fraction;
     }
 
+    public static function format(int $amount): string
+    {
+        $value = self::fromMinorUnits($amount);
+        $negative = str_starts_with($value, '-');
+        $absolute = $negative ? substr($value, 1) : $value;
+        [$whole, $fraction] = explode('.', $absolute, 2);
+
+        return ($negative ? '-' : '').number_format((int) $whole, 0, '.', ',').'.'.$fraction;
+    }
+
     /**
      * @param  array<int, string|int>  $amounts
      */
