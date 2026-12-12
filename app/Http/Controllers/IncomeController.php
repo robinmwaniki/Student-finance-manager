@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
 use App\Services\ReportingCurrencySnapshotService;
+use App\Services\StaleReportingRateException;
+use DomainException;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -87,6 +89,7 @@ class IncomeController extends Controller
 
         $originalAmount = $data['amount'];
         $originalCurrency = $data['currency'] ?? 'KES';
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
@@ -126,7 +129,24 @@ class IncomeController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot(
+                $convertedAmount,
+                'KES',
+                (string) $request->user()->base_currency,
+                $data['transaction_date'],
+                $acceptStaleRate,
+            )];
+        } catch (StaleReportingRateException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Review and explicitly accept the cached reporting-currency rate before saving.', 'reporting_quote' => $exception->quote], 422)
+                : back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before saving.'])
+                    ->with('stale_reporting_quote', $exception->quote)->withInput();
+        } catch (DomainException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $exception->getMessage()], 422)
+                : back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $record = $request->user()->income()->firstOrCreate(
             ['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id],
@@ -149,6 +169,7 @@ class IncomeController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999.99'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
         $record = $request->user()->income()->whereKey($income)->firstOrFail();
         if ($record->original_currency !== 'KES' && $decimal->compare($data['amount'], (string) $record->amount) !== 0) {
@@ -158,7 +179,8 @@ class IncomeController extends Controller
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
         $expectedVersion = (int) $data['lock_version'];
-        unset($data['lock_version']);
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
+        unset($data['lock_version'], $data['accept_stale_rate']);
 
         // KES edits remain 1:1. Foreign-currency snapshots are never rewritten.
         if ($record->original_currency === 'KES') {
@@ -170,7 +192,20 @@ class IncomeController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot(
+                    $data['amount'],
+                    'KES',
+                    (string) $record->base_currency,
+                    $data['transaction_date'],
+                    $acceptStaleRate,
+                )];
+            } catch (StaleReportingRateException $exception) {
+                return back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before updating.'])
+                    ->with('stale_reporting_quote', [...$exception->quote, 'record_id' => $record->id])->withInput();
+            } catch (DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
         } else {
             unset($data['amount']);
         }
