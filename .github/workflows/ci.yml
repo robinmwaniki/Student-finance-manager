@@ -148,24 +148,14 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.57.0
           npx playwright install chromium firefox webkit
 
-      - name: Install WebKit runtime libraries for PWA integration tests
+      - name: Install WebKit runtime dependencies for PWA integration tests
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            libgtk-4-1 \
-            libgraphene-1.0-0 \
-            libwoff1 \
-            libvpx9 \
-            libopus0 \
-            libgstreamer-plugins-base1.0-0 \
-            libgstreamer-gl1.0-0 \
-            libgstreamer-plugins-bad1.0-0 \
-            libflite1 \
-            libsecret-1-0 \
-            libhyphen0 \
-            libwayland-server0 \
-            libgles2 \
-            libx264-164 \
-            libmanette-0.2-0
+          # The hosted runner's Microsoft package feed can intermittently return 403.
+          # Playwright only needs Ubuntu packages here, so remove those optional feeds
+          # before using Playwright's version-matched dependency installer.
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \\
+            \\( -iname '*microsoft*' -o -iname '*azure*' \\) -delete
+          sudo npx playwright install-deps webkit
 
       - name: Run browser payload policy tests
         run: node --test tests/JavaScript/*.test.cjs
