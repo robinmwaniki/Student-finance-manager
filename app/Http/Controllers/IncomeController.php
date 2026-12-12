@@ -95,7 +95,7 @@ class IncomeController extends Controller
                 ? response()->json(['message' => 'A valid exchange rate is not available. Choose KES or try again later.'], 422)
                 : back()->withErrors(['currency' => 'A valid exchange rate is not available. Choose KES or try again later.'])->withInput();
         }
-        if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
+        if ($quote['stale'] === true && $request->boolean('accept_stale_rate') === false) {
             $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
             return $request->expectsJson()
                 ? response()->json(['message' => 'Review and explicitly accept the cached rate before saving.'], 422)
