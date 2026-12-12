@@ -170,3 +170,12 @@ The existing `amount` field remains the KES wallet-ledger amount. Existing origi
 For this first rollout, the reporting snapshot service permits only KES wallet amounts and KES reporting currency. New KES-normalized postings receive a 1:1 reporting snapshot; existing rows are backfilled from their unchanged `amount` value. Legacy backfill timestamps remain null because no historical observation or retrieval event is known. Decimal string arithmetic is used for snapshot amounts.
 
 Non-KES reporting is explicitly rejected by the service until dashboard, insight, budget, report and export consumers are migrated and a separate reporting-rate consent flow is implemented. The account preference remains read-only and KES-default. This prevents a partially enabled preference from silently producing mixed-currency aggregates. The subsequent consumer migrations must use `reporting_amount` and `base_currency`, not the wallet `amount` or original input amount.
+
+
+## Dashboard and insight consumer migration (issue #288)
+
+Dashboard monthly totals, daily chart series, category breakdowns, recent activity, financial insights and expense anomaly checks now read `reporting_amount` and filter by the transaction's `base_currency` matching the user's reporting currency. Unlike currencies are never included in the same aggregate.
+
+Recurring schedules now have an immutable `base_currency` snapshot. Existing schedules are backfilled as KES, new schedules snapshot the user's current reporting currency, and updates cannot silently change the schedule currency. Projections include only schedules matching the user's reporting currency; processing copies the schedule currency onto generated ledger entries. Non-KES schedules remain blocked until wallet conversion and reporting consumers support them.
+
+Budgets are still KES-only in this stage. Dashboard budget totals, alerts and budget-based recommendations are deliberately withheld for a non-KES reporting preference rather than comparing KES limits with another currency. Issue #289 adds budget currency snapshots and migrates those comparisons. The account preference remains read-only and KES-default.
