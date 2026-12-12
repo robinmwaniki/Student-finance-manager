@@ -16,6 +16,8 @@ class FinancialReportMail extends Mailable implements ShouldQueue
 
     public readonly string $periodLabel;
 
+    public readonly string $currency;
+
     /**
      * @var array<int, string>
      */
@@ -24,15 +26,16 @@ class FinancialReportMail extends Mailable implements ShouldQueue
     /**
      * @param  array<int, string>  $lines
      */
-    public function __construct(string $periodLabel, array $lines)
+    public function __construct(string $periodLabel, array $lines, string $currency = 'KES')
     {
         $this->periodLabel = $periodLabel;
         $this->lines = $lines;
+        $this->currency = strtoupper($currency);
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your Student Finance report - '.$this->periodLabel);
+        return new Envelope(subject: 'Your Student Finance report ('.$this->currency.') - '.$this->periodLabel);
     }
 
     public function content(): Content
