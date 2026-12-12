@@ -15,7 +15,10 @@ class RecurringTransactionController extends Controller
         $records = $request->user()->recurringTransactions()->withCount('logs')->withMax('logs', 'applied_at')
             ->orderByDesc('active')->orderBy('next_due')->paginate(15);
 
-        return view('finance.recurring.index', ['records' => $records]);
+        return view('finance.recurring.index', [
+            'records' => $records,
+            'reportingCurrency' => strtoupper((string) ($request->user()->base_currency ?: 'KES')),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
