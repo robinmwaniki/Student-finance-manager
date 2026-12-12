@@ -189,6 +189,7 @@ class ExpenseController extends Controller
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
+        unset($data['accept_stale_rate']);
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
         $data['original_amount'] = $data['amount'];
