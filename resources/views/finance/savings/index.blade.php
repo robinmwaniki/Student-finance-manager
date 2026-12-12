@@ -13,7 +13,15 @@
 <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
 <div class="field" style="grid-column:1/-1"><label for="contribution-goal">Savings goal</label><select id="contribution-goal" name="goal_id" onchange="document.getElementById('custom-goal').hidden=!!this.value"><option value="">General savings</option>@foreach($goals as $goal)<option value="{{ $goal->id }}">{{ $goal->title }}</option>@endforeach</select></div>
 <div class="field" id="custom-goal"><label for="contribution-label">Description</label><input id="contribution-label" name="goal" maxlength="100" placeholder="e.g. Emergency fund"></div>
-<div class="field"><label for="contribution-amount">Amount (KES)</label><input id="contribution-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+<div class="field"><label for="contribution-amount">Amount in selected currency</label><input id="contribution-amount" name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount') }}" required></div>
+<div class="field"><label for="contribution-currency">Currency</label><select id="contribution-currency" name="currency">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected(old('currency', 'KES') === $currency)>{{ $currency }}</option>@endforeach</select></div>
+@if(session('stale_savings_quote'))
+<div class="field" style="grid-column:1/-1;border:1px solid #d6a84b;padding:10px;border-radius:8px">
+<strong>Cached exchange rate requires confirmation</strong>
+<p class="muted" style="font-size:12px">1 {{ session('stale_savings_quote.from') }} = {{ session('stale_savings_quote.rate_display_6') }} KES. Observation: {{ session('stale_savings_quote.updated_at') }}. Source: {{ session('stale_savings_quote.source') }}.</p>
+<label><input type="checkbox" name="accept_stale_rate" value="1" required> I accept this cached rate for this contribution.</label>
+</div>
+@endif
 <div class="field"><label for="contribution-date">Date saved</label><input id="contribution-date" name="transaction_date" type="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ now(config('app.timezone'))->toDateString() }}" required></div>
 <div><button class="btn" type="submit">+ Save contribution</button></div></form></section>
 </div>
@@ -54,10 +62,10 @@
 <form method="POST" action="{{ route('savings.goals.destroy', $goal) }}" onsubmit="return confirm('Delete this goal? Contributions will remain in your history.')">@csrf @method('DELETE')<input type="hidden" name="lock_version" value="{{ $goal->lock_version }}"><button class="btn btn-danger btn-small" type="submit">Delete goal</button></form></details></article>
 @empty<p class="muted" style="font-size:12px">No savings goals yet. Create one above to track progress.</p>@endforelse</div></section>
 <section class="card" style="margin-top:18px"><h2 class="section-heading">Contribution history</h2><div class="table-wrap"><table><thead><tr><th>Description / goal</th><th>Date</th><th>Amount</th><th>Manage</th></tr></thead><tbody>
-@forelse($records as $record)<tr><td><strong>{{ $record->goal }}</strong>@if($record->savingsGoal)<div class="muted" style="font-size:10px">Linked goal</div>@endif</td><td>{{ $record->transaction_date->format('d M Y') }}</td><td class="amount">KES {{ number_format((float) $record->amount, 2) }}</td><td><details><summary style="cursor:pointer;color:#5365b5;font-weight:700">Edit</summary>
+@forelse($records as $record)<tr><td><strong>{{ $record->goal }}</strong>@if($record->savingsGoal)<div class="muted" style="font-size:10px">Linked goal</div>@endif</td><td>{{ $record->transaction_date->format('d M Y') }}</td><td class="amount">KES {{ number_format((float) $record->amount, 2) }}@if($record->original_currency && $record->original_currency !== 'KES')<div class="muted" style="font-size:10px">{{ $record->original_currency }} {{ number_format((float) $record->original_amount, 2) }} · rate {{ $record->exchange_rate }}<br>{{ $record->exchange_rate_source }} · {{ $record->exchange_rate_date?->format('d M Y') }}</div>@endif</td><td><details><summary style="cursor:pointer;color:#5365b5;font-weight:700">Edit</summary>
 <form method="POST" action="{{ route('savings.update', $record) }}" class="grid" style="gap:8px;min-width:210px;padding:10px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}">
 <div class="field"><label>Goal</label><select name="goal_id"><option value="">General savings</option>@foreach($goals as $goal)<option value="{{ $goal->id }}" @selected($record->goal_id === $goal->id)>{{ $goal->title }}</option>@endforeach</select></div>
-<div class="field"><label>Description (when not linked)</label><input name="goal" value="{{ $record->goal }}" maxlength="100"></div><div class="field"><label>Amount</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required></div>
+<div class="field"><label>Description (when not linked)</label><input name="goal" value="{{ $record->goal }}" maxlength="100"></div><div class="field"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" @readonly(($record->original_currency ?? 'KES') !== 'KES') required>@if(($record->original_currency ?? 'KES') !== 'KES')<small class="muted">Foreign-currency snapshot is locked to preserve its original rate.</small>@endif</div>
 <div class="field"><label>Date</label><input name="transaction_date" type="date" value="{{ $record->transaction_date->format('Y-m-d') }}" required></div><button class="btn btn-small" type="submit">Update</button></form>
 <form method="POST" action="{{ route('savings.destroy', $record) }}" onsubmit="return confirm('Delete this contribution?')">@csrf @method('DELETE')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}"><button class="btn btn-danger btn-small" type="submit">Delete</button></form>
 </details></td></tr>
