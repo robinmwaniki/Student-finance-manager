@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ReportingCurrencySnapshotService;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,22 +38,31 @@ class Expense extends Model
     protected static function booted(): void
     {
         static::creating(function (Expense $expense): void {
-            if ($expense->wallet_id === null) {
-                $expense->wallet_id = Wallet::query()->firstOrCreate(
-                    ['user_id' => $expense->user_id, 'name' => 'Main wallet'],
-                    ['type' => 'cash', 'currency' => 'KES', 'opening_balance' => 0, 'is_default' => true],
-                )->id;
+            $expense->base_currency ??= strtoupper((string) (User::query()->whereKey($expense->user_id)->value('base_currency') ?: 'KES'));
+            $expense->base_currency = strtoupper((string) $expense->base_currency);
+
+            if ($expense->base_currency === 'KES') {
+                $expense->reporting_amount ??= $expense->amount;
+                $expense->reporting_exchange_rate ??= '1.0000000000';
+                $expense->reporting_exchange_rate_date = null;
+                $expense->reporting_exchange_rate_updated_at = null;
+                $expense->reporting_exchange_rate_retrieved_at = null;
+                $expense->reporting_exchange_rate_source = 'Same currency';
             }
 
-            $expense->base_currency ??= 'KES';
-
-            if ($expense->base_currency !== 'KES') {
-                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
-            }
-
-            $expense->reporting_amount ??= $expense->amount;
-            $expense->reporting_exchange_rate ??= '1.0000000000';
-            $expense->reporting_exchange_rate_source ??= 'Same currency';
+            app(ReportingCurrencySnapshotService::class)->assertValidSnapshot(
+                (string) $expense->amount,
+                'KES',
+                [
+                    'base_currency' => $expense->base_currency,
+                    'reporting_amount' => (string) $expense->reporting_amount,
+                    'reporting_exchange_rate' => (string) $expense->reporting_exchange_rate,
+                    'reporting_exchange_rate_date' => $expense->reporting_exchange_rate_date,
+                    'reporting_exchange_rate_updated_at' => $expense->reporting_exchange_rate_updated_at,
+                    'reporting_exchange_rate_retrieved_at' => $expense->reporting_exchange_rate_retrieved_at,
+                    'reporting_exchange_rate_source' => $expense->reporting_exchange_rate_source,
+                ],
+            );
         });
 
         static::updating(function (Expense $expense): void {
@@ -60,7 +70,23 @@ class Expense extends Model
                 throw new DomainException('A transaction reporting currency snapshot is immutable.');
             }
 
-            if ($expense->isDirty('amount') === false) {
+            $reportingFields = [
+                'reporting_amount',
+                'reporting_exchange_rate',
+                'reporting_exchange_rate_date',
+                'reporting_exchange_rate_updated_at',
+                'reporting_exchange_rate_retrieved_at',
+                'reporting_exchange_rate_source',
+            ];
+            $reportingSnapshotChanged = collect($reportingFields)->contains(
+                fn (string $field): bool => $expense->isDirty($field),
+            );
+
+            if (! $expense->isDirty('amount')) {
+                if ($reportingSnapshotChanged) {
+                    throw new DomainException('A transaction reporting-currency snapshot cannot be edited directly.');
+                }
+
                 return;
             }
 
@@ -68,15 +94,41 @@ class Expense extends Model
                 throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
             }
 
-            $expense->reporting_amount = $expense->amount;
-            $expense->reporting_exchange_rate = '1.0000000000';
-            $expense->reporting_exchange_rate_date = null;
-            $expense->reporting_exchange_rate_updated_at = null;
-            $expense->reporting_exchange_rate_retrieved_at = null;
-            $expense->reporting_exchange_rate_source = 'Same currency';
+            $expense->original_amount = $expense->amount;
+            $expense->original_currency = 'KES';
+            $expense->exchange_rate = '1.0000000000';
+            $expense->converted_amount = $expense->amount;
+            $expense->exchange_rate_date = null;
+            $expense->exchange_rate_updated_at = null;
+            $expense->exchange_rate_retrieved_at = null;
+            $expense->exchange_rate_source = 'Same currency';
+
+            if (strtoupper((string) $expense->base_currency) === 'KES') {
+                $expense->reporting_amount = $expense->amount;
+                $expense->reporting_exchange_rate = '1.0000000000';
+                $expense->reporting_exchange_rate_date = null;
+                $expense->reporting_exchange_rate_updated_at = null;
+                $expense->reporting_exchange_rate_retrieved_at = null;
+                $expense->reporting_exchange_rate_source = 'Same currency';
+
+                return;
+            }
+
+            app(ReportingCurrencySnapshotService::class)->assertValidSnapshot(
+                (string) $expense->amount,
+                'KES',
+                [
+                    'base_currency' => $expense->base_currency,
+                    'reporting_amount' => (string) $expense->reporting_amount,
+                    'reporting_exchange_rate' => (string) $expense->reporting_exchange_rate,
+                    'reporting_exchange_rate_date' => $expense->reporting_exchange_rate_date,
+                    'reporting_exchange_rate_updated_at' => $expense->reporting_exchange_rate_updated_at,
+                    'reporting_exchange_rate_retrieved_at' => $expense->reporting_exchange_rate_retrieved_at,
+                    'reporting_exchange_rate_source' => $expense->reporting_exchange_rate_source,
+                ],
+            );
         });
     }
-
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
