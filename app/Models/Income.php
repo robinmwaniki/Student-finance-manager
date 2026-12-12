@@ -62,6 +62,27 @@ class Income extends Model
             $income->reporting_exchange_rate ??= '1.0000000000';
             $income->reporting_exchange_rate_source ??= 'Same currency';
         });
+
+        static::updating(function (Income $income): void {
+            if ($income->isDirty('base_currency')) {
+                throw new DomainException('A transaction reporting currency snapshot is immutable.');
+            }
+
+            if (! $income->isDirty('amount')) {
+                return;
+            }
+
+            if (strtoupper((string) ($income->original_currency ?: 'KES')) !== 'KES') {
+                throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
+            }
+
+            $income->reporting_amount = $income->amount;
+            $income->reporting_exchange_rate = '1.0000000000';
+            $income->reporting_exchange_rate_date = null;
+            $income->reporting_exchange_rate_updated_at = null;
+            $income->reporting_exchange_rate_retrieved_at = null;
+            $income->reporting_exchange_rate_source = 'Same currency';
+        });
     }
 
     public function user(): BelongsTo
