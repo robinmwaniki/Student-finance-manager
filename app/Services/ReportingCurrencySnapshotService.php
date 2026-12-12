@@ -20,7 +20,7 @@ class ReportingCurrencySnapshotService
         string $walletAmount,
         string $walletCurrency,
         string $reportingCurrency,
-        string $transactionDate,
+        ?string $transactionDate = null,
         bool $acceptStale = false,
     ): array {
         $walletCurrency = strtoupper($walletCurrency);
