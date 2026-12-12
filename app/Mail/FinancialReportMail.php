@@ -16,6 +16,8 @@ class FinancialReportMail extends Mailable implements ShouldQueue
 
     public readonly string $periodLabel;
 
+    public readonly string $currency;
+
     /**
      * @var array<int, string>
      */
@@ -24,9 +26,10 @@ class FinancialReportMail extends Mailable implements ShouldQueue
     /**
      * @param  array<int, string>  $lines
      */
-    public function __construct(string $periodLabel, array $lines)
+    public function __construct(string $periodLabel, string $currency, array $lines)
     {
         $this->periodLabel = $periodLabel;
+        $this->currency = $currency;
         $this->lines = $lines;
     }
 
@@ -37,7 +40,7 @@ class FinancialReportMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        return new Content(view: 'emails.financial-report', with: ['periodLabel' => $this->periodLabel]);
+        return new Content(view: 'emails.financial-report', with: ['periodLabel' => $this->periodLabel, 'currency' => $this->currency]);
     }
 
     public function attachments(): array
