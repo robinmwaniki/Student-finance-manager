@@ -3,16 +3,19 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use InvalidArgumentException;
 
 class FinancialReportService
 {
     /**
-     * Build a bounded report using only the authenticated user's relationships.
+     * List reporting currencies represented by the selected user's records
+     * inside the requested period and report type.
+     *
+     * @return array<int, string>
      */
-    public function build(
+    public function availableCurrencies(
         User $user,
         CarbonImmutable $start,
         CarbonImmutable $end,
@@ -22,89 +25,135 @@ class FinancialReportService
         $from = $start->toDateString();
         $to = $end->toDateString();
         $include = fn (string $candidate): bool => $type === 'all' || $type === $candidate;
+        $currencies = collect();
+
+        if ($include('income')) {
+            $currencies = $currencies->merge(
+                $user->income()->whereBetween('transaction_date', [$from, $to])->distinct()->pluck('base_currency'),
+            );
+        }
+
+        if ($include('expenses')) {
+            $currencies = $currencies->merge(
+                $user->expenses()
+                    ->whereBetween('transaction_date', [$from, $to])
+                    ->when($category !== null, fn ($query) => $query->where('category', $category))
+                    ->distinct()
+                    ->pluck('base_currency'),
+            );
+        }
+
+        if ($include('savings')) {
+            $currencies = $currencies->merge(
+                $user->savings()->whereBetween('transaction_date', [$from, $to])->distinct()->pluck('base_currency'),
+            );
+        }
+
+        if ($include('budgets')) {
+            $currencies = $currencies->merge(
+                $user->budgets()
+                    ->whereBetween('budget_month', [$start->format('Y-m'), $end->format('Y-m')])
+                    ->distinct()
+                    ->pluck('base_currency'),
+            );
+        }
+
+        return $currencies
+            ->filter(fn ($currency): bool => is_string($currency) && $currency !== '')
+            ->map(fn (string $currency): string => strtoupper($currency))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build a bounded report from one immutable reporting-currency partition.
+     * Records in other currencies are deliberately excluded, never converted
+     * with a current rate or silently combined.
+     *
+     * @return array<string, mixed>
+     */
+    public function build(
+        User $user,
+        CarbonImmutable $start,
+        CarbonImmutable $end,
+        string $type = 'all',
+        ?string $category = null,
+        string $currency = 'KES',
+    ): array {
+        $from = $start->toDateString();
+        $to = $end->toDateString();
+        $currency = strtoupper($currency);
+        $include = fn (string $candidate): bool => $type === 'all' || $type === $candidate;
 
         $income = $include('income')
             ? $user->income()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->orderBy('transaction_date')
+                ->orderBy('id')
                 ->get()
             : collect();
         $expenses = $include('expenses')
             ? $user->expenses()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->when($category !== null, fn ($query) => $query->where('category', $category))
                 ->orderBy('transaction_date')
+                ->orderBy('id')
                 ->get()
             : collect();
         $savings = $include('savings')
             ? $user->savings()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->orderBy('transaction_date')
+                ->orderBy('id')
                 ->get()
             : collect();
         $budgets = $include('budgets')
             ? $user->budgets()
+                ->where('base_currency', $currency)
                 ->whereBetween('budget_month', [$start->format('Y-m'), $end->format('Y-m')])
                 ->orderBy('budget_month')
                 ->orderBy('category')
                 ->get()
             : collect();
 
-        $incomeMinor = $this->sumMinorUnits($income);
-        $expenseMinor = $this->sumMinorUnits($expenses);
-        $savingsMinor = $this->sumMinorUnits($savings);
-        $budgetMinor = $this->sumMinorUnits($budgets);
+        $incomeMinor = $this->sumMinorUnits($income, 'reporting_amount');
+        $expenseMinor = $this->sumMinorUnits($expenses, 'reporting_amount');
+        $savingsMinor = $this->sumMinorUnits($savings, 'reporting_amount');
+        $budgetMinor = $this->sumMinorUnits($budgets, 'amount');
 
         return [
             'start' => $start,
             'end' => $end,
             'type' => $type,
+            'currency' => $currency,
             'income' => $income,
             'expenses' => $expenses,
             'savings' => $savings,
             'budgets' => $budgets,
-            'incomeTotal' => $this->formatMinorUnits($incomeMinor),
-            'expenseTotal' => $this->formatMinorUnits($expenseMinor),
-            'savingsTotal' => $this->formatMinorUnits($savingsMinor),
-            'budgetTotal' => $this->formatMinorUnits($budgetMinor),
-            'netBalance' => $this->formatMinorUnits($incomeMinor - $expenseMinor - $savingsMinor),
+            'incomeTotal' => Money::fromMinorUnits($incomeMinor),
+            'expenseTotal' => Money::fromMinorUnits($expenseMinor),
+            'savingsTotal' => Money::fromMinorUnits($savingsMinor),
+            'budgetTotal' => Money::fromMinorUnits($budgetMinor),
+            'netBalance' => Money::fromMinorUnits($incomeMinor - $expenseMinor - $savingsMinor),
             'expenseByCategory' => $expenses->groupBy('category')->map(
-                fn (Collection $rows): string => $this->formatMinorUnits($this->sumMinorUnits($rows)),
+                fn (Collection $rows): string => Money::fromMinorUnits($this->sumMinorUnits($rows, 'reporting_amount')),
             ),
         ];
     }
 
     /**
-     * Sum DECIMAL(14,2) values as integer minor units, never binary floats.
-     *
      * @param  Collection<int, object>  $rows
      */
-    private function sumMinorUnits(Collection $rows): int
+    private function sumMinorUnits(Collection $rows, string $column): int
     {
         return $rows->reduce(
-            fn (int $total, object $row): int => $total + $this->toMinorUnits((string) $row->amount),
+            fn (int $total, object $row): int => $total + Money::toMinorUnits((string) $row->{$column}),
             0,
         );
-    }
-
-    private function toMinorUnits(string $amount): int
-    {
-        if (preg_match('/^(-?)(\d+)(?:\.(\d{1,2}))?$/D', $amount, $matches) !== 1) {
-            throw new InvalidArgumentException('Financial report amounts must be valid decimal values with at most two fractional digits.');
-        }
-
-        $whole = (int) $matches[2];
-        $fraction = (int) str_pad($matches[3] ?? '', 2, '0');
-        $minorUnits = ($whole * 100) + $fraction;
-
-        return ($matches[1] ?? '') === '-' ? -$minorUnits : $minorUnits;
-    }
-
-    private function formatMinorUnits(int $minorUnits): string
-    {
-        $sign = $minorUnits < 0 ? '-' : '';
-        $absolute = abs($minorUnits);
-
-        return $sign.intdiv($absolute, 100).'.'.str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
     }
 }

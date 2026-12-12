@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\FinancialReportMail;
+use App\Services\CurrencyRateService;
 use App\Services\FinancialReportService;
 use App\Services\SimplePdfReport;
 use Carbon\CarbonImmutable;
@@ -14,20 +15,25 @@ use Illuminate\View\View;
 
 class FinancialReportController extends Controller
 {
-    public function index(Request $request, FinancialReportService $reports): View
+    public function index(Request $request, FinancialReportService $reports, CurrencyRateService $currencies): View
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
 
         return view('finance.reports.index', [
             ...$report,
             'filters' => $filters,
+            'currency' => $filters['currency'],
+            'availableCurrencies' => $reports->availableCurrencies(
+                $request->user(), $filters['start'], $filters['end'], $filters['type'], $filters['category'],
+            ),
             'categories' => $request->user()->expenses()
                 ->select('category')
                 ->distinct()
@@ -36,22 +42,23 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function csv(Request $request, FinancialReportService $reports)
+    public function csv(Request $request, FinancialReportService $reports, CurrencyRateService $currencies)
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
         $filename = 'financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($report): void {
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Type', 'Date', 'Description', 'Category', 'Amount (KES)']);
+            fputcsv($output, ['Type', 'Date', 'Description', 'Category', 'Amount ('.$report['currency'].')']);
 
             foreach ([
                 'income' => $report['income'],
@@ -68,7 +75,7 @@ class FinancialReportController extends Controller
                         $row->transaction_date->toDateString(),
                         $this->safeCsvCell($description),
                         $type === 'expenses' ? $this->safeCsvCell($row->category) : '',
-                        (string) $row->amount,
+                        (string) $row->reporting_amount,
                     ]);
                 }
             }
@@ -90,15 +97,16 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function pdf(Request $request, FinancialReportService $reports, SimplePdfReport $pdf)
+    public function pdf(Request $request, FinancialReportService $reports, SimplePdfReport $pdf, CurrencyRateService $currencies)
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
 
         return response($pdf->render($this->pdfLines($report)), 200, [
@@ -108,7 +116,7 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function email(Request $request, FinancialReportService $reports): RedirectResponse
+    public function email(Request $request, FinancialReportService $reports, CurrencyRateService $currencies): RedirectResponse
     {
         $data = $request->validate([
             'start_date' => ['required', 'date', 'before_or_equal:today'],
@@ -116,36 +124,40 @@ class FinancialReportController extends Controller
             'type' => ['required', 'in:all,income,expenses,savings,budgets'],
             'category' => ['nullable', 'string', 'max:50'],
             'email' => ['required', 'email:rfc', 'max:254'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
         ]);
         $start = CarbonImmutable::parse($data['start_date'])->startOfDay();
         $end = CarbonImmutable::parse($data['end_date'])->endOfDay();
 
         abort_if($start->diffInDays($end) > 366, 422, 'Choose a reporting period of no more than 366 days.');
 
+        $currency = strtoupper($data['currency'] ?? $request->user()->base_currency ?? 'KES');
         $report = $reports->build(
             $request->user(),
             $start,
             $end,
             $data['type'],
             $data['category'] ?? null,
+            $currency,
         );
         $period = $start->format('d M Y').' – '.$end->format('d M Y');
 
-        Mail::to($data['email'])->queue(new FinancialReportMail($period, $this->pdfLines($report)));
+        Mail::to($data['email'])->queue(new FinancialReportMail($period, $currency, $this->pdfLines($report)));
 
         return back()->with('success', 'Your report has been queued for email delivery.');
     }
 
     /**
-     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string}
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string, currency: string}
      */
-    private function validatedFilters(Request $request): array
+    private function validatedFilters(Request $request, CurrencyRateService $currencies): array
     {
         $data = $request->validate([
             'start_date' => ['nullable', 'date', 'before_or_equal:today'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date', 'before_or_equal:today'],
             'type' => ['nullable', 'in:all,income,expenses,savings,budgets'],
             'category' => ['nullable', 'string', 'max:50'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
         ]);
         $end = isset($data['end_date'])
             ? CarbonImmutable::parse($data['end_date'])->endOfDay()
@@ -161,6 +173,7 @@ class FinancialReportController extends Controller
             'end' => $end,
             'type' => $data['type'] ?? 'all',
             'category' => $data['category'] ?? null,
+            'currency' => strtoupper($data['currency'] ?? $request->user()->base_currency ?? 'KES'),
         ];
     }
 
@@ -175,12 +188,12 @@ class FinancialReportController extends Controller
             'Period: '.$report['start']->format('d M Y').' to '.$report['end']->format('d M Y'),
             'Generated: '.now(config('app.timezone'))->format('d M Y H:i T'),
             '',
-            'SUMMARY (KES)',
-            'Income: '.$report['incomeTotal'],
-            'Expenses: '.$report['expenseTotal'],
-            'Savings: '.$report['savingsTotal'],
-            'Budget limits: '.$report['budgetTotal'],
-            'Net balance: '.$report['netBalance'],
+            'SUMMARY ('.$report['currency'].')',
+            'Income: '.$report['currency'].' '.$report['incomeTotal'],
+            'Expenses: '.$report['currency'].' '.$report['expenseTotal'],
+            'Savings: '.$report['currency'].' '.$report['savingsTotal'],
+            'Budget limits: '.$report['currency'].' '.$report['budgetTotal'],
+            'Net balance: '.$report['currency'].' '.$report['netBalance'],
             '',
             'TRANSACTIONS',
         ];
@@ -196,7 +209,7 @@ class FinancialReportController extends Controller
                     ? $row->source
                     : ($type === 'expenses' ? $row->category : $row->goal);
                 $lines[] = Str::limit(
-                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | KES '.(string) $row->amount,
+                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | '.$report['currency'].' '.(string) $row->reporting_amount,
                     105,
                     '',
                 );
@@ -206,7 +219,7 @@ class FinancialReportController extends Controller
 
         foreach ($report['budgets'] as $budget) {
             $lines[] = Str::limit(
-                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | KES '.(string) $budget->amount,
+                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | '.$report['currency'].' '.(string) $budget->amount,
                 105,
                 '',
             );
