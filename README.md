@@ -65,6 +65,27 @@ The initial release will use a **modular monolith**: one Laravel application and
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the feature-extension approach.
 
+### Application architecture
+
+```mermaid
+flowchart TD
+    USER[Authenticated user] --> WEB[Laravel web UI]
+    WEB --> HTTP[Laravel HTTP layer]
+    HTTP --> AUTH[Authentication, validation and policies]
+    AUTH --> APP[Feature actions and services]
+    APP --> FIN[Income, expenses and transactions]
+    APP --> PLAN[Budgets, savings and debt]
+    APP --> REPORT[Reports and exports]
+    APP --> NOTIFY[Notifications and reminders]
+    FIN --> DB[(PostgreSQL)]
+    PLAN --> DB
+    REPORT --> DB
+    NOTIFY --> DB
+    SCHED[Scheduler and queued jobs] --> APP
+```
+
+This is the intended Laravel modular-monolith architecture for the migration branch. The legacy application remains separate until the migration is reviewed and merged.
+
 ## Development setup
 
 ### Requirements
