@@ -4,9 +4,9 @@
 @section('content')
 <div class="grid stats" style="margin-bottom:18px">
     @forelse($budgetTotalsByCurrency as $totals)
-        <div class="card"><div class="stat-label">Total budget · {{ $totals['currency'] }}</div><div class="stat-value">{{ $totals['currency'] }} {{ number_format((float) $totals['budget_total'], 2) }}</div><div class="stat-note">Selected month</div></div>
-        <div class="card"><div class="stat-label">Spent · {{ $totals['currency'] }}</div><div class="stat-value">{{ $totals['currency'] }} {{ number_format((float) $totals['spent_total'], 2) }}</div><div class="stat-note">Matched to same-currency expenses</div></div>
-        <div class="card"><div class="stat-label">Remaining · {{ $totals['currency'] }}</div><div class="stat-value" style="color:{{ $totals['remaining_total'] < 0 ? '#b42318' : '#087443' }}">{{ $totals['currency'] }} {{ number_format((float) $totals['remaining_total'], 2) }}</div><div class="stat-note">Budget less same-currency spending</div></div>
+        <div class="card"><div class="stat-label">Total budget · {{ $totals['currency'] }}</div><div class="stat-value">{{ $totals['currency'] }} {{ \App\Support\Money::format($totals['budget_total']) }}</div><div class="stat-note">Selected month</div></div>
+        <div class="card"><div class="stat-label">Spent · {{ $totals['currency'] }}</div><div class="stat-value">{{ $totals['currency'] }} {{ \App\Support\Money::format($totals['spent_total']) }}</div><div class="stat-note">Matched to same-currency expenses</div></div>
+        <div class="card"><div class="stat-label">Remaining · {{ $totals['currency'] }}</div><div class="stat-value" style="color:{{ \App\Support\Money::toMinorUnits($totals['remaining_total']) < 0 ? '#b42318' : '#087443' }}">{{ $totals['currency'] }} {{ \App\Support\Money::format($totals['remaining_total']) }}</div><div class="stat-note">Budget less same-currency spending</div></div>
     @empty
         <div class="card"><div class="stat-label">Budget totals</div><div class="stat-value">—</div><div class="stat-note">No budget categories for this month</div></div>
     @endforelse
@@ -67,9 +67,9 @@
         @forelse($budgets as $budget)
             @php($usage = $budget->utilization)
             <tr>
-                <td><strong>{{ $budget->category }}</strong></td><td class="amount">{{ $budget->base_currency }} {{ number_format((float) $budget->amount, 2) }}</td>
-                <td>{{ $budget->base_currency }} {{ number_format((float) $budget->spent, 2) }}</td>
-                <td style="color:{{ $budget->remaining < 0 ? '#b42318' : '#087443' }}">{{ $budget->base_currency }} {{ number_format((float) $budget->remaining, 2) }}</td>
+                <td><strong>{{ $budget->category }}</strong></td><td class="amount">{{ $budget->base_currency }} {{ \App\Support\Money::format($budget->amount) }}</td>
+                <td>{{ $budget->base_currency }} {{ \App\Support\Money::format($budget->spent) }}</td>
+                <td style="color:{{ \App\Support\Money::toMinorUnits($budget->remaining) < 0 ? '#b42318' : '#087443' }}">{{ $budget->base_currency }} {{ \App\Support\Money::format($budget->remaining) }}</td>
                 <td style="min-width:130px"><div style="height:7px;background:#edf0f5;border-radius:9px;overflow:hidden"><div style="height:100%;width:{{ min(100, max(0, $usage)) }}%;background:{{ $usage >= 100 ? '#b42318' : ($usage >= 80 ? '#d97706' : '#25845b') }};border-radius:9px"></div></div><small>{{ number_format($usage, 1) }}%{{ $usage >= 100 ? ' · Over budget' : ($usage >= 80 ? ' · Near limit' : '') }}</small></td>
                 <td>{{ implode('%, ', $budget->alert_thresholds ?? [50, 80, 100]) }}%</td><td>{{ $budget->date?->format('d M Y') ?? '—' }}</td>
                 <td><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn btn-light btn-small" href="{{ route('budgets.index', ['month' => $month, 'edit' => $budget->id]) }}">Edit</a>
