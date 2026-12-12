@@ -33,6 +33,7 @@ class RecurringTransactionController extends Controller
         $data['day_of_month'] = $data['frequency'] === 'monthly'
             ? (int) ($data['day_of_month'] ?? date('j', strtotime($data['next_due'])))
             : 1;
+        $data['base_currency'] = strtoupper((string) ($request->user()->base_currency ?: 'KES'));
         $data['status'] = 'active';
         $data['active'] = true;
         $request->user()->recurringTransactions()->create($data);
