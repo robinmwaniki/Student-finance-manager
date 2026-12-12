@@ -6,6 +6,8 @@ use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
 use App\Services\ReportingCurrencySnapshotService;
+use App\Services\StaleReportingRateException;
+use DomainException;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -106,6 +108,7 @@ class ExpenseController extends Controller
         abort_unless($wallet, 404);
         $originalAmount = $data['amount'];
         $originalCurrency = $data['currency'] ?? 'KES';
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
@@ -147,7 +150,24 @@ class ExpenseController extends Controller
         $data['exchange_rate_updated_at'] = $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
         $data['exchange_rate_source'] = $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot(
+                $convertedAmount,
+                'KES',
+                (string) $request->user()->base_currency,
+                $data['transaction_date'],
+                $acceptStaleRate,
+            )];
+        } catch (StaleReportingRateException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Review and explicitly accept the cached reporting-currency rate before saving.', 'reporting_quote' => $exception->quote], 422)
+                : back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before saving.'])
+                    ->with('stale_reporting_quote', $exception->quote)->withInput();
+        } catch (DomainException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $exception->getMessage()], 422)
+                : back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $record = $request->user()->expenses()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
         $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
@@ -174,6 +194,7 @@ class ExpenseController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
 
         $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
@@ -183,7 +204,8 @@ class ExpenseController extends Controller
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
         $expectedVersion = (int) $data['lock_version'];
-        unset($data['lock_version']);
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
+        unset($data['lock_version'], $data['accept_stale_rate']);
         $data['original_amount'] = $data['amount'];
         $data['original_currency'] = 'KES';
         $data['exchange_rate'] = 1;
@@ -192,7 +214,20 @@ class ExpenseController extends Controller
         $data['exchange_rate_updated_at'] = $data['transaction_date'];
         $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
         $data['exchange_rate_source'] = 'Same currency';
-        $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot(
+                $data['amount'],
+                'KES',
+                (string) $record->base_currency,
+                $data['transaction_date'],
+                $acceptStaleRate,
+            )];
+        } catch (StaleReportingRateException $exception) {
+            return back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before updating.'])
+                ->with('stale_reporting_quote', [...$exception->quote, 'record_id' => $record->id])->withInput();
+        } catch (DomainException $exception) {
+            return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)
