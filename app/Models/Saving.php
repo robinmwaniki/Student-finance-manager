@@ -31,6 +31,21 @@ class Saving extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (Saving $saving): void {
+            $saving->base_currency ??= 'KES';
+
+            if ($saving->base_currency !== 'KES') {
+                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            }
+
+            $saving->reporting_amount ??= $saving->amount;
+            $saving->reporting_exchange_rate ??= '1.0000000000';
+            $saving->reporting_exchange_rate_source ??= 'Same currency';
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
