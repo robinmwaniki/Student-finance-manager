@@ -276,6 +276,7 @@ class BudgetController extends Controller
     private function isUniqueViolation(QueryException $exception): bool
     {
         return $exception->getCode() === '23505'
+            || str_contains($exception->getMessage(), 'budgets_user_category_month_currency_unique')
             || str_contains($exception->getMessage(), 'budgets_user_category_month_unique')
             || str_contains($exception->getMessage(), 'budgets_user_submission_token_unique');
     }
