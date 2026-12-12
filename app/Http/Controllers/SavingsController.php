@@ -112,7 +112,7 @@ class SavingsController extends Controller
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
 
         if ($quote === null || ! is_string($quote['rate'] ?? null)
-            || preg_match('/^\\d+(?:\\.\\d+)?$/D', $quote['rate']) !== 1
+            || preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate']) !== 1
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
             return back()->withErrors(['currency' => 'A valid exchange rate is not available. Choose KES or try again later.'])->withInput();
