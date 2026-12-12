@@ -6,6 +6,8 @@ use App\Models\SavingsGoal;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
 use App\Services\ReportingCurrencySnapshotService;
+use App\Services\StaleReportingRateException;
+use DomainException;
 use App\Services\SavingsGoalPlanningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,7 +142,21 @@ class SavingsController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot(
+                $convertedAmount,
+                'KES',
+                (string) $request->user()->base_currency,
+                $data['transaction_date'],
+                $acceptStaleRate,
+            )];
+        } catch (StaleReportingRateException $exception) {
+            return back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before saving.'])
+                ->with('stale_reporting_quote', $exception->quote)->withInput();
+        } catch (DomainException $exception) {
+            return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
         unset($data['currency'], $data['accept_stale_rate']);
 
         $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
@@ -198,6 +214,7 @@ class SavingsController extends Controller
             'goal' => ['nullable', 'string', 'max:100', 'required_without:goal_id'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
         $user = $request->user();
         $record = $user->savings()->whereKey($saving)->firstOrFail();
@@ -209,6 +226,9 @@ class SavingsController extends Controller
             return back()->withErrors(['amount' => 'This contribution has a foreign-currency snapshot. Its KES amount cannot be changed until an explicit conversion workflow is available.']);
         }
 
+        $acceptStaleRate = $request->boolean('accept_stale_rate');
+        unset($data['accept_stale_rate']);
+
         if (($record->original_currency ?? 'KES') === 'KES') {
             $data['original_amount'] = $data['amount'];
             $data['original_currency'] = 'KES';
@@ -218,7 +238,20 @@ class SavingsController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $user->base_currency)];
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot(
+                    $data['amount'],
+                    'KES',
+                    (string) $record->base_currency,
+                    $data['transaction_date'],
+                    $acceptStaleRate,
+                )];
+            } catch (StaleReportingRateException $exception) {
+                return back()->withErrors(['currency' => 'Review and explicitly accept the cached reporting-currency rate before updating.'])
+                    ->with('stale_reporting_quote', [...$exception->quote, 'record_id' => $record->id])->withInput();
+            } catch (DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
         } else {
             unset($data['amount']);
         }
