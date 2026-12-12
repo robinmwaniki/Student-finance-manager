@@ -20,11 +20,13 @@ class BudgetThresholdAlertService
 
             $start = $budget->budget_month.'-01';
             $end = now()->parse($start)->endOfMonth()->toDateString();
+            $currency = strtoupper((string) ($budget->base_currency ?: 'KES'));
             $spent = (string) Expense::query()
                 ->where('user_id', $budget->user_id)
+                ->where('base_currency', $currency)
                 ->where('category', $budget->category)
                 ->whereBetween('transaction_date', [$start, $end])
-                ->sum('amount');
+                ->sum('reporting_amount');
 
             $budgetCents = $this->toCents((string) $budget->amount);
             $spentCents = $this->toCents($spent);
@@ -42,7 +44,7 @@ class BudgetThresholdAlertService
 
                 $key = "budget-threshold:{$budget->id}:{$budget->budget_month}:{$threshold}";
                 $activeKeys[] = $key;
-                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: KES ".number_format($spentCents / 100, 2).'; limit: KES '.number_format($budgetCents / 100, 2).'.';
+                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: {$currency} ".number_format($spentCents / 100, 2).'; limit: '.$currency.' '.number_format($budgetCents / 100, 2).'.';
                 $notification = UserNotification::query()->firstOrCreate(
                     ['user_id' => $budget->user_id, 'deduplication_key' => $key],
                     [
