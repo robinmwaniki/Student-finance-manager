@@ -118,6 +118,7 @@ class BudgetReportingCurrencyTest extends TestCase
     {
         $user = $this->makeUser();
         DB::table('users')->where('id', $user->id)->update(['base_currency' => 'USD']);
+        $user->refresh();
 
         $this->actingAs($user)->post(route('budgets.store'), [
             'submission_token' => (string) Str::uuid(),
