@@ -44,6 +44,31 @@ class Expense extends Model
                 )->id;
             }
 
+            $expense->original_currency = strtoupper((string) ($expense->original_currency ?? 'KES'));
+            if ($expense->original_currency === 'KES') {
+                $expense->original_amount ??= $expense->amount;
+                $expense->exchange_rate ??= '1.0000000000';
+                $expense->converted_amount ??= $expense->amount;
+                $expense->exchange_rate_date = null;
+                $expense->exchange_rate_updated_at = null;
+                $expense->exchange_rate_retrieved_at = null;
+                $expense->exchange_rate_source = 'Same currency';
+            } else {
+                $originalRate = (string) ($expense->exchange_rate ?? '');
+                $originalComplete = $expense->original_amount !== null
+                    && preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d+)?$/D', $originalRate) === 1
+                    && $expense->converted_amount !== null
+                    && $expense->exchange_rate_date !== null
+                    && $expense->exchange_rate_updated_at !== null
+                    && $expense->exchange_rate_retrieved_at !== null
+                    && is_string($expense->exchange_rate_source)
+                    && trim($expense->exchange_rate_source) !== '';
+
+                if (! $originalComplete) {
+                    throw new DomainException('A foreign-currency transaction requires a complete original-to-KES conversion snapshot.');
+                }
+            }
+
             $expense->base_currency ??= 'KES';
 
             if ($expense->base_currency === 'KES') {
