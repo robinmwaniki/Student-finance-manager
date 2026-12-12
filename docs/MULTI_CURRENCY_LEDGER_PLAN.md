@@ -179,3 +179,12 @@ Dashboard monthly totals, daily chart series, category breakdowns, recent activi
 Recurring schedules now have an immutable `base_currency` snapshot. Existing schedules are backfilled as KES, new schedules snapshot the user's current reporting currency, and updates cannot silently change the schedule currency. Projections include only schedules matching the user's reporting currency; processing copies the schedule currency onto generated ledger entries. Non-KES schedules remain blocked until wallet conversion and reporting consumers support them.
 
 Budgets are still KES-only in this stage. Dashboard budget totals, alerts and budget-based recommendations are deliberately withheld for a non-KES reporting preference rather than comparing KES limits with another currency. Issue #289 adds budget currency snapshots and migrates those comparisons. The account preference remains read-only and KES-default.
+
+
+## Budget currency snapshot migration (issue #289)
+
+Budgets now store an immutable `base_currency` snapshot. Existing budgets remain KES with their original numeric limits unchanged. New budgets snapshot the user's current reporting currency; edits preserve the existing snapshot, and month-copy operations preserve each source budget's currency.
+
+The monthly uniqueness key now includes currency, allowing the same category/month to have separate limits in different currencies. The rollback migration refuses to restore the older uniqueness key if doing so would collide across currencies.
+
+Budget spending is aggregated from `expenses.reporting_amount` grouped by both `base_currency` and category. Budget totals are presented separately per currency; unlike currencies are never summed. Dashboard budget cards, alerts, insight recommendations and threshold notifications compare only matching currency snapshots. Notification messages display the budget's own currency. A preference change does not relabel an existing budget; new budgets use the new preference.
