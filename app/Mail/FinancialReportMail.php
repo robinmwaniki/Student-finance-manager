@@ -48,7 +48,7 @@ class FinancialReportMail extends Mailable implements ShouldQueue
         $pdf = app(SimplePdfReport::class)->render($this->lines);
 
         return [
-            Attachment::fromData(fn (): string => $pdf, 'financial-report.pdf')
+            Attachment::fromData(fn (): string => $pdf, 'financial-report-'.$this->currency.'.pdf')
                 ->withMime('application/pdf'),
         ];
     }
