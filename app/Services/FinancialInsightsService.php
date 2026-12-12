@@ -68,11 +68,10 @@ class FinancialInsightsService
             ];
         })->take(5)->all();
 
-        $budgets = $currency === 'KES'
-            ? $user->budgets()
-                ->where('budget_month', $monthStart->format('Y-m'))
-                ->get(['category', 'amount', 'limit_amount'])
-            : collect();
+        $budgets = $user->budgets()
+            ->where('base_currency', $currency)
+            ->where('budget_month', $monthStart->format('Y-m'))
+            ->get(['category', 'amount', 'limit_amount', 'base_currency']);
 
         $recommendations = [];
         if ($income['records'] === 0 && $expenses['records'] > 0) {
