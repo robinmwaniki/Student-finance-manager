@@ -208,3 +208,5 @@ Read [docs/LEGACY-DATA-MIGRATION.md](docs/LEGACY-DATA-MIGRATION.md) before attem
 [GitHub repository](https://github.com/robinmwaniki/Student-finance-manager)
 
 Maintainer: **Robin Mwaniki**
+
+Documentation review: **13 December 2026**.
