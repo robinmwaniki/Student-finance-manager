@@ -45,6 +45,27 @@ class Saving extends Model
             $saving->reporting_exchange_rate ??= '1.0000000000';
             $saving->reporting_exchange_rate_source ??= 'Same currency';
         });
+
+        static::updating(function (Saving $saving): void {
+            if ($saving->isDirty('base_currency')) {
+                throw new DomainException('A transaction reporting currency snapshot is immutable.');
+            }
+
+            if (! $saving->isDirty('amount')) {
+                return;
+            }
+
+            if (strtoupper((string) ($saving->original_currency ?: 'KES')) !== 'KES') {
+                throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
+            }
+
+            $saving->reporting_amount = $saving->amount;
+            $saving->reporting_exchange_rate = '1.0000000000';
+            $saving->reporting_exchange_rate_date = null;
+            $saving->reporting_exchange_rate_updated_at = null;
+            $saving->reporting_exchange_rate_retrieved_at = null;
+            $saving->reporting_exchange_rate_source = 'Same currency';
+        });
     }
 
     public function user(): BelongsTo
