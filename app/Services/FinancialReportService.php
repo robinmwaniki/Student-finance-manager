@@ -62,11 +62,16 @@ class FinancialReportService
         $budgetMinor = $this->sumMinorUnits($budgets, 'amount');
 
         $availableCurrencies = collect();
-        foreach (['income', 'expenses', 'savings', 'budgets'] as $table) {
+        foreach (['income' => 'income', 'expenses' => 'expenses', 'savings' => 'savings', 'budgets' => 'budgets'] as $table => $candidateType) {
+            if (! $include($candidateType)) {
+                continue;
+            }
+
             $availableCurrencies = $availableCurrencies->merge(
                 $user->{$table}()
                     ->when($table === 'budgets', fn ($query) => $query->whereBetween('budget_month', [$start->format('Y-m'), $end->format('Y-m')]))
                     ->when($table !== 'budgets', fn ($query) => $query->whereBetween('transaction_date', [$from, $to]))
+                    ->when($table === 'expenses' && $category !== null, fn ($query) => $query->where('category', $category))
                     ->distinct()
                     ->pluck('base_currency'),
             );
