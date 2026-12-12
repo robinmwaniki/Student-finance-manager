@@ -83,11 +83,11 @@ class BudgetReportingCurrencyTest extends TestCase
             ->assertViewHas('totalBudget', '1000.00')
             ->assertViewHas('budgetAlerts', fn ($alerts): bool => $alerts->count() === 1
                 && $alerts->first()->spent === '850.00'
-                && $alerts->first()->limit === '1000.00');
+                && $alerts->first()->budget === '1000.00');
 
         $insights = app(FinancialInsightsService::class)->forUser($user, '2026-11');
         $this->assertSame('USD', $insights['currency']);
-        $recommendations = array_filter($insights['recommendations'], fn (array $item): bool => ($item['kind'] ?? null) === 'budget');
+        $recommendations = array_filter($insights['recommendations'], fn (array $item): bool => str_contains($item['title'], 'Food budget'));
         $this->assertNotEmpty($recommendations);
         $this->assertStringContainsString('USD', reset($recommendations)['detail']);
     }
@@ -127,6 +127,41 @@ class BudgetReportingCurrencyTest extends TestCase
         ])->assertRedirect();
 
         $this->assertDatabaseHas('budgets', ['user_id' => $user->id, 'category' => 'Education', 'amount' => '250.00', 'base_currency' => 'USD']);
+    }
+
+    public function test_budget_page_and_alerts_use_reporting_amount_instead_of_wallet_amount(): void
+    {
+        $user = $this->makeUser();
+        $budget = $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '100.00',
+            'budget_month' => '2026-11',
+            'date' => '2026-11-01',
+            'alert_thresholds' => [50],
+        ]);
+        $expense = $user->expenses()->create([
+            'category' => 'Food',
+            'amount' => '1000.00',
+            'reporting_amount' => '49.99',
+            'base_currency' => 'KES',
+            'transaction_date' => '2026-11-10',
+        ]);
+
+        $this->actingAs($user)->get(route('budgets.index', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertSee('KES 49.99')
+            ->assertSee('KES 50.01')
+            ->assertSee('50.0%');
+
+        $alerts = app(BudgetThresholdAlertService::class);
+        $alerts->reconcileBudget($budget->id);
+        $this->assertDatabaseCount('user_notifications', 0);
+
+        DB::table('expenses')->where('id', $expense->id)->update(['reporting_amount' => '50.00']);
+        $alerts->reconcileBudget($budget->id);
+
+        $notification = $user->userNotifications()->firstOrFail();
+        $this->assertStringContainsString('Spent: KES 50.00; limit: KES 100.00.', $notification->message);
     }
 
     private function makeUser(): User
