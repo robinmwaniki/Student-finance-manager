@@ -35,7 +35,7 @@ class FinancialReportMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your Student Finance report - '.$this->periodLabel);
+        return new Envelope(subject: 'Your Student Finance report ('.$this->currency.') - '.$this->periodLabel);
     }
 
     public function content(): Content
