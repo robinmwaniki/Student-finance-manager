@@ -178,6 +178,7 @@ class ExpenseController extends Controller
             'category' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
@@ -198,7 +199,11 @@ class ExpenseController extends Controller
         $data['exchange_rate_updated_at'] = $data['transaction_date'];
         $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
         $data['exchange_rate_source'] = 'Same currency';
-        $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+            } catch (\\DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)
