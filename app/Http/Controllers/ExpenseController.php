@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
+use App\Services\ReportingCurrencySnapshotService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -66,7 +67,7 @@ class ExpenseController extends Controller
         ]);
     }
 
-    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
+    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -146,6 +147,7 @@ class ExpenseController extends Controller
         $data['exchange_rate_updated_at'] = $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
         $data['exchange_rate_source'] = $quote['source'];
+        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
 
         $record = $request->user()->expenses()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
         $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
@@ -163,7 +165,7 @@ class ExpenseController extends Controller
         return $record->wasRecentlyCreated ? $response->with('sound_event', 'expense_saved') : $response;
     }
 
-    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -190,7 +192,7 @@ class ExpenseController extends Controller
         $data['exchange_rate_updated_at'] = $data['transaction_date'];
         $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
         $data['exchange_rate_source'] = 'Same currency';
-        $data['base_currency'] = 'KES';
+        $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)
