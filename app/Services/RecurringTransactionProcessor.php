@@ -79,6 +79,7 @@ class RecurringTransactionProcessor
                     'user_id' => $userId,
                     'wallet_id' => $wallet->id,
                     'amount' => $schedule->amount,
+                    'base_currency' => $schedule->base_currency ?? 'KES',
                     'transaction_date' => $due->toDateString(),
                     'tag' => 'Recurring',
                 ];
