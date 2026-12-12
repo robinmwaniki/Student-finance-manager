@@ -143,10 +143,10 @@ class ExpenseController extends Controller
         $data['original_currency'] = $originalCurrency;
         $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
         $data['converted_amount'] = $convertedAmount;
-        $data['exchange_rate_date'] = $quote['updated_at'];
-        $data['exchange_rate_updated_at'] = $quote['updated_at'];
-        $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
-        $data['exchange_rate_source'] = $quote['source'];
+        $data['exchange_rate_date'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
+        $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
         try {
             $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
         } catch (\DomainException $exception) {
@@ -196,9 +196,9 @@ class ExpenseController extends Controller
         $data['original_currency'] = 'KES';
         $data['exchange_rate'] = 1;
         $data['converted_amount'] = $data['amount'];
-        $data['exchange_rate_date'] = $data['transaction_date'];
-        $data['exchange_rate_updated_at'] = $data['transaction_date'];
-        $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
+        $data['exchange_rate_date'] = null;
+        $data['exchange_rate_updated_at'] = null;
+        $data['exchange_rate_retrieved_at'] = null;
         $data['exchange_rate_source'] = 'Same currency';
             try {
                 $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
