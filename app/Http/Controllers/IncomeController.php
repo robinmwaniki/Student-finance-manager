@@ -153,6 +153,7 @@ class IncomeController extends Controller
             'source' => ['required', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:50'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999.99'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
@@ -176,7 +177,11 @@ class IncomeController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+            } catch (\\DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
         } else {
             unset($data['amount']);
         }
