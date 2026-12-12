@@ -1,1 +1,1 @@
-<p>Your requested Student Finance Manager report for <strong>{{ $periodLabel }}</strong> is attached as a PDF.</p><p>This email was generated automatically. If you did not request it, you can ignore this message.</p>
+<p>Your requested Student Finance Manager report for <strong>{{ $periodLabel }}</strong> in <strong>{{ $currency }}</strong> is attached as a PDF.</p><p>This email was generated automatically. If you did not request it, you can ignore this message.</p>
