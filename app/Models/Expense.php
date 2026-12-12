@@ -44,6 +44,14 @@ class Expense extends Model
             }
 
             $expense->base_currency ??= 'KES';
+
+            if ($expense->base_currency !== 'KES') {
+                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            }
+
+            $expense->reporting_amount ??= $expense->amount;
+            $expense->reporting_exchange_rate ??= '1.0000000000';
+            $expense->reporting_exchange_rate_source ??= 'Same currency';
         });
     }
 
