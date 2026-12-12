@@ -45,7 +45,7 @@ class BudgetThresholdAlertService
 
                 $key = "budget-threshold:{$budget->id}:{$budget->budget_month}:{$threshold}";
                 $activeKeys[] = $key;
-                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: {$currency} ".Money::format(Money::fromMinorUnits($spentCents)).'; limit: '.$currency.' '.Money::format(Money::fromMinorUnits($budgetCents)).'.';
+                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: {$currency} ".Money::format($spentCents).'; limit: '.$currency.' '.Money::format($budgetCents).'.';
                 $notification = UserNotification::query()->firstOrCreate(
                     ['user_id' => $budget->user_id, 'deduplication_key' => $key],
                     [
