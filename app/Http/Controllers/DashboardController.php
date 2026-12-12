@@ -22,6 +22,7 @@ class DashboardController extends Controller
         abort_unless(is_string($month) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1, 404);
 
         $user = $request->user();
+        $reportingCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $dashboardPreferences = array_merge([
             'show_daily_quote' => true,
             'show_weather' => true,
@@ -35,7 +36,7 @@ class DashboardController extends Controller
 
         // Load current, previous and three forecast months with four grouped
         // aggregates instead of issuing four SUM queries for each month.
-        $monthlyTotals = $this->monthlyTotals($user, $monthStart->subMonths(4)->startOfMonth(), $monthEnd);
+        $monthlyTotals = $this->monthlyTotals($user, $monthStart->subMonths(4)->startOfMonth(), $monthEnd, $reportingCurrency);
         $current = $monthlyTotals[$month] ?? $this->emptyTotals();
         $previous = $monthlyTotals[$previousStart->format('Y-m')] ?? $this->emptyTotals();
 
@@ -63,14 +64,15 @@ class DashboardController extends Controller
         }
 
         $daysInMonth = $monthStart->daysInMonth;
-        $dailySeries = $this->dailySeries($user, $monthStart, $monthEnd, $daysInMonth);
+        $dailySeries = $this->dailySeries($user, $monthStart, $monthEnd, $daysInMonth, $reportingCurrency);
         $dailyIncome = $dailySeries['income'];
         $dailyExpenses = $dailySeries['expenses'];
         $dailySavings = $dailySeries['savings'];
 
         $categoryBreakdown = $user->expenses()
+            ->where('base_currency', $reportingCurrency)
             ->whereBetween('transaction_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->selectRaw('category, SUM(amount) as total')
+            ->selectRaw('category, SUM(reporting_amount) as total')
             ->groupBy('category')
             ->orderByDesc('total')
             ->get()
@@ -81,7 +83,9 @@ class DashboardController extends Controller
             });
 
         $expenseByCategory = $categoryBreakdown->pluck('total', 'category');
-        $budgetAlerts = $user->budgets()->where('budget_month', $month)->orderBy('category')->get()
+        $budgetAlerts = ($reportingCurrency === 'KES'
+            ? $user->budgets()->where('budget_month', $month)->orderBy('category')->get()
+            : collect())
             ->map(function ($budget) use ($expenseByCategory): object {
                 $spentCents = Money::toMinorUnits((string) ($expenseByCategory[$budget->category] ?? '0.00'));
                 $limitCents = Money::toMinorUnits((string) $budget->amount);
@@ -102,7 +106,7 @@ class DashboardController extends Controller
             ->filter(fn ($item): bool => $item->level !== 'normal')
             ->values();
 
-        $recentActivity = $this->recentActivity($user);
+        $recentActivity = $this->recentActivity($user, $reportingCurrency);
         $recurringProjection = $dashboardPreferences['show_forecast']
             ? $recurringProjections->forMonth($user, $forecastMonthStart)
             : null;
@@ -118,6 +122,7 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'month' => $month,
+            'reportingCurrency' => $reportingCurrency,
             'dashboardPreferences' => $dashboardPreferences,
             'dailyQuote' => $market->dailyQuote(),
             'monthLabel' => $monthStart->format('F Y'),
@@ -179,7 +184,7 @@ class DashboardController extends Controller
      * Aggregate all three chart streams in one bounded UNION ALL query. The
      * result contains at most one row per day and metric for the selected month.
      */
-    private function dailySeries($user, CarbonImmutable $start, CarbonImmutable $end, int $daysInMonth): array
+    private function dailySeries($user, CarbonImmutable $start, CarbonImmutable $end, int $daysInMonth, string $reportingCurrency): array
     {
         $series = [
             'income' => array_fill(0, $daysInMonth, '0.00'),
@@ -190,16 +195,19 @@ class DashboardController extends Controller
         $from = $start->toDateString();
         $to = $end->toDateString();
         $income = $user->income()
+            ->where('base_currency', $reportingCurrency)
             ->whereBetween('transaction_date', [$from, $to])
-            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'income' AS metric")
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(reporting_amount) AS total, 'income' AS metric")
             ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
         $expenses = $user->expenses()
+            ->where('base_currency', $reportingCurrency)
             ->whereBetween('transaction_date', [$from, $to])
-            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'expenses' AS metric")
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(reporting_amount) AS total, 'expenses' AS metric")
             ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
         $savings = $user->savings()
+            ->where('base_currency', $reportingCurrency)
             ->whereBetween('transaction_date', [$from, $to])
-            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(amount) AS total, 'savings' AS metric")
+            ->selectRaw("EXTRACT(DAY FROM transaction_date)::integer AS day, SUM(reporting_amount) AS total, 'savings' AS metric")
             ->groupByRaw('EXTRACT(DAY FROM transaction_date)');
 
         $dailyTotals = DB::query()
@@ -219,7 +227,7 @@ class DashboardController extends Controller
      * Return per-month financial totals for the requested range. The three
      * transaction tables and budgets are each scanned by one grouped query.
      */
-    private function monthlyTotals($user, CarbonImmutable $start, CarbonImmutable $end): array
+    private function monthlyTotals($user, CarbonImmutable $start, CarbonImmutable $end, string $reportingCurrency): array
     {
         $totals = [];
         for ($month = $start->startOfMonth(); $month <= $end; $month = $month->addMonth()) {
@@ -235,8 +243,9 @@ class DashboardController extends Controller
             'savings' => $user->savings(),
         ] as $metric => $query) {
             $rows = $query
+                ->where('base_currency', $reportingCurrency)
                 ->whereBetween('transaction_date', [$from, $to])
-                ->selectRaw("to_char(transaction_date, 'YYYY-MM') AS month, SUM(amount) AS total, COUNT(*) AS record_count")
+                ->selectRaw("to_char(transaction_date, 'YYYY-MM') AS month, SUM(reporting_amount) AS total, COUNT(*) AS record_count")
                 ->groupByRaw("to_char(transaction_date, 'YYYY-MM')")
                 ->get();
 
@@ -248,11 +257,13 @@ class DashboardController extends Controller
             }
         }
 
-        $budgetRows = $user->budgets()
-            ->whereBetween('budget_month', [array_key_first($totals), array_key_last($totals)])
-            ->selectRaw('budget_month AS month, SUM(amount) AS total, COUNT(*) AS record_count')
-            ->groupBy('budget_month')
-            ->get();
+        $budgetRows = $reportingCurrency === 'KES'
+            ? $user->budgets()
+                ->whereBetween('budget_month', [array_key_first($totals), array_key_last($totals)])
+                ->selectRaw('budget_month AS month, SUM(amount) AS total, COUNT(*) AS record_count')
+                ->groupBy('budget_month')
+                ->get()
+            : collect();
 
         foreach ($budgetRows as $row) {
             if (array_key_exists($row->month, $totals)) {
@@ -309,18 +320,18 @@ class DashboardController extends Controller
         ];
     }
 
-    private function recentActivity($user): Collection
+    private function recentActivity($user, string $reportingCurrency): Collection
     {
         // Keep the recent-activity result bounded while combining the three
         // independently owned transaction streams into one database round trip.
-        $income = $user->income()->selectRaw(
-            "id, 'Income' AS type, source AS label, amount, transaction_date AS activity_date, 0 AS priority"
+        $income = $user->income()->where('base_currency', $reportingCurrency)->selectRaw(
+            "id, 'Income' AS type, source AS label, reporting_amount AS amount, transaction_date AS activity_date, 0 AS priority"
         );
-        $expenses = $user->expenses()->selectRaw(
-            "id, 'Expense' AS type, category AS label, amount, transaction_date AS activity_date, 1 AS priority"
+        $expenses = $user->expenses()->where('base_currency', $reportingCurrency)->selectRaw(
+            "id, 'Expense' AS type, category AS label, reporting_amount AS amount, transaction_date AS activity_date, 1 AS priority"
         );
-        $savings = $user->savings()->selectRaw(
-            "id, 'Savings' AS type, goal AS label, amount, transaction_date AS activity_date, 2 AS priority"
+        $savings = $user->savings()->where('base_currency', $reportingCurrency)->selectRaw(
+            "id, 'Savings' AS type, goal AS label, reporting_amount AS amount, transaction_date AS activity_date, 2 AS priority"
         );
 
         return DB::query()
