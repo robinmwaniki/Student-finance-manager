@@ -132,7 +132,7 @@ class FinancialInsightsService
                 } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
                     $recommendations[] = [
                         'title' => $budget->category.' budget is nearly used',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly limit (the review band starts at 80% and remains below 100%). Check upcoming essentials before spending more.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its monthly '.$currency.' '.Money::fromMinorUnits($limitCents).' limit (the review band starts at 80% and remains below 100%). Check upcoming essentials before spending more.',
                         'level' => 'info',
                     ];
                 }
