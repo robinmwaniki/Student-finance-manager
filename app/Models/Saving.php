@@ -51,7 +51,7 @@ class Saving extends Model
                 throw new DomainException('A transaction reporting currency snapshot is immutable.');
             }
 
-            if (! $saving->isDirty('amount')) {
+            if ($saving->isDirty('amount') === false) {
                 return;
             }
 
