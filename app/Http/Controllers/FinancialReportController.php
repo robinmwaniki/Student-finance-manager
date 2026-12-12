@@ -49,6 +49,7 @@ class FinancialReportController extends Controller
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
         $filename = 'financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'.csv';
 
@@ -101,13 +102,14 @@ class FinancialReportController extends Controller
 
     public function pdf(Request $request, FinancialReportService $reports, SimplePdfReport $pdf, CurrencyRateService $currencies)
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
 
         return response($pdf->render($this->pdfLines($report)), 200, [
@@ -148,7 +150,7 @@ class FinancialReportController extends Controller
     }
 
     /**
-     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string}
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string, currency: string}
      */
     private function validatedFilters(Request $request, CurrencyRateService $currencies): array
     {
