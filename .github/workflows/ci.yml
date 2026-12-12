@@ -153,7 +153,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libgtk-4-1 \
             libgraphene-1.0-0 \
-            libwoff2dec1 \
+            libwoff2dec0 \
             libvpx9 \
             libopus0 \
             libgstreamer-plugins-base1.0-0 \
