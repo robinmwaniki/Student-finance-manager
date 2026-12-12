@@ -185,6 +185,7 @@ class IncomeController extends Controller
         $request->user()->income()->whereKey($income)->firstOrFail();
         $deleted = $request->user()->income()->whereKey($income)->where('lock_version', (int) $data['lock_version'])->delete();
         abort_unless($deleted === 1, 409, 'This income record changed after you opened it. Refresh the page before deleting it.');
+
         return back()->with('success', 'Income record deleted.');
     }
 }
