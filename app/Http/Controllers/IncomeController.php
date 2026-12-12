@@ -128,7 +128,7 @@ class IncomeController extends Controller
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
         try {
             $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
-        } catch (\\DomainException $exception) {
+        } catch (\DomainException $exception) {
             return $request->expectsJson()
                 ? response()->json(['message' => $exception->getMessage()], 422)
                 : back()->withErrors(['currency' => $exception->getMessage()])->withInput();
@@ -180,7 +180,7 @@ class IncomeController extends Controller
             $data['exchange_rate_source'] = 'Same currency';
             try {
                 $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
-            } catch (\\DomainException $exception) {
+            } catch (\DomainException $exception) {
                 return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
             }
         } else {
