@@ -15,7 +15,10 @@ class CheckExternalProviders extends Command
     public function handle(): int
     {
         $checks = [];
-        $check = function (string $name, callable $request, callable $valid) use (&$checks): void {
+        $checkedAt = now(config('app.timezone'))->toIso8601String();
+        $nairobiCoordinates = ['latitude' => -1.286389, 'longitude' => 36.817223];
+        $nominatimResolved = false;
+        $check = function (string $name, callable $request, callable $valid) use (&$checks, $checkedAt): void {
             $startedAt = microtime(true);
 
             try {
@@ -23,21 +26,21 @@ class CheckExternalProviders extends Command
                 $latency = (int) round((microtime(true) - $startedAt) * 1000);
 
                 if (! $response->successful()) {
-                    $checks[] = [$name, 'unavailable', $latency.' ms', 'HTTP '.$response->status()];
+                    $checks[] = [$name, 'unavailable', $latency.' ms', $checkedAt, 'HTTP '.$response->status()];
 
                     return;
                 }
 
                 if (! $valid($response)) {
-                    $checks[] = [$name, 'degraded', $latency.' ms', 'Unexpected response shape'];
+                    $checks[] = [$name, 'degraded', $latency.' ms', $checkedAt, 'Unexpected response shape'];
 
                     return;
                 }
 
-                $checks[] = [$name, 'healthy', $latency.' ms', 'HTTP '.$response->status().' · schema valid'];
+                $checks[] = [$name, 'healthy', $latency.' ms', $checkedAt, 'HTTP '.$response->status().' · schema valid'];
             } catch (Throwable) {
                 $latency = (int) round((microtime(true) - $startedAt) * 1000);
-                $checks[] = [$name, 'unavailable', $latency.' ms', 'Request or connection failure'];
+                $checks[] = [$name, 'unavailable', $latency.' ms', $checkedAt, 'Request or connection failure'];
             }
         };
 
@@ -45,16 +48,25 @@ class CheckExternalProviders extends Command
 
         $check('Nominatim geocoding', fn () => Http::withHeaders($headers)->acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://nominatim.openstreetmap.org/search', ['q' => 'Nairobi, Kenya', 'format' => 'jsonv2', 'limit' => 1]),
-            function ($response): bool {
+            function ($response) use (&$nairobiCoordinates, &$nominatimResolved): bool {
                 $firstResult = $response->json('0');
+                if (! is_array($firstResult) || ! is_numeric($firstResult['lat'] ?? null) || ! is_numeric($firstResult['lon'] ?? null)) {
+                    return false;
+                }
 
-                return is_array($firstResult) && isset($firstResult['lat'], $firstResult['lon']);
+                $nairobiCoordinates = [
+                    'latitude' => (float) $firstResult['lat'],
+                    'longitude' => (float) $firstResult['lon'],
+                ];
+                $nominatimResolved = true;
+
+                return true;
             });
 
         $check('Open-Meteo weather', fn () => Http::acceptJson()->timeout(8)->connectTimeout(3)
             ->get('https://api.open-meteo.com/v1/forecast', [
-                'latitude' => -1.286389,
-                'longitude' => 36.817223,
+                'latitude' => $nairobiCoordinates['latitude'],
+                'longitude' => $nairobiCoordinates['longitude'],
                 'current' => 'temperature_2m,weather_code',
                 'timezone' => 'Africa/Nairobi',
             ]),
@@ -115,12 +127,17 @@ class CheckExternalProviders extends Command
             'Alpha Vantage (optional)',
             filled(config('services.alpha_vantage.key')) ? 'configured' : 'not configured',
             '—',
+            $checkedAt,
             'Credential presence only; no key value displayed and no request sent',
         ];
 
-        $this->table(['Provider', 'Status', 'Latency', 'Diagnostic'], $checks);
+        $this->table(['Provider', 'Status', 'Latency', 'Checked at', 'Diagnostic'], $checks);
 
         $unhealthy = collect($checks)->contains(fn (array $row): bool => in_array($row[1], ['unavailable', 'degraded'], true));
+        $this->comment('Checked at: '.$checkedAt);
+        $this->comment($nominatimResolved
+            ? 'Weather retrieval used coordinates returned by the Nominatim Nairobi test lookup.'
+            : 'Nominatim did not return usable coordinates; Open-Meteo was checked with fixed Nairobi test coordinates.');
         $this->comment('On-demand diagnostic only. Checks use a generic Nairobi test location; no user coordinates, account data or financial records are sent.');
         $this->comment('A healthy response confirms connectivity and a basic schema contract at this moment, not a provider SLA or full user-interface verification.');
 
