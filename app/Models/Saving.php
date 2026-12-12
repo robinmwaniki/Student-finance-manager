@@ -44,20 +44,6 @@ class Saving extends Model
                 $saving->exchange_rate_updated_at = null;
                 $saving->exchange_rate_retrieved_at = null;
                 $saving->exchange_rate_source = 'Same currency';
-            } else {
-                $originalRate = (string) ($saving->exchange_rate ?? '');
-                $originalComplete = $saving->original_amount !== null
-                    && preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d+)?$/D', $originalRate) === 1
-                    && $saving->converted_amount !== null
-                    && $saving->exchange_rate_date !== null
-                    && $saving->exchange_rate_updated_at !== null
-                    && $saving->exchange_rate_retrieved_at !== null
-                    && is_string($saving->exchange_rate_source)
-                    && trim($saving->exchange_rate_source) !== '';
-
-                if (! $originalComplete) {
-                    throw new DomainException('A foreign-currency transaction requires a complete original-to-KES conversion snapshot.');
-                }
             }
 
             $saving->base_currency ??= 'KES';
@@ -84,17 +70,27 @@ class Saving extends Model
 
         static::updating(function (Saving $saving): void {
             $snapshotFields = [
-                'base_currency', 'reporting_amount', 'reporting_exchange_rate',
-                'reporting_exchange_rate_date', 'reporting_exchange_rate_updated_at',
-                'reporting_exchange_rate_retrieved_at', 'reporting_exchange_rate_source',
-                'original_amount', 'original_currency', 'exchange_rate', 'converted_amount',
-                'exchange_rate_date', 'exchange_rate_updated_at', 'exchange_rate_retrieved_at',
-                'exchange_rate_source',
+                'base_currency', 'original_amount', 'original_currency', 'exchange_rate',
+                'converted_amount', 'exchange_rate_date', 'exchange_rate_updated_at',
+                'exchange_rate_retrieved_at', 'exchange_rate_source',
             ];
 
             foreach ($snapshotFields as $field) {
                 if ($saving->isDirty($field)) {
                     throw new DomainException('A posted transaction currency snapshot is immutable.');
+                }
+            }
+
+            $reportingFields = [
+                'reporting_amount', 'reporting_exchange_rate', 'reporting_exchange_rate_date',
+                'reporting_exchange_rate_updated_at', 'reporting_exchange_rate_retrieved_at',
+                'reporting_exchange_rate_source',
+            ];
+
+            foreach ($reportingFields as $field) {
+                if ($saving->isDirty($field)
+                    && ($saving->isDirty('amount') === false || strtoupper((string) $saving->base_currency) !== 'KES')) {
+                    throw new DomainException('A posted reporting-currency snapshot is immutable.');
                 }
             }
 
