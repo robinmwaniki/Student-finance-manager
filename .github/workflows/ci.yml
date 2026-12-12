@@ -143,6 +143,11 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install Playwright and browser engines for PWA integration tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install chromium firefox webkit
+
       - name: Run browser payload policy tests
         run: node --test tests/JavaScript/*.test.cjs
 
