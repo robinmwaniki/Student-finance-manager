@@ -136,7 +136,7 @@ class IncomeController extends Controller
             : ($record->wasRecentlyCreated ? back()->with('success', $message)->with('sound_event', 'income_saved') : back()->with('success', 'Income record was already saved.'));
     }
 
-    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy): RedirectResponse
+    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -147,7 +147,7 @@ class IncomeController extends Controller
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
         $record = $request->user()->income()->whereKey($income)->firstOrFail();
-        if ($record->original_currency !== 'KES' && bccomp((string) $data['amount'], (string) $record->amount, 2) !== 0) {
+        if ($record->original_currency !== 'KES' && $decimal->compare($data['amount'], (string) $record->amount) !== 0) {
             return back()->withErrors(['amount' => 'This income has a foreign-currency snapshot. Its amount cannot be edited until an explicit conversion workflow is available.']);
         }
         $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);
