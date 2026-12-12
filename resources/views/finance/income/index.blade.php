@@ -25,7 +25,7 @@
 <div class="field" style="margin-bottom:8px"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required @readonly($record->original_currency !== 'KES')></div>
 @if($record->original_currency !== 'KES')<small class="muted">Foreign-currency amount and its historical rate are locked to preserve the original snapshot.</small>@endif
 <div class="field" style="margin-bottom:8px"><label>Date</label><input name="transaction_date" type="date" value="{{ $record->transaction_date->format('Y-m-d') }}" required></div>
-<div class="field" style="margin-bottom:8px"><label>Tag</label><input name="tag" list="income-tag-options" value="{{ $record->tag }}"></div><button class="btn btn-small" type="submit">Update</button></form>
+<div class="field" style="margin-bottom:8px"><label>Tag</label><input name="tag" list="income-tag-options" value="{{ $record->tag }}"></div><label class="muted" style="font-size:11px"><input type="checkbox" name="accept_stale_rate" value="1"> Accept a cached reporting rate if the server identifies it as stale.</label><button class="btn btn-small" type="submit">Update</button></form>
 <form method="POST" action="{{ route('income.destroy',$record) }}" onsubmit="return confirm('Delete this income record?')">@csrf @method('DELETE')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}"><button class="btn btn-danger btn-small" type="submit">Delete</button></form>
 </details></td></tr>
 @empty<tr><td colspan="6" class="muted">No income records for this month.</td></tr>@endforelse
