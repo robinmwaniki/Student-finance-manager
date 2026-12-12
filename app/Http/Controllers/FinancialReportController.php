@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\FinancialReportMail;
+use App\Services\CurrencyRateService;
 use App\Services\FinancialReportService;
 use App\Services\SimplePdfReport;
 use Carbon\CarbonImmutable;
@@ -147,7 +148,7 @@ class FinancialReportController extends Controller
     }
 
     /**
-     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string}
+     * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string, currency: string}
      */
     private function validatedFilters(Request $request, CurrencyRateService $currencies): array
     {
