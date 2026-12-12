@@ -140,7 +140,11 @@ class SavingsController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+        } catch (\\DomainException $exception) {
+            return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
         unset($data['currency'], $data['accept_stale_rate']);
 
         $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
@@ -218,7 +222,7 @@ class SavingsController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $user->base_currency)];
+            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
         } else {
             unset($data['amount']);
         }
