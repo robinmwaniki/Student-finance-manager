@@ -30,6 +30,17 @@ final class Money
         return $sign.intdiv($absolute, 100).'.'.str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
     }
 
+    public static function format(string|int $amount): string
+    {
+        $minorUnits = self::toMinorUnits($amount);
+        $sign = $minorUnits < 0 ? '-' : '';
+        $absolute = abs($minorUnits);
+        $whole = intdiv($absolute, 100);
+        $fraction = str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
+
+        return $sign.number_format($whole).'.'.$fraction;
+    }
+
     /**
      * @param  array<int, string|int>  $amounts
      */
