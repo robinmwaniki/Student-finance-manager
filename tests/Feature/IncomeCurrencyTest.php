@@ -123,6 +123,10 @@ class IncomeCurrencyTest extends TestCase
         $this->assertSame('250.00', $income->original_amount);
         $this->assertSame('KES', $income->original_currency);
         $this->assertSame('1.0000000000', $income->exchange_rate);
+        $this->assertNull($income->exchange_rate_date);
+        $this->assertNull($income->exchange_rate_updated_at);
+        $this->assertNull($income->exchange_rate_retrieved_at);
+        $this->assertSame('Same currency', $income->exchange_rate_source);
     }
 
     private function incomePayload(array $overrides = []): array
