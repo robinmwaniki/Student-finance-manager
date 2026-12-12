@@ -6,6 +6,7 @@ use App\Mail\FinancialReportMail;
 use App\Models\User;
 use App\Services\SimplePdfReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
