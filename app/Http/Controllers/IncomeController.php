@@ -19,6 +19,7 @@ class IncomeController extends Controller
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
+
         $start = $month.'-01';
         $end = now()->parse($start)->endOfMonth()->toDateString();
         $query = $request->user()->income()->whereBetween('transaction_date', [$start, $end]);
