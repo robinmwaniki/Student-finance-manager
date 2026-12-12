@@ -15,7 +15,7 @@
         <div class="field"><label for="label">Name / description</label><input id="label" name="label" maxlength="150" placeholder="e.g. Monthly rent"></div>
         <div class="field"><label for="type">Transaction type</label><select id="type" name="type" required><option value="expense">Expense</option><option value="income">Income</option></select></div>
         <div class="field"><label for="category">Expense category</label><input id="category" name="category" maxlength="50" placeholder="e.g. Rent"></div>
-        <div class="field"><label for="amount">Amount (KES)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+        <div class="field"><label for="amount">Amount ({{ $reportingCurrency }})</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" required></div>
         <div class="field"><label for="frequency">Frequency</label><select id="frequency" name="frequency" required><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="daily">Daily</option></select></div>
         <div class="field"><label for="next_due">First due date</label><input id="next_due" name="next_due" type="date" required></div>
         <div class="field"><label for="day_of_month">Monthly day (1–31)</label><input id="day_of_month" name="day_of_month" type="number" min="1" max="31" placeholder="Uses first due date"></div>
@@ -28,7 +28,7 @@
     @forelse($records as $record)
         <tr>
             <td><strong>{{ $record->label ?: ($record->category ?: ucfirst($record->type)) }}</strong></td>
-            <td>{{ ucfirst($record->type) }}</td><td class="amount">KES {{ number_format((float) $record->amount, 2) }}</td>
+            <td>{{ ucfirst($record->type) }}</td><td class="amount">{{ $record->base_currency }} {{ number_format((float) $record->amount, 2) }}</td>
             <td>{{ ucfirst($record->frequency) }}</td><td>{{ $record->next_due?->format('d M Y') ?? '—' }}</td>
             <td>{{ $record->active ? 'Active' : 'Paused' }}</td><td>{{ $record->logs_count }} applied</td><td>{{ $record->logs_max_applied_at ? \Illuminate\Support\Carbon::parse($record->logs_max_applied_at)->format('d M Y H:i') : 'Never' }}</td>
             <td><div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -39,7 +39,7 @@
                         <div class="field" style="margin-bottom:7px"><label>Name</label><input name="label" maxlength="150" value="{{ $record->label }}"></div>
                         <div class="field" style="margin-bottom:7px"><label>Type</label><select name="type"><option value="income" @selected($record->type === 'income')>Income</option><option value="expense" @selected($record->type === 'expense')>Expense</option></select></div>
                         <div class="field" style="margin-bottom:7px"><label>Category (expenses)</label><input name="category" maxlength="50" value="{{ $record->category }}"></div>
-                        <div class="field" style="margin-bottom:7px"><label>Amount</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required></div>
+                        <div class="field" style="margin-bottom:7px"><label>Amount ({{ $record->base_currency }})</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required></div>
                         <div class="field" style="margin-bottom:7px"><label>Frequency</label><select name="frequency"><option value="daily" @selected($record->frequency === 'daily')>Daily</option><option value="weekly" @selected($record->frequency === 'weekly')>Weekly</option><option value="monthly" @selected($record->frequency === 'monthly')>Monthly</option></select></div>
                         <div class="field" style="margin-bottom:7px"><label>Next due</label><input name="next_due" type="date" value="{{ $record->next_due?->format('Y-m-d') }}" required></div>
                         <div class="field" style="margin-bottom:7px"><label>Monthly day (1–31)</label><input name="day_of_month" type="number" min="1" max="31" value="{{ $record->day_of_month }}"></div>
