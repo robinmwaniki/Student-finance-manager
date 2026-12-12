@@ -30,3 +30,7 @@ This page records the implementation and regression-test evidence for the comple
 ## Verification boundary
 
 Automated tests use HTTP fakes for external services. They verify application contracts and failure handling, not live provider uptime. The on-demand `php artisan finance:check-providers` diagnostic is the separate point-in-time connectivity check; it is not part of normal CI and does not send user finance records or personal coordinates.
+
+## Maintenance rule
+
+When one of these integrations changes, update its service contract, regression tests and provider documentation together. Reopen or retain the related issue if a required behavior is removed or a documented limitation becomes an active defect. Do not treat a passing mocked test as live provider verification.
