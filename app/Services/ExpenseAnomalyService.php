@@ -91,7 +91,7 @@ class ExpenseAnomalyService
                     'fingerprint' => hash('sha256', implode('|', ['unusual-spend', $month, $category])),
                     'type' => 'unusual_spend',
                     'title' => 'Higher-than-usual spending: '.$category,
-                    'detail' => ''.$currency.' '.Money::fromMinorUnits($currentCents).' recorded for '.$category.' by '.$periodEnd->format('j M Y').' is at least 50% and '.$currency.' 500 above the '.$currency.' '.Money::fromMinorUnits($medianCents).' median across '.$historyLabel.' ('.$this->coverageLabel(count($comparison)).'). Review the entries; this is a prompt to check, not proof of a problem.',
+                    'detail' => $currency.' '.Money::fromMinorUnits($currentCents).' recorded for '.$category.' by '.$periodEnd->format('j M Y').' is at least 50% and '.$currency.' 500 above the '.$currency.' '.Money::fromMinorUnits($medianCents).' median across '.$historyLabel.' ('.$this->coverageLabel(count($comparison)).'). Review the entries; this is a prompt to check, not proof of a problem.',
                     'level' => 'warning',
                 ];
             }
