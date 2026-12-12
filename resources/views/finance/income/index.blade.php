@@ -21,7 +21,7 @@
 <form method="POST" action="{{ route('income.update',$record) }}" style="min-width:210px;padding:12px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}">
 <div class="field" style="margin-bottom:8px"><label>Source</label><input name="source" value="{{ $record->source }}" maxlength="100" required></div>
 <div class="field" style="margin-bottom:8px"><label>Category</label><input name="category" list="income-category-options" value="{{ $record->category }}" maxlength="50"></div>
-<div class="field" style="margin-bottom:8px"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required @disabled($record->original_currency !== 'KES')></div>
+<div class="field" style="margin-bottom:8px"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" required @readonly($record->original_currency !== 'KES')></div>
 @if($record->original_currency !== 'KES')<small class="muted">Foreign-currency amount and its historical rate are locked to preserve the original snapshot.</small>@endif
 <div class="field" style="margin-bottom:8px"><label>Date</label><input name="transaction_date" type="date" value="{{ $record->transaction_date->format('Y-m-d') }}" required></div>
 <div class="field" style="margin-bottom:8px"><label>Tag</label><input name="tag" list="income-tag-options" value="{{ $record->tag }}"></div><button class="btn btn-small" type="submit">Update</button></form>
