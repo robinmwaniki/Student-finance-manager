@@ -317,7 +317,7 @@ class FinancialReportsTest extends TestCase
 
         $pdf = $this->actingAs($user)->get(route('reports.pdf', $query));
         $pdf->assertOk();
-        $this->assertStringContainsString('SUMMARY (USD)', $pdf->getContent());
+        $this->assertStringContainsString('SUMMARY \\(USD\\)', $pdf->getContent());
         $this->assertStringContainsString('USD 45.67', $pdf->getContent());
         $this->assertStringNotContainsString('KES salary', $pdf->getContent());
 
