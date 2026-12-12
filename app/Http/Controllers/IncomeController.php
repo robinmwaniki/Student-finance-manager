@@ -73,6 +73,7 @@ class IncomeController extends Controller
         $existing = $request->user()->income()->where('submission_token', $token)->first();
         if ($existing) {
             $message = 'Income record was already saved.';
+
             return $request->expectsJson()
                 ? response()->json(['message' => $message, 'record_id' => $existing->getKey(), 'sound_event' => null], 201)
                 : back()->with('success', $message);
