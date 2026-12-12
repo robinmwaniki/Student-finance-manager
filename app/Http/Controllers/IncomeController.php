@@ -99,6 +99,7 @@ class IncomeController extends Controller
         }
         if ($quote['stale'] === true && $request->boolean('accept_stale_rate') === false) {
             $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
+
             return $request->expectsJson()
                 ? response()->json(['message' => 'Review and explicitly accept the cached rate before saving.'], 422)
                 : back()->withErrors(['currency' => 'Review and explicitly accept the cached rate before saving.'])
