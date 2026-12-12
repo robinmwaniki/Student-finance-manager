@@ -51,7 +51,7 @@ class FinancialReportController extends Controller
             $filters['category'],
             $filters['currency'],
         );
-        $filename = 'financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'.csv';
+        $filename = 'financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'-'.$filters['currency'].'.csv';
 
         return response()->streamDownload(function () use ($report): void {
             $output = fopen('php://output', 'w');
