@@ -327,12 +327,12 @@ class FinancialReportsTest extends TestCase
             'email' => 'recipient@example.test',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        Mail::assertQueued(FinancialReportMail::class, fn (FinancialReportMail $mail): bool =>
-            $mail->currency === 'USD'
-            && in_array('SUMMARY (USD)', $mail->lines, true)
-            && collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'USD 45.67'))
-            && ! collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'KES salary'))
-        );
+        Mail::assertQueued(FinancialReportMail::class, function (FinancialReportMail $mail): bool {
+            return $mail->currency === 'USD'
+                && in_array('SUMMARY (USD)', $mail->lines, true)
+                && collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'USD 45.67'))
+                && ! collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'KES salary'));
+        });
     }
 
     private function makeUser(string $email = 'reports@example.test'): User
