@@ -87,10 +87,10 @@ class IncomeController extends Controller
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
-        if ($quote === null || !is_string($quote['rate'] ?? null)
+        if ($quote === null || is_string($quote['rate'] ?? null) === false
             || !preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
             || $decimal->compare($quote['rate'], '0') <= 0
-            || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
+            || empty($quote['updated_at']) === true || empty($quote['retrieved_at']) === true || empty($quote['source']) === true) {
             return $request->expectsJson()
                 ? response()->json(['message' => 'A valid exchange rate is not available. Choose KES or try again later.'], 422)
                 : back()->withErrors(['currency' => 'A valid exchange rate is not available. Choose KES or try again later.'])->withInput();
