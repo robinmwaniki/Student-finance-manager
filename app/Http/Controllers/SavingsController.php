@@ -112,7 +112,7 @@ class SavingsController extends Controller
         $originalCurrency = $data['currency'] ?? 'KES';
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
 
-        if ($quote === null || !is_string($quote['rate'] ?? null)
+        if ($quote === null || is_string($quote['rate'] ?? null) === false
             || preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate']) !== 1
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
@@ -181,7 +181,7 @@ class SavingsController extends Controller
         });
 
         $response = back()->with('success', 'Savings contribution saved.');
-        if (! $saveResult['created']) {
+        if ($saveResult['created'] === false) {
             return $response;
         }
 
@@ -293,7 +293,7 @@ class SavingsController extends Controller
             'status' => $completed ? 'completed' : 'active',
         ])->save();
 
-        return ! $wasCompleted && $completed;
+        return $wasCompleted === false && $completed;
     }
 
     /** Convert a non-negative decimal money value to integer cents without floats. */
