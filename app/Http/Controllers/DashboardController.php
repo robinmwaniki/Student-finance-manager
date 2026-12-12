@@ -98,6 +98,7 @@ class DashboardController extends Controller
 
                 return (object) [
                     'category' => $budget->category,
+                    'currency' => $budget->base_currency,
                     'budget' => Money::fromMinorUnits($limitCents),
                     'spent' => Money::fromMinorUnits($spentCents),
                     'remaining' => Money::fromMinorUnits($limitCents - $spentCents),
