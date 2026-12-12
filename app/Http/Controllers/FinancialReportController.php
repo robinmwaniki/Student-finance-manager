@@ -57,11 +57,11 @@ class FinancialReportController extends Controller
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, ['Type', 'Date', 'Description', 'Category', 'Amount ('.$report['currency'].')']);
-            fputcsv($output, ['summary', '', 'Income total', '', $report['incomeTotal']]);
-            fputcsv($output, ['summary', '', 'Expense total', '', $report['expenseTotal']]);
-            fputcsv($output, ['summary', '', 'Savings total', '', $report['savingsTotal']]);
-            fputcsv($output, ['summary', '', 'Budget limits total', '', $report['budgetTotal']]);
-            fputcsv($output, ['summary', '', 'Net balance', '', $report['netBalance']]);
+            fputcsv($output, ['summary', '', 'Income total ('.$report['currency'].')', '', $report['incomeTotal']]);
+            fputcsv($output, ['summary', '', 'Expense total ('.$report['currency'].')', '', $report['expenseTotal']]);
+            fputcsv($output, ['summary', '', 'Savings total ('.$report['currency'].')', '', $report['savingsTotal']]);
+            fputcsv($output, ['summary', '', 'Budget limits total ('.$report['currency'].')', '', $report['budgetTotal']]);
+            fputcsv($output, ['summary', '', 'Net balance ('.$report['currency'].')', '', $report['netBalance']]);
 
             foreach ([
                 'income' => $report['income'],
