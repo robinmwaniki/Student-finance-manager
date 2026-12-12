@@ -68,7 +68,7 @@ class Income extends Model
                 throw new DomainException('A transaction reporting currency snapshot is immutable.');
             }
 
-            if (! $income->isDirty('amount')) {
+            if ($income->isDirty('amount') === false) {
                 return;
             }
 
