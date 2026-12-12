@@ -52,6 +52,31 @@ class Income extends Model
             $income->exchange_rate ??= '1.0000000000';
             $income->converted_amount ??= $income->amount;
             $income->exchange_rate_source ??= 'Same currency';
+            $income->original_currency = strtoupper((string) ($income->original_currency ?? 'KES'));
+            if ($income->original_currency === 'KES') {
+                $income->original_amount ??= $income->amount;
+                $income->exchange_rate ??= '1.0000000000';
+                $income->converted_amount ??= $income->amount;
+                $income->exchange_rate_date = null;
+                $income->exchange_rate_updated_at = null;
+                $income->exchange_rate_retrieved_at = null;
+                $income->exchange_rate_source = 'Same currency';
+            } else {
+                $originalRate = (string) ($income->exchange_rate ?? '');
+                $originalComplete = $income->original_amount !== null
+                    && preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d+)?$/D', $originalRate) === 1
+                    && $income->converted_amount !== null
+                    && $income->exchange_rate_date !== null
+                    && $income->exchange_rate_updated_at !== null
+                    && $income->exchange_rate_retrieved_at !== null
+                    && is_string($income->exchange_rate_source)
+                    && trim($income->exchange_rate_source) !== '';
+
+                if (! $originalComplete) {
+                    throw new DomainException('A foreign-currency transaction requires a complete original-to-KES conversion snapshot.');
+                }
+            }
+
             $income->base_currency ??= 'KES';
 
             if ($income->base_currency === 'KES') {
