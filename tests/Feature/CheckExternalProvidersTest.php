@@ -48,7 +48,11 @@ class CheckExternalProvidersTest extends TestCase
             }
 
             if (str_contains($url, 'api.frankfurter.dev')) {
-                return Http::response(['base' => 'USD', 'quote' => 'EUR', 'rate' => 0.92], 200);
+                return Http::response(['base' => 'KES', 'quote' => 'USD', 'rate' => 0.0077], 200);
+            }
+
+            if (str_contains($url, 'open.er-api.com')) {
+                return Http::response(['result' => 'success', 'base_code' => 'KES', 'rates' => ['USD' => 0.0077]], 200);
             }
 
             if (str_contains($url, 'world.openfoodfacts.org')) {
@@ -66,7 +70,7 @@ class CheckExternalProvidersTest extends TestCase
         $this->assertStringContainsString('Alpha Vantage (optional)', $output);
         $this->assertStringContainsString('configured', $output);
         $this->assertStringNotContainsString('never-print-this-secret', $output);
-        Http::assertSentCount(10);
+        Http::assertSentCount(11);
     }
 
     public function test_provider_diagnostic_returns_failure_when_a_provider_is_unavailable(): void
@@ -105,7 +109,11 @@ class CheckExternalProvidersTest extends TestCase
             }
 
             if (str_contains($request->url(), 'api.frankfurter.dev')) {
-                return Http::response(['base' => 'USD', 'quote' => 'EUR', 'rate' => 0.92], 200);
+                return Http::response(['base' => 'KES', 'quote' => 'USD', 'rate' => 0.0077], 200);
+            }
+
+            if (str_contains($request->url(), 'open.er-api.com')) {
+                return Http::response(['result' => 'success', 'base_code' => 'KES', 'rates' => ['USD' => 0.0077]], 200);
             }
 
             if (str_contains($request->url(), 'world.openfoodfacts.org')) {
