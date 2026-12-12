@@ -22,6 +22,7 @@
 <label><input type="checkbox" name="accept_stale_rate" value="1" required> I accept this cached rate for this contribution.</label>
 </div>
 @endif
+<label style="grid-column:1/-1;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1" @checked(old('accept_stale_rate'))> Also accept a cached KES-to-reporting-currency rate if one is presented as stale.</label>
 <div class="field"><label for="contribution-date">Date saved</label><input id="contribution-date" name="transaction_date" type="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ now(config('app.timezone'))->toDateString() }}" required></div>
 <div><button class="btn" type="submit">+ Save contribution</button></div></form></section>
 </div>
