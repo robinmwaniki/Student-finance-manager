@@ -148,6 +148,25 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.57.0
           npx playwright install chromium firefox webkit
 
+      - name: Install WebKit runtime libraries for PWA integration tests
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-1 \
+            libgraphene-1.0-0 \
+            libwoff2dec1 \
+            libvpx9 \
+            libopus0 \
+            libgstreamer-plugins-base1.0-0 \
+            libgstreamer-gl1.0-0 \
+            libgstreamer-plugins-bad1.0-0 \
+            libflite1 \
+            libsecret-1-0 \
+            libhyphen0 \
+            libwayland-server0 \
+            libgles2 \
+            libx264-164 \
+            libmanette-0.2-0
+
       - name: Run browser payload policy tests
         run: node --test tests/JavaScript/*.test.cjs
 
