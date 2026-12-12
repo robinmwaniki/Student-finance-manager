@@ -31,6 +31,7 @@ class RecurringCashFlowProjectionService
             return $this->unavailable(
                 $targetMonthStart,
                 'The forecast month is in the past. Recurring projections are shown only for the current or a future month.',
+                $currency,
             );
         }
 
@@ -161,11 +162,11 @@ class RecurringCashFlowProjectionService
     /**
      * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,truncated:bool,note:string}
      */
-    private function unavailable(CarbonImmutable $month, string $note): array
+    private function unavailable(CarbonImmutable $month, string $note, string $currency): array
     {
         return [
             'available' => false,
-            'currency' => 'KES',
+            'currency' => $currency,
             'month' => $month->format('F Y'),
             'income' => '0.00',
             'expenses' => '0.00',
