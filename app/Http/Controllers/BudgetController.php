@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -25,27 +26,29 @@ class BudgetController extends Controller
         abort_if($editId !== null && ! ctype_digit((string) $editId), 404);
 
         $user = $request->user();
+        $reportingCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $query = $user->budgets()->where('budget_month', $month);
         if ($category !== null && $category !== '') {
             $query->where('category', $category);
         }
 
-        $budgets = $query->orderBy('category')->paginate(15)->withQueryString();
+        $budgets = $query->orderBy('base_currency')->orderBy('category')->paginate(15)->withQueryString();
         $start = CarbonImmutable::parse($month.'-01')->startOfMonth();
         $end = $start->endOfMonth();
         $spent = $user->expenses()
             ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
-            ->select('category', DB::raw('SUM(amount) as total'))
-            ->groupBy('category')
-            ->pluck('total', 'category');
+            ->select(['base_currency', 'category', DB::raw('SUM(reporting_amount) as total')])
+            ->groupBy('base_currency', 'category')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [$row->base_currency.'|'.$row->category => (string) $row->total]);
 
         $budgets->getCollection()->transform(function ($budget) use ($spent): object {
             $budgetCents = $this->toCents((string) $budget->amount);
-            $spentAmount = (string) ($spent[$budget->category] ?? '0.00');
+            $spentAmount = (string) ($spent[$budget->base_currency.'|'.$budget->category] ?? '0.00');
             $spentCents = $this->toCents($spentAmount);
 
             $budget->spent = $spentAmount;
-            $budget->remaining = ($budgetCents - $spentCents) / 100;
+            $budget->remaining = Money::fromMinorUnits($budgetCents - $spentCents);
             $budget->utilization = $budgetCents > 0
                 ? ($spentCents / $budgetCents) * 100
                 : 0;
@@ -53,25 +56,143 @@ class BudgetController extends Controller
             return $budget;
         });
 
-        $allBudgets = $user->budgets()->where('budget_month', $month)->get(['category', 'amount']);
-        $budgetTotalCents = $allBudgets->sum(fn ($item): int => $this->toCents((string) $item->amount));
-        $spentTotalCents = $allBudgets->sum(fn ($item): int => $this->toCents((string) ($spent[$item->category] ?? '0.00')));
-        $budgetTotal = $budgetTotalCents / 100;
-        $spentTotal = $spentTotalCents / 100;
-        $categories = $user->budgets()->where('budget_month', $month)->orderBy('category')->pluck('category');
+        $allBudgets = $user->budgets()->where('budget_month', $month)->get(['category', 'amount', 'base_currency']);
+        $budgetTotalsByCurrency = $allBudgets
+            ->groupBy('base_currency')
+            ->map(function ($items, string $currency) use ($spent): array {
+                $budgetTotalCents = 0;
+                $spentTotalCents = 0;
+
+                foreach ($items as $item) {
+                    $budgetTotalCents += $this->toCents((string) $item->amount);
+                    $spentTotalCents += $this->toCents((string) ($spent[$currency.'|'.$item->category] ?? '0.00'));
+                }
+
+                return [
+                    'currency' => $currency,
+                    'budget_total' => Money::fromMinorUnits($budgetTotalCents),
+                    'spent_total' => Money::fromMinorUnits($spentTotalCents),
+                    'remaining_total' => Money::fromMinorUnits($budgetTotalCents - $spentTotalCents),
+                ];
+            })
+            ->sortKeys()
+            ->values();
+
+        $categories = $user->budgets()->where('budget_month', $month)->distinct()->orderBy('category')->pluck('category');
+        $editBudget = $editId !== null
+            ? $user->budgets()->where('budget_month', $month)->whereKey((int) $editId)->firstOrFail()
+            : null;
 
         return view('finance.budgets.index', [
             'budgets' => $budgets,
             'month' => $month,
             'category' => $category ?? '',
             'categories' => $categories,
-            'budgetTotal' => $budgetTotal,
-            'spentTotal' => $spentTotal,
-            'remainingTotal' => $budgetTotal - $spentTotal,
+            'budgetTotalsByCurrency' => $budgetTotalsByCurrency,
+            'reportingCurrency' => $reportingCurrency,
+            'budgetFormCurrency' => $editBudget?->base_currency ?? $reportingCurrency,
             'submissionToken' => (string) Str::uuid(),
-            'editBudget' => $editId !== null
-                ? $user->budgets()->where('budget_month', $month)->whereKey((int) $editId)->firstOrFail()
-                : null,
+            'editBudget' => $editBudget,
+        ]);
+    }
+
+    public function store(Request $request, BudgetThresholdAlertService $alerts): RedirectResponse
+    {
+        $data = $this->validatedBudget($request);
+        $token = $data['submission_token'];
+        unset($data['submission_token']);
+        $data['budget_month'] = CarbonImmutable::parse($data['date'])->format('Y-m');
+        $data['base_currency'] = strtoupper((string) ($request->user()->base_currency ?: 'KES'));
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class BudgetController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
+        abort_unless($this->validMonth($month), 404);
+        $category = $request->query('category');
+        abort_if($category !== null && (! is_string($category) || mb_strlen($category) > 50), 404);
+        $editId = $request->query('edit');
+        abort_if($editId !== null && ! ctype_digit((string) $editId), 404);
+
+        $user = $request->user();
+        $reportingCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
+        $query = $user->budgets()->where('budget_month', $month);
+        if ($category !== null && $category !== '') {
+            $query->where('category', $category);
+        }
+
+        $budgets = $query->orderBy('base_currency')->orderBy('category')->paginate(15)->withQueryString();
+        $start = CarbonImmutable::parse($month.'-01')->startOfMonth();
+        $end = $start->endOfMonth();
+        $spent = $user->expenses()
+            ->whereBetween('transaction_date', [$start->toDateString(), $end->toDateString()])
+            ->select(['base_currency', 'category', DB::raw('SUM(reporting_amount) as total')])
+            ->groupBy('base_currency', 'category')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [$row->base_currency.'|'.$row->category => (string) $row->total]);
+
+        $budgets->getCollection()->transform(function ($budget) use ($spent): object {
+            $budgetCents = $this->toCents((string) $budget->amount);
+            $spentAmount = (string) ($spent[$budget->base_currency.'|'.$budget->category] ?? '0.00');
+            $spentCents = $this->toCents($spentAmount);
+
+            $budget->spent = $spentAmount;
+            $budget->remaining = Money::fromMinorUnits($budgetCents - $spentCents);
+            $budget->utilization = $budgetCents > 0
+                ? ($spentCents / $budgetCents) * 100
+                : 0;
+
+            return $budget;
+        });
+
+        $allBudgets = $user->budgets()->where('budget_month', $month)->get(['category', 'amount', 'base_currency']);
+        $budgetTotalsByCurrency = $allBudgets
+            ->groupBy('base_currency')
+            ->map(function ($items, string $currency) use ($spent): array {
+                $budgetTotalCents = 0;
+                $spentTotalCents = 0;
+
+                foreach ($items as $item) {
+                    $budgetTotalCents += $this->toCents((string) $item->amount);
+                    $spentTotalCents += $this->toCents((string) ($spent[$currency.'|'.$item->category] ?? '0.00'));
+                }
+
+                return [
+                    'currency' => $currency,
+                    'budget_total' => Money::fromMinorUnits($budgetTotalCents),
+                    'spent_total' => Money::fromMinorUnits($spentTotalCents),
+                    'remaining_total' => Money::fromMinorUnits($budgetTotalCents - $spentTotalCents),
+                ];
+            })
+            ->sortKeys()
+            ->values();
+
+        $categories = $user->budgets()->where('budget_month', $month)->distinct()->orderBy('category')->pluck('category');
+        $editBudget = $editId !== null
+            ? $user->budgets()->where('budget_month', $month)->whereKey((int) $editId)->firstOrFail()
+            : null;
+
+        return view('finance.budgets.index', [
+            'budgets' => $budgets,
+            'month' => $month,
+            'category' => $category ?? '',
+            'categories' => $categories,
+            'budgetTotalsByCurrency' => $budgetTotalsByCurrency,
+            'reportingCurrency' => $reportingCurrency,
+            'budgetFormCurrency' => $editBudget?->base_currency ?? $reportingCurrency,
+            'submissionToken' => (string) Str::uuid(),
+            'editBudget' => $editBudget,
         ]);
     }
 
@@ -152,8 +273,12 @@ class BudgetController extends Controller
             return back()->withErrors(['from_month' => 'There are no budgets in the selected source month.']);
         }
 
-        $target = $user->budgets()->where('budget_month', $data['to_month'])->get()->keyBy('category');
-        $conflicts = $source->pluck('category')->filter(fn ($name): bool => $target->has($name))->values();
+        $target = $user->budgets()->where('budget_month', $data['to_month'])->get()
+            ->keyBy(fn ($budget): string => $budget->base_currency.'|'.$budget->category);
+        $conflicts = $source
+            ->filter(fn ($budget): bool => $target->has($budget->base_currency.'|'.$budget->category))
+            ->map(fn ($budget): string => $budget->base_currency.' '.$budget->category)
+            ->values();
 
         if ($data['strategy'] === 'report' && $conflicts->isNotEmpty()) {
             return redirect()->route('budgets.index', ['month' => $data['to_month']])
@@ -170,7 +295,7 @@ class BudgetController extends Controller
 
                 $count = 0;
                 foreach ($source as $budget) {
-                    if ($data['strategy'] === 'skip' && $target->has($budget->category)) {
+                    if ($data['strategy'] === 'skip' && $target->has($budget->base_currency.'|'.$budget->category)) {
                         continue;
                     }
 
@@ -181,6 +306,7 @@ class BudgetController extends Controller
                         'date' => $data['to_month'].'-01',
                         'budget_month' => $data['to_month'],
                         'alert_thresholds' => $budget->alert_thresholds ?? [50, 80, 100],
+                        'base_currency' => $budget->base_currency ?? 'KES',
                     ]);
                     $count++;
                 }
@@ -250,6 +376,7 @@ class BudgetController extends Controller
     private function isUniqueViolation(QueryException $exception): bool
     {
         return $exception->getCode() === '23505'
+            || str_contains($exception->getMessage(), 'budgets_user_category_month_currency_unique')
             || str_contains($exception->getMessage(), 'budgets_user_category_month_unique')
             || str_contains($exception->getMessage(), 'budgets_user_submission_token_unique');
     }
