@@ -6,7 +6,12 @@ WORKDIR /var/www/html
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl libpq-dev libzip-dev nginx supervisor unzip \
-    && pecl install redis \
+    && for attempt in 1 2 3 4 5; do \
+        if pecl install redis; then redis_installed=1; break; fi; \
+        echo "PECL Redis download failed (attempt ${attempt}/5); retrying..."; \
+        sleep $((attempt * 5)); \
+    done \
+    && test "${redis_installed:-0}" = 1 \
     && docker-php-ext-enable redis \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql zip \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
