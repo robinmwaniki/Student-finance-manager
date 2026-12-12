@@ -52,6 +52,14 @@ class Income extends Model
             $income->converted_amount ??= $income->amount;
             $income->exchange_rate_source ??= 'Same currency';
             $income->base_currency ??= 'KES';
+
+            if ($income->base_currency !== 'KES') {
+                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            }
+
+            $income->reporting_amount ??= $income->amount;
+            $income->reporting_exchange_rate ??= '1.0000000000';
+            $income->reporting_exchange_rate_source ??= 'Same currency';
         });
     }
 
