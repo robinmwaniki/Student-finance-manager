@@ -60,7 +60,7 @@ class Expense extends Model
                 throw new DomainException('A transaction reporting currency snapshot is immutable.');
             }
 
-            if (! $expense->isDirty('amount')) {
+            if ($expense->isDirty('amount') === false) {
                 return;
             }
 
