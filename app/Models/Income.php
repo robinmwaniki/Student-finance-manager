@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,7 +15,7 @@ class Income extends Model
         'transaction_date', 'tag', 'submission_token', 'original_amount',
         'original_currency', 'exchange_rate', 'converted_amount',
         'exchange_rate_date', 'exchange_rate_updated_at', 'exchange_rate_retrieved_at',
-        'exchange_rate_source', 'base_currency',
+        'exchange_rate_source', 'base_currency', 'reporting_amount', 'reporting_exchange_rate', 'reporting_exchange_rate_date', 'reporting_exchange_rate_updated_at', 'reporting_exchange_rate_retrieved_at', 'reporting_exchange_rate_source',
     ];
 
     protected function casts(): array
@@ -28,6 +29,11 @@ class Income extends Model
             'exchange_rate_date' => 'date',
             'exchange_rate_updated_at' => 'datetime',
             'exchange_rate_retrieved_at' => 'datetime',
+            'reporting_amount' => 'decimal:2',
+            'reporting_exchange_rate' => 'decimal:10',
+            'reporting_exchange_rate_date' => 'date',
+            'reporting_exchange_rate_updated_at' => 'datetime',
+            'reporting_exchange_rate_retrieved_at' => 'datetime',
         ];
     }
 
@@ -47,6 +53,14 @@ class Income extends Model
             $income->converted_amount ??= $income->amount;
             $income->exchange_rate_source ??= 'Same currency';
             $income->base_currency ??= 'KES';
+
+            if ($income->base_currency !== 'KES') {
+                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            }
+
+            $income->reporting_amount ??= $income->amount;
+            $income->reporting_exchange_rate ??= '1.0000000000';
+            $income->reporting_exchange_rate_source ??= 'Same currency';
         });
     }
 

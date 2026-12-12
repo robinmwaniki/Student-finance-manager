@@ -155,3 +155,18 @@ The currency-conversion experience now uses Frankfurter v2 reference rates, incl
 This remains a display/conversion capability only. Expenses continue to post normalized KES amounts with immutable original amount/currency and rate metadata. KES-only wallet creation and same-currency transfer guards remain enforced. No historical transaction is recalculated when a new reference rate arrives.
 
 Issue #178 remains the hand-off for immutable multi-currency transaction snapshots, explicit wallet/base currency semantics, conversion transfers, and any later non-KES wallet support. Do not remove the KES guards as part of the rate-provider work.
+
+
+## Immutable reporting snapshot contract (issue #287)
+
+The additive reporting snapshot columns are now prepared on income, expenses and savings:
+
+- `reporting_amount` — the amount used by future reporting consumers.
+- `base_currency` — the immutable ISO-4217 reporting currency for that transaction.
+- `reporting_exchange_rate`, `reporting_exchange_rate_date`, `reporting_exchange_rate_updated_at`, `reporting_exchange_rate_retrieved_at` and `reporting_exchange_rate_source` — provenance for the wallet-to-reporting conversion leg.
+
+The existing `amount` field remains the KES wallet-ledger amount. Existing original/input-currency FX metadata continues to describe the input-to-KES posting conversion and is not repurposed.
+
+For this first rollout, the reporting snapshot service permits only KES wallet amounts and KES reporting currency. New KES-normalized postings receive a 1:1 reporting snapshot; existing rows are backfilled from their unchanged `amount` value. Legacy backfill timestamps remain null because no historical observation or retrieval event is known. Decimal string arithmetic is used for snapshot amounts.
+
+Non-KES reporting is explicitly rejected by the service until dashboard, insight, budget, report and export consumers are migrated and a separate reporting-rate consent flow is implemented. The account preference remains read-only and KES-default. This prevents a partially enabled preference from silently producing mixed-currency aggregates. The subsequent consumer migrations must use `reporting_amount` and `base_currency`, not the wallet `amount` or original input amount.
