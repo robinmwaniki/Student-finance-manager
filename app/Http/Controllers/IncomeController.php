@@ -118,10 +118,10 @@ class IncomeController extends Controller
         $data['original_currency'] = $originalCurrency;
         $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
         $data['converted_amount'] = $convertedAmount;
-        $data['exchange_rate_date'] = $quote['updated_at'];
-        $data['exchange_rate_updated_at'] = $quote['updated_at'];
-        $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
-        $data['exchange_rate_source'] = $quote['source'];
+        $data['exchange_rate_date'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
+        $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
         $data['base_currency'] = 'KES';
 
         $record = $request->user()->income()->firstOrCreate(
