@@ -54,7 +54,7 @@ class ReportingCurrencySnapshotService
         }
 
         if (($quote['stale'] ?? false) === true && ! $acceptStale) {
-            throw new DomainException('The KES-to-reporting-currency rate is stale. Review the cached rate and explicitly accept it before saving.');
+            throw new DomainException('The KES-to-'.$reportingCurrency.' rate is stale ('.$quote['rate'].' from '.$quote['source'].', observed '.$quote['updated_at'].'). Review it and explicitly accept the cached rate before saving.');
         }
 
         $reportingAmount = $this->decimal->multiply($walletAmount, $quote['rate'], 2);
