@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Budget;
 use App\Models\Expense;
 use App\Models\UserNotification;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 class BudgetThresholdAlertService
@@ -44,7 +45,7 @@ class BudgetThresholdAlertService
 
                 $key = "budget-threshold:{$budget->id}:{$budget->budget_month}:{$threshold}";
                 $activeKeys[] = $key;
-                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: {$currency} ".number_format($spentCents / 100, 2).'; limit: '.$currency.' '.number_format($budgetCents / 100, 2).'.';
+                $message = "{$budget->category} spending reached {$threshold}% of your {$budget->budget_month} budget. Spent: {$currency} ".Money::format(Money::fromMinorUnits($spentCents)).'; limit: '.$currency.' '.Money::format(Money::fromMinorUnits($budgetCents)).'.';
                 $notification = UserNotification::query()->firstOrCreate(
                     ['user_id' => $budget->user_id, 'deduplication_key' => $key],
                     [
