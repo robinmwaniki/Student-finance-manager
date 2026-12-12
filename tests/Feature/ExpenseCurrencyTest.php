@@ -163,7 +163,7 @@ class ExpenseCurrencyTest extends TestCase
         $this->assertSame(0, $user->expenses()->count());
     }
 
-    public function test_editing_expense_in_kes_resets_conversion_metadata_consistently(): void
+    public function test_foreign_currency_expense_amount_is_immutable_on_edit(): void
     {
         $user = $this->makeUser();
         $expense = $user->expenses()->create([
@@ -173,6 +173,9 @@ class ExpenseCurrencyTest extends TestCase
             'original_currency' => 'USD',
             'exchange_rate' => '130.0000000000',
             'converted_amount' => '1300.00',
+            'exchange_rate_updated_at' => '2026-11-19 00:00:01',
+            'exchange_rate_retrieved_at' => '2026-11-19 00:01:00',
+            'exchange_rate_source' => 'Historical test provider',
             'transaction_date' => now()->toDateString(),
             'submission_token' => (string) Str::uuid(),
         ]);
@@ -182,14 +185,14 @@ class ExpenseCurrencyTest extends TestCase
             'category' => 'Travel',
             'amount' => '1500.00',
             'transaction_date' => now()->toDateString(),
-        ])->assertRedirect();
+        ])->assertSessionHasErrors('amount');
 
         $expense->refresh();
-        $this->assertSame('KES', $expense->original_currency);
-        $this->assertSame('1500.00', $expense->original_amount);
-        $this->assertSame('1.0000000000', $expense->exchange_rate);
-        $this->assertSame(now(config('app.timezone'))->toDateString(), $expense->exchange_rate_date->toDateString());
-        $this->assertNotNull($expense->exchange_rate_retrieved_at);
+        $this->assertSame('1300.00', $expense->amount);
+        $this->assertSame('USD', $expense->original_currency);
+        $this->assertSame('10.00', $expense->original_amount);
+        $this->assertSame('130.0000000000', $expense->exchange_rate);
+        $this->assertSame('Historical test provider', $expense->exchange_rate_source);
     }
 
     public function test_expense_create_update_and_delete_reconcile_budget_threshold_notifications(): void
