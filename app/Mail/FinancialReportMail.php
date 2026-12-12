@@ -40,7 +40,7 @@ class FinancialReportMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        return new Content(view: 'emails.financial-report', with: ['periodLabel' => $this->periodLabel]);
+        return new Content(view: 'emails.financial-report', with: ['periodLabel' => $this->periodLabel, 'currency' => $this->currency]);
     }
 
     public function attachments(): array
