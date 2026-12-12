@@ -14,6 +14,7 @@
 <div class="field"><label for="tag">Tag (optional)</label><input id="tag" name="tag" list="income-tag-options" maxlength="50" placeholder="e.g. Part-time"><datalist id="income-tag-options">@foreach($tags as $tag)<option value="{{ $tag->name }}">@endforeach</datalist></div>
 <div><button class="btn" type="submit">+ Save income</button></div>
 @if(session('stale_income_quote'))<label style="grid-column:1/-1;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1"> Accept cached rate: 1 {{ session('stale_income_quote.from') }} = {{ session('stale_income_quote.rate_display_6') }} KES (observed {{ session('stale_income_quote.updated_at') }}, retrieved {{ session('stale_income_quote.retrieved_at') }})</label>@endif
+<label style="grid-column:1/-1;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1" @checked(old('accept_stale_rate'))> Also accept a cached KES-to-reporting-currency rate if one is presented above as stale.</label>
 </form></div>
 <div class="card"><h2 class="section-heading">Income records</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Category</th><th>Date</th><th>Tag</th><th>Amount</th><th>Manage</th></tr></thead><tbody>
 @forelse($records as $record)
