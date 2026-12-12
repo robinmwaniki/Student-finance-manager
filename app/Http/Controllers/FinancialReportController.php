@@ -117,7 +117,7 @@ class FinancialReportController extends Controller
 
         return response($pdf->render($this->pdfLines($report)), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'.pdf"',
+            'Content-Disposition' => 'attachment; filename="financial-report-'.$filters['start']->format('Ymd').'-'.$filters['end']->format('Ymd').'-'.$filters['currency'].'.pdf"',
             'Cache-Control' => 'private, no-store',
         ]);
     }
