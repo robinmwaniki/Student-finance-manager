@@ -78,11 +78,11 @@ class BudgetThresholdAlertsTest extends TestCase
         $alerts->reconcileBudget($budget->id);
         $this->assertDatabaseCount('user_notifications', 1);
 
-        $expense->update(['amount' => '400.00']);
+        $expense->update(['amount' => '400.00', 'reporting_amount' => '400.00']);
         $alerts->reconcileBudget($budget->id);
         $this->assertDatabaseCount('user_notifications', 0);
 
-        $expense->update(['amount' => '600.00']);
+        $expense->update(['amount' => '600.00', 'reporting_amount' => '600.00']);
         $alerts->reconcileBudget($budget->id);
         $this->assertDatabaseCount('user_notifications', 1);
     }

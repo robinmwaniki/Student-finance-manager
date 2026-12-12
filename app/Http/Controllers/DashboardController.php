@@ -83,9 +83,11 @@ class DashboardController extends Controller
             });
 
         $expenseByCategory = $categoryBreakdown->pluck('total', 'category');
-        $budgetAlerts = ($reportingCurrency === 'KES'
-            ? $user->budgets()->where('budget_month', $month)->orderBy('category')->get()
-            : collect())
+        $budgetAlerts = $user->budgets()
+            ->where('base_currency', $reportingCurrency)
+            ->where('budget_month', $month)
+            ->orderBy('category')
+            ->get()
             ->map(function ($budget) use ($expenseByCategory): object {
                 $spentCents = Money::toMinorUnits((string) ($expenseByCategory[$budget->category] ?? '0.00'));
                 $limitCents = Money::toMinorUnits((string) $budget->amount);
@@ -96,6 +98,7 @@ class DashboardController extends Controller
 
                 return (object) [
                     'category' => $budget->category,
+                    'currency' => $budget->base_currency,
                     'budget' => Money::fromMinorUnits($limitCents),
                     'spent' => Money::fromMinorUnits($spentCents),
                     'remaining' => Money::fromMinorUnits($limitCents - $spentCents),
@@ -257,13 +260,12 @@ class DashboardController extends Controller
             }
         }
 
-        $budgetRows = $reportingCurrency === 'KES'
-            ? $user->budgets()
-                ->whereBetween('budget_month', [array_key_first($totals), array_key_last($totals)])
-                ->selectRaw('budget_month AS month, SUM(amount) AS total, COUNT(*) AS record_count')
-                ->groupBy('budget_month')
-                ->get()
-            : collect();
+        $budgetRows = $user->budgets()
+            ->where('base_currency', $reportingCurrency)
+            ->whereBetween('budget_month', [array_key_first($totals), array_key_last($totals)])
+            ->selectRaw('budget_month AS month, SUM(amount) AS total, COUNT(*) AS record_count')
+            ->groupBy('budget_month')
+            ->get();
 
         foreach ($budgetRows as $row) {
             if (array_key_exists($row->month, $totals)) {

@@ -54,6 +54,27 @@ class Expense extends Model
             $expense->reporting_exchange_rate ??= '1.0000000000';
             $expense->reporting_exchange_rate_source ??= 'Same currency';
         });
+
+        static::updating(function (Expense $expense): void {
+            if ($expense->isDirty('base_currency')) {
+                throw new DomainException('A transaction reporting currency snapshot is immutable.');
+            }
+
+            if ($expense->isDirty('amount') === false) {
+                return;
+            }
+
+            if (strtoupper((string) ($expense->original_currency ?: 'KES')) !== 'KES') {
+                throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
+            }
+
+            $expense->reporting_amount = $expense->amount;
+            $expense->reporting_exchange_rate = '1.0000000000';
+            $expense->reporting_exchange_rate_date = null;
+            $expense->reporting_exchange_rate_updated_at = null;
+            $expense->reporting_exchange_rate_retrieved_at = null;
+            $expense->reporting_exchange_rate_source = 'Same currency';
+        });
     }
 
     public function user(): BelongsTo

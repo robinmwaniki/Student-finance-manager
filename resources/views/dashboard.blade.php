@@ -153,7 +153,7 @@
             <div style="padding:11px 0;border-bottom:1px solid #f0f2f6">
                 <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong style="font-size:12px">{{ $alert->category }}</strong><span style="font-size:11px;font-weight:700;color:{{ $alert->level === 'exceeded' ? '#b42318' : '#b7791f' }}">{{ $alert->level === 'exceeded' ? 'Over budget' : 'Near limit' }} · {{ number_format($alert->usage, 1) }}%</span></div>
                 <div style="height:7px;background:#edf0f5;border-radius:8px;overflow:hidden;margin:8px 0"><div style="height:100%;width:{{ min(100, max(0, $alert->usage)) }}%;background:{{ $alert->level === 'exceeded' ? '#b42318' : '#d97706' }}"></div></div>
-                <small class="muted">Spent {{ $reportingCurrency }} {{ $alert->spent }} of {{ $reportingCurrency }} {{ $alert->budget }} · Remaining {{ $reportingCurrency }} {{ $alert->remaining }}</small>
+                <small class="muted">Spent {{ $alert->currency }} {{ $alert->spent }} of {{ $alert->currency }} {{ $alert->budget }} · Remaining {{ $alert->currency }} {{ $alert->remaining }}</small>
             </div>
         @empty
             <p class="muted" style="font-size:12px">No budget alerts. Categories below 80% usage are not flagged.</p>
