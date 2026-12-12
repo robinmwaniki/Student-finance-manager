@@ -88,7 +88,7 @@ class IncomeController extends Controller
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
         if ($quote === null || is_string($quote['rate'] ?? null) === false
-            || !preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
+            || preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate']) !== 1
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) === true || empty($quote['retrieved_at']) === true || empty($quote['source']) === true) {
             return $request->expectsJson()
