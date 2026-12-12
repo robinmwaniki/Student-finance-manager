@@ -189,22 +189,38 @@ class ExpenseController extends Controller
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
-        unset($data['accept_stale_rate']);
+        if (($record->original_currency ?? 'KES') !== 'KES'
+            && $decimal->compare($data['amount'], (string) $record->amount) !== 0) {
+            return back()->withErrors(['amount' => 'This expense has a foreign-currency snapshot. Its KES amount cannot be changed without an explicit conversion workflow.']);
+        }
+
         $expectedVersion = (int) $data['lock_version'];
-        unset($data['lock_version']);
-        $data['original_amount'] = $data['amount'];
-        $data['original_currency'] = 'KES';
-        $data['exchange_rate'] = 1;
-        $data['converted_amount'] = $data['amount'];
-        $data['exchange_rate_date'] = null;
-        $data['exchange_rate_updated_at'] = null;
-        $data['exchange_rate_retrieved_at'] = null;
-        $data['exchange_rate_source'] = 'Same currency';
+        unset($data['lock_version'], $data['accept_stale_rate']);
+
+        if (($record->original_currency ?? 'KES') === 'KES') {
+            $data['original_amount'] = $data['amount'];
+            $data['original_currency'] = 'KES';
+            $data['exchange_rate'] = '1.0000000000';
+            $data['converted_amount'] = $data['amount'];
+            $data['exchange_rate_date'] = null;
+            $data['exchange_rate_updated_at'] = null;
+            $data['exchange_rate_retrieved_at'] = null;
+            $data['exchange_rate_source'] = 'Same currency';
+
             try {
-                $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+                $data = [...$data, ...$reportingSnapshots->snapshot(
+                    $data['amount'],
+                    'KES',
+                    (string) $record->base_currency,
+                    $data['transaction_date'],
+                    $request->boolean('accept_stale_rate'),
+                )];
             } catch (\DomainException $exception) {
                 return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
             }
+        } else {
+            unset($data['amount']);
+        }
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)
