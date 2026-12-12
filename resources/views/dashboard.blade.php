@@ -44,20 +44,20 @@
 @endif
 
 <div class="grid stats" style="margin-bottom:18px">
-    <section class="card"><div class="stat-label">Income</div><div class="stat-value">KES {{ $totalIncome }}</div>
+    <section class="card"><div class="stat-label">Income</div><div class="stat-value">{{ $reportingCurrency }} {{ $totalIncome }}</div>
         <div class="stat-note">Received during {{ $monthLabel }}</div>
-        @if($comparison['income']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['income']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['income']['difference']))) }} ({{ number_format($comparison['income']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['income']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['income']['difference'] >= 0 ? '▲' : '▼' }} {{ $reportingCurrency }} {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['income']['difference']))) }} ({{ number_format($comparison['income']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
-    <section class="card"><div class="stat-label">Expenses</div><div class="stat-value">KES {{ $totalExpenses }}</div>
+    <section class="card"><div class="stat-label">Expenses</div><div class="stat-value">{{ $reportingCurrency }} {{ $totalExpenses }}</div>
         <div class="stat-note">Spent during {{ $monthLabel }}</div>
-        @if($comparison['expenses']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['expenses']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['expenses']['difference']))) }} ({{ number_format($comparison['expenses']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['expenses']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['expenses']['difference'] >= 0 ? '▲' : '▼' }} {{ $reportingCurrency }} {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['expenses']['difference']))) }} ({{ number_format($comparison['expenses']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
-    <section class="card"><div class="stat-label">Savings contributions</div><div class="stat-value">KES {{ $totalSavings }}</div>
+    <section class="card"><div class="stat-label">Savings contributions</div><div class="stat-value">{{ $reportingCurrency }} {{ $totalSavings }}</div>
         <div class="stat-note">Saved during {{ $monthLabel }}</div>
-        @if($comparison['savings']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['savings']['difference'] >= 0 ? '▲' : '▼' }} KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['savings']['difference']))) }} ({{ number_format($comparison['savings']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
+        @if($comparison['savings']['percentage'] === null)<small class="muted">No previous-month baseline</small>@else<small class="muted">{{ $comparison['savings']['difference'] >= 0 ? '▲' : '▼' }} {{ $reportingCurrency }} {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison['savings']['difference']))) }} ({{ number_format($comparison['savings']['percentage'], 1) }}%) vs {{ $previousMonthLabel }}</small>@endif
     </section>
-    <section class="card"><div class="stat-label">Budget limits</div><div class="stat-value">KES {{ $totalBudget }}</div><div class="stat-note">Total category limits for the month</div></section>
-    <section class="card"><div class="stat-label">Available balance</div><div class="stat-value" style="color:{{ $netBalance >= 0 ? '#16835b' : '#c24141' }}">KES {{ $netBalance }}</div><div class="stat-note">Income less expenses and savings</div></section>
+    <section class="card"><div class="stat-label">Budget limits</div><div class="stat-value">{{ $reportingCurrency }} {{ $totalBudget }}</div><div class="stat-note">Total category limits for the month</div></section>
+    <section class="card"><div class="stat-label">Available balance</div><div class="stat-value" style="color:{{ $netBalance >= 0 ? '#16835b' : '#c24141' }}">{{ $reportingCurrency }} {{ $netBalance }}</div><div class="stat-note">Income less expenses and savings</div></section>
 </div>
 
 <div class="grid {{ $dashboardPreferences['show_forecast'] ? 'two-col' : '' }}" style="margin-top:0;margin-bottom:18px">
@@ -68,7 +68,7 @@
             <div>
                 <div class="stat-label">Estimated income</div>
                 @if($forecast['income'] !== null)
-                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['income'] }}</div>
+                    <div class="stat-value" style="font-size:19px">{{ $reportingCurrency }} {{ $forecast['income'] }}</div>
                 @else
                     <div class="stat-value muted" style="font-size:16px">Unavailable</div>
                 @endif
@@ -77,7 +77,7 @@
             <div>
                 <div class="stat-label">Estimated expenses</div>
                 @if($forecast['expenses'] !== null)
-                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['expenses'] }}</div>
+                    <div class="stat-value" style="font-size:19px">{{ $reportingCurrency }} {{ $forecast['expenses'] }}</div>
                 @else
                     <div class="stat-value muted" style="font-size:16px">Unavailable</div>
                 @endif
@@ -86,7 +86,7 @@
             <div>
                 <div class="stat-label">Estimated savings</div>
                 @if($forecast['savings'] !== null)
-                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['savings'] }}</div>
+                    <div class="stat-value" style="font-size:19px">{{ $reportingCurrency }} {{ $forecast['savings'] }}</div>
                 @else
                     <div class="stat-value muted" style="font-size:16px">Unavailable</div>
                 @endif
@@ -95,7 +95,7 @@
             <div>
                 <div class="stat-label">Average budget limits</div>
                 @if($forecast['budget'] !== null)
-                    <div class="stat-value" style="font-size:19px">KES {{ $forecast['budget'] }}</div>
+                    <div class="stat-value" style="font-size:19px">{{ $reportingCurrency }} {{ $forecast['budget'] }}</div>
                 @else
                     <div class="stat-value muted" style="font-size:16px">Unavailable</div>
                 @endif
@@ -104,14 +104,14 @@
             <div>
                 <div class="stat-label">Estimated net balance</div>
                 @if($forecast['balance'] !== null)
-                    <div class="stat-value" style="font-size:19px;color:{{ $forecast['balance'] >= 0 ? '#16835b' : '#c24141' }}">KES {{ $forecast['balance'] }}</div>
+                    <div class="stat-value" style="font-size:19px;color:{{ $forecast['balance'] >= 0 ? '#16835b' : '#c24141' }}">{{ $reportingCurrency }} {{ $forecast['balance'] }}</div>
                 @else
                     <div class="stat-value muted" style="font-size:16px">Unavailable</div>
                 @endif
                 <small class="muted" style="font-size:10px">{{ $forecastCoverage['balance']['months_with_records'] }}/3 months with records · {{ $forecastCoverage['balance']['level'] === 'full' ? 'Full coverage' : ($forecastCoverage['balance']['level'] === 'limited' ? 'Limited coverage' : 'Insufficient history') }}</small>
             </div>
         </div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; months without records are treated as KES 0.00. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:14px 0 0">Estimate for {{ $forecastMonthLabel }}, not an actual result. Based on the three months before the selected month ({{ $forecastBasis }}). At least 2 of 3 months must contain records for a metric; months without records are treated as {{ $reportingCurrency }} 0.00. Coverage shows record presence, not proof that every transaction was captured. No growth or seasonal adjustment is assumed.</p>
     </section>
     <section class="card">
         <h2 class="section-heading">Recurring schedule projection · {{ $forecastMonthLabel }}</h2>
@@ -119,9 +119,9 @@
             <p class="muted" style="font-size:12px;line-height:1.6">{{ $recurringProjection['note'] }}</p>
         @else
             <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-                <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['income'] }}</div></div>
-                <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">KES {{ $recurringProjection['expenses'] }}</div></div>
-                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">KES {{ $recurringProjection['net'] }}</div></div>
+                <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">{{ $reportingCurrency }} {{ $recurringProjection['income'] }}</div></div>
+                <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">{{ $reportingCurrency }} {{ $recurringProjection['expenses'] }}</div></div>
+                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">{{ $reportingCurrency }} {{ $recurringProjection['net'] }}</div></div>
                 <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $recurringProjection['occurrence_count'] }}</div></div>
             </div>
             <p class="muted" style="font-size:10px;margin:8px 0 0">{{ $recurringProjection['schedule_count'] }} active schedule(s) evaluated · {{ $recurringProjection['occurrence_count'] }} projected occurrence(s)</p>
@@ -131,7 +131,7 @@
                         <div style="padding:9px 0;border-top:1px solid #edf0f5">
                             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
                                 <strong style="font-size:12px">{{ $item['label'] }}</strong>
-                                <span style="font-size:11px;font-weight:700">KES {{ $item['total'] }}</span>
+                                <span style="font-size:11px;font-weight:700">{{ $reportingCurrency }} {{ $item['total'] }}</span>
                             </div>
                             <div class="muted" style="font-size:10px;margin-top:4px">{{ ucfirst($item['type']) }} · {{ ucfirst($item['frequency']) }} · {{ $item['occurrences'] }} occurrence(s) · {{ $item['first_due'] }} to {{ $item['last_due'] }}</div>
                         </div>
@@ -153,7 +153,7 @@
             <div style="padding:11px 0;border-bottom:1px solid #f0f2f6">
                 <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong style="font-size:12px">{{ $alert->category }}</strong><span style="font-size:11px;font-weight:700;color:{{ $alert->level === 'exceeded' ? '#b42318' : '#b7791f' }}">{{ $alert->level === 'exceeded' ? 'Over budget' : 'Near limit' }} · {{ number_format($alert->usage, 1) }}%</span></div>
                 <div style="height:7px;background:#edf0f5;border-radius:8px;overflow:hidden;margin:8px 0"><div style="height:100%;width:{{ min(100, max(0, $alert->usage)) }}%;background:{{ $alert->level === 'exceeded' ? '#b42318' : '#d97706' }}"></div></div>
-                <small class="muted">Spent KES {{ $alert->spent }} of KES {{ $alert->budget }} · Remaining KES {{ $alert->remaining }}</small>
+                <small class="muted">Spent {{ $reportingCurrency }} {{ $alert->spent }} of {{ $reportingCurrency }} {{ $alert->budget }} · Remaining {{ $reportingCurrency }} {{ $alert->remaining }}</small>
             </div>
         @empty
             <p class="muted" style="font-size:12px">No budget alerts. Categories below 80% usage are not flagged.</p>
@@ -210,7 +210,7 @@
     <p class="muted" style="font-size:11px;margin-top:-8px">Daily income, expenses and savings recorded in the selected month.</p>
     <div style="height:300px;position:relative"><canvas id="dailyFinanceChart" role="img" aria-label="Daily income, expenses and savings chart for {{ $monthLabel }}"></canvas></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#52617a">View daily data table</summary>
-        <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Day</th><th>Income (KES)</th><th>Expenses (KES)</th><th>Savings (KES)</th></tr></thead><tbody>
+        <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Day</th><th>Income ({{ $reportingCurrency }})</th><th>Expenses ({{ $reportingCurrency }})</th><th>Savings ({{ $reportingCurrency }})</th></tr></thead><tbody>
         @foreach($dailyLabels as $index => $day)<tr><td>{{ $day }}</td><td>{{ $dailyIncome[$index] }}</td><td>{{ $dailyExpenses[$index] }}</td><td>{{ $dailySavings[$index] }}</td></tr>@endforeach
         </tbody></table></div>
     </details>
@@ -221,7 +221,7 @@
         <h2 class="section-heading">Expense categories</h2>
         @if($categoryBreakdown->isNotEmpty())
             <div style="height:250px;position:relative"><canvas id="categoryFinanceChart" role="img" aria-label="Expense totals by category for {{ $monthLabel }}"></canvas></div>
-            <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Category</th><th>Spent (KES)</th></tr></thead><tbody>
+            <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Category</th><th>Spent ({{ $reportingCurrency }})</th></tr></thead><tbody>
             @foreach($categoryBreakdown as $item)<tr><td>{{ $item->category }}</td><td class="amount">{{ $item->total }}</td></tr>@endforeach
             </tbody></table></div>
         @else
@@ -233,8 +233,8 @@
         <p class="muted" style="font-size:11px;margin-top:-8px">Selected month compared with {{ $previousMonthLabel }}.</p>
         <div class="table-wrap"><table><thead><tr><th>Metric</th><th>Previous</th><th>Selected</th><th>Change</th></tr></thead><tbody>
         @foreach(['income' => 'Income', 'expenses' => 'Expenses', 'savings' => 'Savings', 'budget' => 'Budget', 'balance' => 'Net balance'] as $key => $label)
-            <tr><td>{{ $label }}</td><td>KES {{ $previous[$key] }}</td><td>KES {{ ($key === 'balance' ? $netBalance : ($key === 'income' ? $totalIncome : ($key === 'expenses' ? $totalExpenses : ($key === 'savings' ? $totalSavings : $totalBudget)))) }}</td>
-            <td>@if($comparison[$key]['percentage'] === null)<span class="muted">New · no baseline</span>@else{{ $comparison[$key]['difference'] >= 0 ? '+' : '−' }}KES {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison[$key]['difference']))) }} ({{ number_format($comparison[$key]['percentage'], 1) }}%)@endif</td></tr>
+            <tr><td>{{ $label }}</td><td>{{ $reportingCurrency }} {{ $previous[$key] }}</td><td>{{ $reportingCurrency }} {{ ($key === 'balance' ? $netBalance : ($key === 'income' ? $totalIncome : ($key === 'expenses' ? $totalExpenses : ($key === 'savings' ? $totalSavings : $totalBudget)))) }}</td>
+            <td>@if($comparison[$key]['percentage'] === null)<span class="muted">New · no baseline</span>@else{{ $comparison[$key]['difference'] >= 0 ? '+' : '−' }}{{ $reportingCurrency }} {{ \App\Support\Money::fromMinorUnits(abs(\App\Support\Money::toMinorUnits($comparison[$key]['difference']))) }} ({{ number_format($comparison[$key]['percentage'], 1) }}%)@endif</td></tr>
         @endforeach
         </tbody></table></div>
     </section>
@@ -242,7 +242,7 @@
 
 <section class="card">
     <h2 class="section-heading">Recent activity</h2>
-    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Description</th><th>Date</th><th>Amount (KES)</th></tr></thead><tbody>
+    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Description</th><th>Date</th><th>Amount ({{ $reportingCurrency }})</th></tr></thead><tbody>
     @forelse($recentActivity as $item)
         <tr><td>{{ $item['type'] }}</td><td>{{ $item['label'] }}</td><td>{{ $item['date']->format('d M Y') }}</td><td class="amount" style="color:{{ $item['type'] === 'Income' ? '#16835b' : '#475569' }}">{{ $item['type'] === 'Income' ? '+' : '−' }}{{ $item['amount'] }}</td></tr>
     @empty<tr><td colspan="4" class="muted">No financial activity yet. Add an income, expense or savings entry to get started.</td></tr>@endforelse
@@ -307,12 +307,12 @@ new Chart(document.getElementById('dailyFinanceChart'), {
             { label: 'Savings', data: @json(array_map(static fn (string $amount): float => (float) $amount, $dailySavings)), borderColor: '#5365b5', backgroundColor: '#5365b518', fill: true, tension: 0.25 }
         ]
     },
-    options: { ...chartOptions, scales: { y: { beginAtZero: true, title: { display: true, text: 'KES' } }, x: { title: { display: true, text: 'Day of month' } } } }
+    options: { ...chartOptions, scales: { y: { beginAtZero: true, title: { display: true, text: '{{ $reportingCurrency }}' } }, x: { title: { display: true, text: 'Day of month' } } } }
 });
 @if($categoryBreakdown->isNotEmpty())
 new Chart(document.getElementById('categoryFinanceChart'), {
     type: 'doughnut',
-    data: { labels: @json($categoryBreakdown->pluck('category')->values()), datasets: [{ label: 'Expenses (KES)', data: @json($categoryBreakdown->pluck('total')->map(static fn (string $amount): float => (float) $amount)->values()) }] },
+    data: { labels: @json($categoryBreakdown->pluck('category')->values()), datasets: [{ label: 'Expenses ({{ $reportingCurrency }})', data: @json($categoryBreakdown->pluck('total')->map(static fn (string $amount): float => (float) $amount)->values()) }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
 });
 @endif
