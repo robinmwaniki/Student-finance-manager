@@ -2,12 +2,19 @@
 
 ## Provider and data handling
 
+## Public-holiday provider migration gate
+
+The current holiday widget still requests Nager.Date Community API v3. The official project lists Community API v4 as supported and v3 end of life as 2027-01-31. V4 changes the endpoint path order and response field names. The repository's MIT source-code licence does not establish the hosted API's commercial-use terms; the official .NET client separately states that commercial use requires sponsorship, but this is not explicit confirmation of the hosted REST API terms. Keep the current integration provisional and do not migrate the hosted provider for a commercial end-user service until its terms are confirmed in writing. See `docs/KEYLESS_PUBLIC_APIS.md` and issue #244.
+
+Holiday data is informational only. It must not create, move, or modify financial transactions or recurring schedules automatically.
+
+
 The market page loads each information section asynchronously. Provider outages do not block the authenticated finance application or the market page shell. Responses show the provider, data timestamp or observation year, and stale-cache state where applicable.
 
 | Widget | Provider | Key | Cache / freshness |
 | --- | --- | --- | --- |
 | Kenya inflation history | World Bank indicator FP.CPI.TOTL.ZG | None | 1 day fresh; 7 days stale fallback |
-| Kenya public holidays | Nager.Date | None | 7 days fresh; 30 days stale fallback |
+| Kenya public holidays | Nager.Date Community API v3 (v4 successor available; migration gated by hosted-service terms review) | None | 7 days fresh; 30 days stale fallback |
 | Cryptocurrency reference prices | CoinGecko simple price | None | 5 minutes fresh; 24 hours stale fallback |
 | Stock watch | Alpha Vantage Global Quote | Optional ALPHA_VANTAGE_API_KEY | 6 hours fresh; 7 days stale fallback |
 | Commodity references | Alpha Vantage WTI and Brent monthly series | Optional ALPHA_VANTAGE_API_KEY | 12 hours fresh; 14 days stale fallback |

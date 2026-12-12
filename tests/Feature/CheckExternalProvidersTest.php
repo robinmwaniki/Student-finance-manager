@@ -66,11 +66,23 @@ class CheckExternalProvidersTest extends TestCase
 
         $output = Artisan::output();
         $this->assertStringContainsString('Open-Meteo weather', $output);
+        $this->assertStringContainsString('Checked at', $output);
+        $this->assertStringContainsString('Weather retrieval used coordinates returned by the Nominatim Nairobi test lookup.', $output);
         $this->assertStringContainsString('Overpass nearby places', $output);
         $this->assertStringContainsString('Alpha Vantage (optional)', $output);
         $this->assertStringContainsString('configured', $output);
         $this->assertStringNotContainsString('never-print-this-secret', $output);
         Http::assertSentCount(11);
+        Http::assertSent(function (Request $request): bool {
+            if (! str_contains($request->url(), 'api.open-meteo.com')) {
+                return false;
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return ($query['latitude'] ?? null) === '-1.28'
+                && ($query['longitude'] ?? null) === '36.81';
+        });
     }
 
     public function test_provider_diagnostic_returns_failure_when_a_provider_is_unavailable(): void
