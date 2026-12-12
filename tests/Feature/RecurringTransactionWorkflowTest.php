@@ -40,6 +40,7 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertDatabaseHas('recurring_transactions', [
             'user_id' => $user->id,
             'label' => 'Monthly rent',
+            'base_currency' => 'KES',
             'type' => 'expense',
             'frequency' => 'monthly',
             'active' => true,
