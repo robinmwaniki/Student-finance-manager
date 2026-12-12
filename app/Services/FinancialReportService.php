@@ -63,7 +63,7 @@ class FinancialReportService
 
         $availableCurrencies = collect();
         foreach (['income' => 'income', 'expenses' => 'expenses', 'savings' => 'savings', 'budgets' => 'budgets'] as $table => $candidateType) {
-            if (! $include($candidateType)) {
+            if ($include($candidateType) === false) {
                 continue;
             }
 
