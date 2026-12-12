@@ -1,24 +1,24 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Services\\CurrencyRateService;
-use App\\Services\\DecimalMathService;
-use App\\Services\\TransactionTaxonomyService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Pagination\\LengthAwarePaginator;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Illuminate\\View\\View;
+use App\Services\CurrencyRateService;
+use App\Services\DecimalMathService;
+use App\Services\TransactionTaxonomyService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
     public function index(Request $request, CurrencyRateService $currencies, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
-        abort_unless(preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
+        abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
         $start = $month.'-01';
         $end = now()->parse($start)->endOfMonth()->toDateString();
         $query = $request->user()->income()->whereBetween('transaction_date', [$start, $end]);
@@ -88,7 +88,7 @@ class IncomeController extends Controller
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
         if ($quote === null || !is_string($quote['rate'] ?? null)
-            || !preg_match('/^\\d+(?:\\.\\d+)?$/D', $quote['rate'])
+            || !preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
             return $request->expectsJson()
