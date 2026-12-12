@@ -164,6 +164,7 @@ class IncomeController extends Controller
         $category = $taxonomy->resolveCategory($request->user(), 'income', $data['category'] ?? null);
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
+        unset($data['accept_stale_rate']);
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
 
