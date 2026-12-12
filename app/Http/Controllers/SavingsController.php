@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\SavingsGoal;
+use App\Services\CurrencyRateService;
+use App\Services\DecimalMathService;
 use App\Services\SavingsGoalPlanningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +15,7 @@ use Illuminate\View\View;
 
 class SavingsController extends Controller
 {
-    public function index(Request $request, SavingsGoalPlanningService $planner): View
+    public function index(Request $request, SavingsGoalPlanningService $planner, CurrencyRateService $currencies, DecimalMathService $decimal): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
@@ -30,6 +32,7 @@ class SavingsController extends Controller
             'month' => $month,
             'monthlyTotal' => $user->savings()->whereBetween('transaction_date', [$start, $end])->sum('amount'),
             'submissionToken' => (string) Str::uuid(),
+            'currencies' => $currencies->currencies(),
         ]);
     }
 
@@ -83,10 +86,12 @@ class SavingsController extends Controller
         return back()->with('success', 'Savings goal deleted. Its contribution history was retained.');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:KES,USD,EUR,GBP,TZS,UGX,ZAR,AED,INR,CAD,AUD,JPY,CHF,CNY,NGN'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
             'goal_id' => ['nullable', 'integer', Rule::exists('savings_goals', 'id')->where('user_id', $request->user()->id)],
             'goal' => ['nullable', 'string', 'max:100', 'required_without:goal_id'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
@@ -94,8 +99,48 @@ class SavingsController extends Controller
         ]);
         $token = $data['submission_token'];
         unset($data['submission_token']);
+        // Idempotent replay returns before another FX lookup or snapshot mutation.
+        $existing = $request->user()->savings()->where('submission_token', $token)->first();
+        if ($existing) {
+            return back()->with('success', 'Savings contribution was already saved.');
+        }
+
         $goalId = $data['goal_id'] ?? null;
         $goal = $goalId ? $request->user()->savingsGoals()->whereKey($goalId)->firstOrFail() : null;
+        $originalAmount = $data['amount'];
+        $originalCurrency = $data['currency'] ?? 'KES';
+        $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
+
+        if ($quote === null || ! is_string($quote['rate'] ?? null)
+            || preg_match('/^\\d+(?:\\.\\d+)?$/D', $quote['rate']) !== 1
+            || $decimal->compare($quote['rate'], '0') <= 0
+            || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
+            return back()->withErrors(['currency' => 'A valid exchange rate is not available. Choose KES or try again later.'])->withInput();
+        }
+
+        if ($quote['stale'] === true && $request->boolean('accept_stale_rate') === false) {
+            $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
+
+            return back()->withErrors(['currency' => 'Review and explicitly accept the cached rate before saving.'])
+                ->with('stale_savings_quote', $quote)->withInput();
+        }
+
+        $convertedAmount = $decimal->multiply($originalAmount, $quote['rate'], 2);
+        if ($decimal->compare($convertedAmount, '999999999999.99') > 0) {
+            return back()->withErrors(['amount' => 'The converted KES amount exceeds the maximum supported savings value.'])->withInput();
+        }
+
+        $data['amount'] = $convertedAmount;
+        $data['original_amount'] = $originalAmount;
+        $data['original_currency'] = $originalCurrency;
+        $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
+        $data['converted_amount'] = $convertedAmount;
+        $data['exchange_rate_date'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
+        $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
+        $data['base_currency'] = 'KES';
+        unset($data['currency'], $data['accept_stale_rate']);
 
         $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
             // PostgreSQL INSERT ... ON CONFLICT DO NOTHING makes retries safe even
@@ -129,7 +174,7 @@ class SavingsController extends Controller
             : $response->with('sound_event', 'savings_saved');
     }
 
-    public function update(Request $request, int $saving): RedirectResponse
+    public function update(Request $request, int $saving, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -143,6 +188,24 @@ class SavingsController extends Controller
         $goalId = $data['goal_id'] ?? null;
         $goal = $goalId ? $user->savingsGoals()->whereKey($goalId)->firstOrFail() : null;
         $oldGoalId = $record->goal_id;
+        if (($record->original_currency ?? 'KES') !== 'KES'
+            && $decimal->compare($data['amount'], (string) $record->amount) !== 0) {
+            return back()->withErrors(['amount' => 'This contribution has a foreign-currency snapshot. Its KES amount cannot be changed until an explicit conversion workflow is available.']);
+        }
+
+        if (($record->original_currency ?? 'KES') === 'KES') {
+            $data['original_amount'] = $data['amount'];
+            $data['original_currency'] = 'KES';
+            $data['exchange_rate'] = '1.0000000000';
+            $data['converted_amount'] = $data['amount'];
+            $data['exchange_rate_date'] = null;
+            $data['exchange_rate_updated_at'] = null;
+            $data['exchange_rate_retrieved_at'] = null;
+            $data['exchange_rate_source'] = 'Same currency';
+            $data['base_currency'] = 'KES';
+        } else {
+            unset($data['amount']);
+        }
 
         DB::transaction(function () use ($user, $record, $goal, $data, $oldGoalId): void {
             $updated = $user->savings()->whereKey($record->id)->where('lock_version', (int) $data['lock_version'])->update([
