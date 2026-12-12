@@ -13,7 +13,8 @@ class Income extends Model
         'user_id', 'wallet_id', 'category_id', 'category', 'amount', 'source',
         'transaction_date', 'tag', 'submission_token', 'original_amount',
         'original_currency', 'exchange_rate', 'converted_amount',
-        'exchange_rate_updated_at', 'exchange_rate_source', 'base_currency',
+        'exchange_rate_date', 'exchange_rate_updated_at', 'exchange_rate_retrieved_at',
+        'exchange_rate_source', 'base_currency',
     ];
 
     protected function casts(): array
@@ -24,7 +25,9 @@ class Income extends Model
             'original_amount' => 'decimal:2',
             'exchange_rate' => 'decimal:10',
             'converted_amount' => 'decimal:2',
+            'exchange_rate_date' => 'date',
             'exchange_rate_updated_at' => 'datetime',
+            'exchange_rate_retrieved_at' => 'datetime',
         ];
     }
 
@@ -38,8 +41,6 @@ class Income extends Model
                 )->id;
             }
 
-            // Income capture remains KES-only in this phase. Persist a reproducible
-            // 1:1 snapshot without inventing a historical exchange-rate timestamp.
             $income->original_amount ??= $income->amount;
             $income->original_currency ??= 'KES';
             $income->exchange_rate ??= '1.0000000000';
