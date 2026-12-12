@@ -18,19 +18,23 @@ class FinancialReportService
         CarbonImmutable $end,
         string $type = 'all',
         ?string $category = null,
+        string $currency = 'KES',
     ): array {
         $from = $start->toDateString();
         $to = $end->toDateString();
+        $currency = strtoupper($currency);
         $include = fn (string $candidate): bool => $type === 'all' || $type === $candidate;
 
         $income = $include('income')
             ? $user->income()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->orderBy('transaction_date')
                 ->get()
             : collect();
         $expenses = $include('expenses')
             ? $user->expenses()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->when($category !== null, fn ($query) => $query->where('category', $category))
                 ->orderBy('transaction_date')
@@ -38,27 +42,45 @@ class FinancialReportService
             : collect();
         $savings = $include('savings')
             ? $user->savings()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$from, $to])
                 ->orderBy('transaction_date')
                 ->get()
             : collect();
         $budgets = $include('budgets')
             ? $user->budgets()
+                ->where('base_currency', $currency)
                 ->whereBetween('budget_month', [$start->format('Y-m'), $end->format('Y-m')])
                 ->orderBy('budget_month')
                 ->orderBy('category')
                 ->get()
             : collect();
 
-        $incomeMinor = $this->sumMinorUnits($income);
-        $expenseMinor = $this->sumMinorUnits($expenses);
-        $savingsMinor = $this->sumMinorUnits($savings);
-        $budgetMinor = $this->sumMinorUnits($budgets);
+        $incomeMinor = $this->sumMinorUnits($income, 'reporting_amount');
+        $expenseMinor = $this->sumMinorUnits($expenses, 'reporting_amount');
+        $savingsMinor = $this->sumMinorUnits($savings, 'reporting_amount');
+        $budgetMinor = $this->sumMinorUnits($budgets, 'amount');
+
+        $availableCurrencies = collect();
+        foreach (['income', 'expenses', 'savings', 'budgets'] as $table) {
+            $availableCurrencies = $availableCurrencies->merge(
+                $user->{$table}()
+                    ->when($table === 'budgets', fn ($query) => $query->whereBetween('budget_month', [$start->format('Y-m'), $end->format('Y-m')]))
+                    ->when($table !== 'budgets', fn ($query) => $query->whereBetween('transaction_date', [$from, $to]))
+                    ->distinct()
+                    ->pluck('base_currency'),
+            );
+        }
+        $availableCurrencies = $availableCurrencies->filter()->unique()->sort()->values();
+        $excludedCurrencies = $availableCurrencies->reject(fn (string $available): bool => $available === $currency)->values();
 
         return [
             'start' => $start,
             'end' => $end,
             'type' => $type,
+            'currency' => $currency,
+            'availableCurrencies' => $availableCurrencies,
+            'excludedCurrencies' => $excludedCurrencies,
             'income' => $income,
             'expenses' => $expenses,
             'savings' => $savings,
@@ -69,7 +91,7 @@ class FinancialReportService
             'budgetTotal' => $this->formatMinorUnits($budgetMinor),
             'netBalance' => $this->formatMinorUnits($incomeMinor - $expenseMinor - $savingsMinor),
             'expenseByCategory' => $expenses->groupBy('category')->map(
-                fn (Collection $rows): string => $this->formatMinorUnits($this->sumMinorUnits($rows)),
+                fn (Collection $rows): string => $this->formatMinorUnits($this->sumMinorUnits($rows, 'reporting_amount')),
             ),
         ];
     }
@@ -79,10 +101,10 @@ class FinancialReportService
      *
      * @param  Collection<int, object>  $rows
      */
-    private function sumMinorUnits(Collection $rows): int
+    private function sumMinorUnits(Collection $rows, string $column): int
     {
         return $rows->reduce(
-            fn (int $total, object $row): int => $total + $this->toMinorUnits((string) $row->amount),
+            fn (int $total, object $row): int => $total + $this->toMinorUnits((string) $row->{$column}),
             0,
         );
     }
