@@ -9,7 +9,7 @@ class Saving extends Model
 {
     protected $table = 'savings';
 
-    protected $fillable = ['user_id', 'goal_id', 'goal', 'amount', 'transaction_date', 'savings_month', 'submission_token', 'original_amount', 'original_currency', 'exchange_rate', 'converted_amount', 'exchange_rate_date', 'exchange_rate_updated_at', 'exchange_rate_retrieved_at', 'exchange_rate_source', 'base_currency'];
+    protected $fillable = ['user_id', 'goal_id', 'goal', 'amount', 'transaction_date', 'savings_month', 'submission_token', 'original_amount', 'original_currency', 'exchange_rate', 'converted_amount', 'exchange_rate_date', 'exchange_rate_updated_at', 'exchange_rate_retrieved_at', 'exchange_rate_source', 'base_currency', 'reporting_amount', 'reporting_exchange_rate', 'reporting_exchange_rate_date', 'reporting_exchange_rate_updated_at', 'reporting_exchange_rate_retrieved_at', 'reporting_exchange_rate_source'];
 
     protected function casts(): array
     {
@@ -23,6 +23,11 @@ class Saving extends Model
             'exchange_rate_date' => 'date',
             'exchange_rate_updated_at' => 'datetime',
             'exchange_rate_retrieved_at' => 'datetime',
+            'reporting_amount' => 'decimal:2',
+            'reporting_exchange_rate' => 'decimal:10',
+            'reporting_exchange_rate_date' => 'date',
+            'reporting_exchange_rate_updated_at' => 'datetime',
+            'reporting_exchange_rate_retrieved_at' => 'datetime',
         ];
     }
 
