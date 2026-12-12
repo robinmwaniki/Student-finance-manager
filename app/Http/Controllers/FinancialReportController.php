@@ -62,6 +62,9 @@ class FinancialReportController extends Controller
             fputcsv($output, ['summary', '', 'Savings total ('.$report['currency'].')', '', $report['savingsTotal']]);
             fputcsv($output, ['summary', '', 'Budget limits total ('.$report['currency'].')', '', $report['budgetTotal']]);
             fputcsv($output, ['summary', '', 'Net balance ('.$report['currency'].')', '', $report['netBalance']]);
+            if ($report['excludedCurrencies']->isNotEmpty()) {
+                fputcsv($output, ['note', '', 'Other reporting currencies excluded: '.$report['excludedCurrencies']->implode(', '), '', '']);
+            }
 
             foreach ([
                 'income' => $report['income'],
@@ -199,6 +202,9 @@ class FinancialReportController extends Controller
             '',
             'TRANSACTIONS',
         ];
+        if ($report['excludedCurrencies']->isNotEmpty()) {
+            array_splice($lines, 4, 0, ['Other reporting currencies excluded: '.$report['excludedCurrencies']->implode(', ')]);
+        }
         $rowCount = 0;
 
         foreach ([
