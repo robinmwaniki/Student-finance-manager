@@ -11,18 +11,19 @@ class FinancialInsightsService
     /**
      * Return explainable, provider-free recommendations for one user's selected period.
      *
-     * @return array{available:bool,period:string,period_start:string,period_end:string,comparison_period_start:string,comparison_period_end:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>,coverage:array{income_records:int,expense_records:int,savings_records:int,previous_expense_records:int,budget_records:int},coverage_note:string}
+     * @return array{available:bool,period:string,period_start:string,period_end:string,comparison_period_start:string,comparison_period_end:string,income:string,expenses:string,savings:string,net:string,top_categories:array<int,array{category:string,amount:string,share:float}>,recommendations:array<int,array{title:string,detail:string,level:string}>,coverage:array{income_records:int,expense_records:int,savings_records:int,previous_expense_records:int,budget_records:int},coverage_note:string,currency:string}
      */
     public function forUser(User $user, ?string $month = null): array
     {
         $timezone = config('app.timezone');
         $today = CarbonImmutable::now($timezone)->startOfDay();
+        $currency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $monthStart = ($month === null
             ? $today
             : CarbonImmutable::parse($month.'-01', $timezone))->startOfMonth();
 
         if ($monthStart->greaterThan($today->startOfMonth())) {
-            return $this->unavailable($monthStart);
+            return $this->unavailable($monthStart, $currency);
         }
 
         $periodEnd = $monthStart->isSameMonth($today) ? $today : $monthStart->endOfMonth();
@@ -37,10 +38,10 @@ class FinancialInsightsService
         $previousEndDate = $previousEnd->toDateString();
         $comparisonWindow = $previousStart->format('j M Y').'–'.$previousEnd->format('j M Y');
 
-        $income = $this->aggregate($user->income(), $start, $end);
-        $expenses = $this->aggregate($user->expenses(), $start, $end);
-        $savings = $this->aggregate($user->savings(), $start, $end);
-        $previousExpenses = $this->aggregate($user->expenses(), $previousStartDate, $previousEndDate);
+        $income = $this->aggregate($user->income(), $start, $end, $currency);
+        $expenses = $this->aggregate($user->expenses(), $start, $end, $currency);
+        $savings = $this->aggregate($user->savings(), $start, $end, $currency);
+        $previousExpenses = $this->aggregate($user->expenses(), $previousStartDate, $previousEndDate, $currency);
 
         $incomeCents = $income['amount'];
         $expensesCents = $expenses['amount'];
@@ -49,8 +50,9 @@ class FinancialInsightsService
 
         $byCategory = $expenses['records'] > 0
             ? $user->expenses()
+                ->where('base_currency', $currency)
                 ->whereBetween('transaction_date', [$start, $end])
-                ->selectRaw('category, SUM(amount) as total, COUNT(*) as records')
+                ->selectRaw('category, SUM(reporting_amount) as total, COUNT(*) as records')
                 ->groupBy('category')
                 ->orderByDesc('total')
                 ->get()
@@ -66,9 +68,11 @@ class FinancialInsightsService
             ];
         })->take(5)->all();
 
-        $budgets = $user->budgets()
-            ->where('budget_month', $monthStart->format('Y-m'))
-            ->get(['category', 'amount', 'limit_amount']);
+        $budgets = $currency === 'KES'
+            ? $user->budgets()
+                ->where('budget_month', $monthStart->format('Y-m'))
+                ->get(['category', 'amount', 'limit_amount'])
+            : collect();
 
         $recommendations = [];
         if ($income['records'] === 0 && $expenses['records'] > 0) {
@@ -83,7 +87,7 @@ class FinancialInsightsService
             if ($expensesCents > $incomeCents) {
                 $recommendations[] = [
                     'title' => 'Recorded spending exceeds recorded income',
-                    'detail' => 'Recorded expenses exceed recorded income by KES '.Money::fromMinorUnits($expensesCents - $incomeCents).'. Review optional purchases and check whether all income has been entered.',
+                    'detail' => 'Recorded expenses exceed recorded income by '.$currency.' '.Money::fromMinorUnits($expensesCents - $incomeCents).'. Review optional purchases and check whether all income has been entered.',
                     'level' => 'warning',
                 ];
             } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
@@ -123,7 +127,7 @@ class FinancialInsightsService
                 if ($spentCents >= $limitCents) {
                     $recommendations[] = [
                         'title' => 'Review the '.$budget->category.' budget',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its KES '.Money::fromMinorUnits($limitCents).' limit, reaching or exceeding the 100% threshold. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its '.$currency.' '.Money::fromMinorUnits($limitCents).' limit, reaching or exceeding the 100% threshold. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
                         'level' => 'warning',
                     ];
                 } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
@@ -143,7 +147,7 @@ class FinancialInsightsService
             if ($suggestionCents > 0) {
                 $recommendations[] = [
                     'title' => 'Consider a small savings target',
-                    'detail' => 'Recorded savings contributions are KES '.Money::fromMinorUnits($savingsCents).' ('.$this->formatPercentage($savingsCents, $incomeCents).'% of recorded income), below the 10% review trigger. An optional target of KES '.Money::fromMinorUnits($suggestionCents).' is 5% of recorded income, capped by the KES '.Money::fromMinorUnits($roomCents).' remaining after recorded expenses. Treat it as optional after essential bills and debt obligations.',
+                    'detail' => 'Recorded savings contributions are '.$currency.' '.Money::fromMinorUnits($savingsCents).' ('.$this->formatPercentage($savingsCents, $incomeCents).'% of recorded income), below the 10% review trigger. An optional target of '.$currency.' '.Money::fromMinorUnits($suggestionCents).' is 5% of recorded income, capped by the '.$currency.' '.Money::fromMinorUnits($roomCents).' remaining after recorded expenses. Treat it as optional after essential bills and debt obligations.',
                     'level' => 'success',
                 ];
             }
@@ -167,6 +171,7 @@ class FinancialInsightsService
 
         return [
             'available' => true,
+            'currency' => $currency,
             'period' => $monthStart->format('F Y'),
             'period_start' => $start,
             'period_end' => $end,
@@ -183,11 +188,12 @@ class FinancialInsightsService
         ];
     }
 
-    private function aggregate(mixed $relation, string $start, string $end): array
+    private function aggregate(mixed $relation, string $start, string $end, string $currency): array
     {
         $row = $relation
+            ->where('base_currency', $currency)
             ->whereBetween('transaction_date', [$start, $end])
-            ->selectRaw('COALESCE(SUM(amount), 0) AS total, COUNT(*) AS records')
+            ->selectRaw('COALESCE(SUM(reporting_amount), 0) AS total, COUNT(*) AS records')
             ->first();
 
         return [
@@ -223,10 +229,11 @@ class FinancialInsightsService
         return $note;
     }
 
-    private function unavailable(CarbonImmutable $monthStart): array
+    private function unavailable(CarbonImmutable $monthStart, string $currency): array
     {
         return [
             'available' => false,
+            'currency' => $currency,
             'period' => $monthStart->format('F Y'),
             'period_start' => $monthStart->toDateString(),
             'period_end' => $monthStart->endOfMonth()->toDateString(),

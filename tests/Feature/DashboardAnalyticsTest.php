@@ -232,7 +232,7 @@ class DashboardAnalyticsTest extends TestCase
                 $groupedDailyQueries[] = $query->sql;
             }
 
-            if (str_contains($sql, 'CATEGORY, SUM(AMOUNT) AS TOTAL')
+            if (str_contains($sql, 'CATEGORY, SUM(REPORTING_AMOUNT) AS TOTAL')
                 && str_contains($sql, 'GROUP BY')) {
                 $categoryQueries[] = $query->sql;
             }
@@ -276,14 +276,13 @@ class DashboardAnalyticsTest extends TestCase
                 return $activity->count() === 8
                     && $activity->first()['label'] === 'Daily expense 10'
                     && $activity->last()['label'] === 'Emergency'
-                    && ! $activity->contains(fn (array $item): bool => $item['label'] === 'Private salary')
+                    && $activity->contains(fn (array $item): bool => $item['label'] === 'Private salary') === false
                     && $activity->every(fn (array $item): bool => $item['date'] instanceof CarbonImmutable);
             });
 
         $this->assertCount(1, $activityQueries, 'Recent activity should be fetched using one bounded UNION ALL query.');
         $this->assertStringNotContainsString('Private salary', $activityQueries[0]);
     }
-
 
     public function test_dashboard_budget_alerts_use_exact_minor_unit_boundaries(): void
     {

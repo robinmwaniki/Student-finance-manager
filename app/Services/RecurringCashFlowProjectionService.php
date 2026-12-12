@@ -14,12 +14,13 @@ class RecurringCashFlowProjectionService
     /**
      * Project active schedules into one calendar month without processing or changing them.
      *
-     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array{label:string,type:string,frequency:string,occurrences:int,first_due:string,last_due:string,amount_each:string,total:string}>,truncated:bool,note:string}
+     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array{label:string,type:string,frequency:string,occurrences:int,first_due:string,last_due:string,amount_each:string,total:string}>,truncated:bool,note:string,currency:string}
      */
     public function forMonth(User $user, CarbonImmutable $targetMonthStart, ?CarbonImmutable $today = null): array
     {
         $timezone = config('app.timezone');
         $today = ($today ?? CarbonImmutable::now($timezone))->startOfDay();
+        $currency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $targetMonthStart = $targetMonthStart->startOfMonth();
         $targetMonthEnd = $targetMonthStart->endOfMonth();
         $projectionStart = $targetMonthStart->isSameMonth($today) && $today->greaterThan($targetMonthStart)
@@ -30,11 +31,13 @@ class RecurringCashFlowProjectionService
             return $this->unavailable(
                 $targetMonthStart,
                 'The forecast month is in the past. Recurring projections are shown only for the current or a future month.',
+                $currency,
             );
         }
 
         $schedules = RecurringTransaction::query()
             ->where('user_id', $user->id)
+            ->where('base_currency', $currency)
             ->where('active', true)
             ->where('status', 'active')
             ->whereIn('type', ['income', 'expense'])
@@ -91,6 +94,7 @@ class RecurringCashFlowProjectionService
 
         return [
             'available' => true,
+            'currency' => $currency,
             'month' => $targetMonthStart->format('F Y'),
             'income' => Money::fromMinorUnits($projectedIncomeCents),
             'expenses' => Money::fromMinorUnits($projectedExpenseCents),
@@ -158,10 +162,11 @@ class RecurringCashFlowProjectionService
     /**
      * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,truncated:bool,note:string}
      */
-    private function unavailable(CarbonImmutable $month, string $note): array
+    private function unavailable(CarbonImmutable $month, string $note, string $currency): array
     {
         return [
             'available' => false,
+            'currency' => $currency,
             'month' => $month->format('F Y'),
             'income' => '0.00',
             'expenses' => '0.00',

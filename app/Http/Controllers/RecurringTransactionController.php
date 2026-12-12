@@ -15,7 +15,10 @@ class RecurringTransactionController extends Controller
         $records = $request->user()->recurringTransactions()->withCount('logs')->withMax('logs', 'applied_at')
             ->orderByDesc('active')->orderBy('next_due')->paginate(15);
 
-        return view('finance.recurring.index', ['records' => $records]);
+        return view('finance.recurring.index', [
+            'records' => $records,
+            'reportingCurrency' => strtoupper((string) ($request->user()->base_currency ?: 'KES')),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -33,6 +36,7 @@ class RecurringTransactionController extends Controller
         $data['day_of_month'] = $data['frequency'] === 'monthly'
             ? (int) ($data['day_of_month'] ?? date('j', strtotime($data['next_due'])))
             : 1;
+        $data['base_currency'] = strtoupper((string) ($request->user()->base_currency ?: 'KES'));
         $data['status'] = 'active';
         $data['active'] = true;
         $request->user()->recurringTransactions()->create($data);
