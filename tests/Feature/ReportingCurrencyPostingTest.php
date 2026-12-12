@@ -125,11 +125,13 @@ class ReportingCurrencyPostingTest extends TestCase
 
     private function makeUser(string $currency): User
     {
-        return User::create([
+        $user = User::create([
             'fullname' => 'Reporting Currency Owner',
             'email' => 'reporting-currency-'.Str::uuid().'@example.test',
             'password' => 'StrongPassword123',
-            'base_currency' => $currency,
         ]);
+        DB::table('users')->where('id', $user->id)->update(['base_currency' => $currency]);
+
+        return $user->refresh();
     }
 }
