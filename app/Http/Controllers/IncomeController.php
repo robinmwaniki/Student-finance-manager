@@ -48,7 +48,7 @@ class IncomeController extends Controller
         ]);
     }
 
-    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, TransactionTaxonomyService $taxonomy): RedirectResponse|JsonResponse
+    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -125,7 +125,7 @@ class IncomeController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data['base_currency'] = 'KES';
+        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
 
         $record = $request->user()->income()->firstOrCreate(
             ['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id],
@@ -139,7 +139,7 @@ class IncomeController extends Controller
             : ($record->wasRecentlyCreated ? back()->with('success', $message)->with('sound_event', 'income_saved') : back()->with('success', 'Income record was already saved.'));
     }
 
-    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal): RedirectResponse
+    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -169,7 +169,7 @@ class IncomeController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data['base_currency'] = 'KES';
+            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
         } else {
             unset($data['amount']);
         }
