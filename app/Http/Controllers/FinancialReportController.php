@@ -142,7 +142,7 @@ class FinancialReportController extends Controller
         );
         $period = $start->format('d M Y').' – '.$end->format('d M Y');
 
-        Mail::to($data['email'])->queue(new FinancialReportMail($period, $this->pdfLines($report)));
+        Mail::to($data['email'])->queue(new FinancialReportMail($period, $currency, $this->pdfLines($report)));
 
         return back()->with('success', 'Your report has been queued for email delivery.');
     }
