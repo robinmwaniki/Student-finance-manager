@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\User;
-use App\\Support\\Money;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Collection;
+use App\Models\User;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 class FinancialReportService
 {
