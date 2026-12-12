@@ -6,6 +6,7 @@ use App\Mail\FinancialReportMail;
 use App\Models\User;
 use App\Services\SimplePdfReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -32,6 +33,77 @@ class FinancialReportsTest extends TestCase
             ->assertSee('Salary')
             ->assertDontSee('Private salary')
             ->assertDontSee('Outside period');
+    }
+
+    public function test_reports_partition_mixed_currency_history_and_label_every_export(): void
+    {
+        $user = $this->makeUser();
+
+        $user->income()->create(['source' => 'KES salary', 'amount' => '100.00', 'transaction_date' => '2026-11-05']);
+        $usdIncome = $user->income()->create(['source' => 'USD salary', 'amount' => '900.00', 'transaction_date' => '2026-11-06']);
+        DB::table('income')->where('id', $usdIncome->id)->update(['base_currency' => 'USD', 'reporting_amount' => '900.00']);
+
+        $user->expenses()->create(['category' => 'Food', 'amount' => '20.00', 'transaction_date' => '2026-11-07']);
+        $usdExpense = $user->expenses()->create(['category' => 'Food', 'amount' => '80.00', 'transaction_date' => '2026-11-08']);
+        DB::table('expenses')->where('id', $usdExpense->id)->update(['base_currency' => 'USD', 'reporting_amount' => '80.00']);
+
+        $user->budgets()->create(['category' => 'Food', 'amount' => '200.00', 'budget_month' => '2026-11']);
+        $user->budgets()->create(['category' => 'Food', 'amount' => '300.00', 'budget_month' => '2026-11', 'base_currency' => 'USD']);
+
+        $this->actingAs($user)->get(route('reports.index', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'KES',
+        ]))->assertOk()
+            ->assertViewHas('currency', 'KES')
+            ->assertViewHas('incomeTotal', '100.00')
+            ->assertViewHas('expenseTotal', '20.00')
+            ->assertViewHas('budgetTotal', '200.00')
+            ->assertViewHas('excludedCurrencies', fn ($currencies) => $currencies->contains('USD'))
+            ->assertSee('KES 100.00')
+            ->assertSee('USD');
+
+        $this->actingAs($user)->get(route('reports.index', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'USD',
+        ]))->assertOk()
+            ->assertViewHas('currency', 'USD')
+            ->assertViewHas('incomeTotal', '900.00')
+            ->assertViewHas('expenseTotal', '80.00')
+            ->assertViewHas('budgetTotal', '300.00')
+            ->assertViewHas('excludedCurrencies', fn ($currencies) => $currencies->contains('KES'))
+            ->assertSee('USD 900.00');
+
+        $csv = $this->actingAs($user)->get(route('reports.csv', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'USD',
+        ]))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Amount (USD)', $csv);
+        $this->assertStringContainsString('Income total (USD)', $csv);
+        $this->assertStringContainsString('USD salary', $csv);
+        $this->assertStringNotContainsString('KES salary', $csv);
+
+        $pdf = $this->actingAs($user)->get(route('reports.pdf', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'USD',
+        ]))->assertOk()->getContent();
+        $this->assertStringContainsString('SUMMARY (USD)', $pdf);
+        $this->assertStringContainsString('USD 900.00', $pdf);
+        $this->assertStringNotContainsString('KES salary', $pdf);
+
+        Mail::fake();
+        $this->actingAs($user)->post(route('reports.email'), [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'type' => 'all',
+            'currency' => 'USD',
+            'email' => 'recipient@example.test',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        Mail::assertQueued(FinancialReportMail::class, fn (FinancialReportMail $mail): bool => $mail->currency === 'USD');
     }
 
     public function test_category_filter_limits_expenses_without_changing_income_totals(): void
