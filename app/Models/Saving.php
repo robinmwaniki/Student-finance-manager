@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ReportingCurrencySnapshotService;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,15 +36,31 @@ class Saving extends Model
     protected static function booted(): void
     {
         static::creating(function (Saving $saving): void {
-            $saving->base_currency ??= 'KES';
+            $saving->base_currency ??= strtoupper((string) (User::query()->whereKey($saving->user_id)->value('base_currency') ?: 'KES'));
+            $saving->base_currency = strtoupper((string) $saving->base_currency);
 
-            if ($saving->base_currency !== 'KES') {
-                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            if ($saving->base_currency === 'KES') {
+                $saving->reporting_amount ??= $saving->amount;
+                $saving->reporting_exchange_rate ??= '1.0000000000';
+                $saving->reporting_exchange_rate_date = null;
+                $saving->reporting_exchange_rate_updated_at = null;
+                $saving->reporting_exchange_rate_retrieved_at = null;
+                $saving->reporting_exchange_rate_source = 'Same currency';
             }
 
-            $saving->reporting_amount ??= $saving->amount;
-            $saving->reporting_exchange_rate ??= '1.0000000000';
-            $saving->reporting_exchange_rate_source ??= 'Same currency';
+            app(ReportingCurrencySnapshotService::class)->assertValidSnapshot(
+                (string) $saving->amount,
+                'KES',
+                [
+                    'base_currency' => $saving->base_currency,
+                    'reporting_amount' => (string) $saving->reporting_amount,
+                    'reporting_exchange_rate' => (string) $saving->reporting_exchange_rate,
+                    'reporting_exchange_rate_date' => $saving->reporting_exchange_rate_date,
+                    'reporting_exchange_rate_updated_at' => $saving->reporting_exchange_rate_updated_at,
+                    'reporting_exchange_rate_retrieved_at' => $saving->reporting_exchange_rate_retrieved_at,
+                    'reporting_exchange_rate_source' => $saving->reporting_exchange_rate_source,
+                ],
+            );
         });
 
         static::updating(function (Saving $saving): void {
@@ -51,7 +68,23 @@ class Saving extends Model
                 throw new DomainException('A transaction reporting currency snapshot is immutable.');
             }
 
-            if ($saving->isDirty('amount') === false) {
+            $reportingFields = [
+                'reporting_amount',
+                'reporting_exchange_rate',
+                'reporting_exchange_rate_date',
+                'reporting_exchange_rate_updated_at',
+                'reporting_exchange_rate_retrieved_at',
+                'reporting_exchange_rate_source',
+            ];
+            $reportingSnapshotChanged = collect($reportingFields)->contains(
+                fn (string $field): bool => $saving->isDirty($field),
+            );
+
+            if (! $saving->isDirty('amount')) {
+                if ($reportingSnapshotChanged) {
+                    throw new DomainException('A transaction reporting-currency snapshot cannot be edited directly.');
+                }
+
                 return;
             }
 
@@ -59,15 +92,41 @@ class Saving extends Model
                 throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
             }
 
-            $saving->reporting_amount = $saving->amount;
-            $saving->reporting_exchange_rate = '1.0000000000';
-            $saving->reporting_exchange_rate_date = null;
-            $saving->reporting_exchange_rate_updated_at = null;
-            $saving->reporting_exchange_rate_retrieved_at = null;
-            $saving->reporting_exchange_rate_source = 'Same currency';
+            $saving->original_amount = $saving->amount;
+            $saving->original_currency = 'KES';
+            $saving->exchange_rate = '1.0000000000';
+            $saving->converted_amount = $saving->amount;
+            $saving->exchange_rate_date = null;
+            $saving->exchange_rate_updated_at = null;
+            $saving->exchange_rate_retrieved_at = null;
+            $saving->exchange_rate_source = 'Same currency';
+
+            if (strtoupper((string) $saving->base_currency) === 'KES') {
+                $saving->reporting_amount = $saving->amount;
+                $saving->reporting_exchange_rate = '1.0000000000';
+                $saving->reporting_exchange_rate_date = null;
+                $saving->reporting_exchange_rate_updated_at = null;
+                $saving->reporting_exchange_rate_retrieved_at = null;
+                $saving->reporting_exchange_rate_source = 'Same currency';
+
+                return;
+            }
+
+            app(ReportingCurrencySnapshotService::class)->assertValidSnapshot(
+                (string) $saving->amount,
+                'KES',
+                [
+                    'base_currency' => $saving->base_currency,
+                    'reporting_amount' => (string) $saving->reporting_amount,
+                    'reporting_exchange_rate' => (string) $saving->reporting_exchange_rate,
+                    'reporting_exchange_rate_date' => $saving->reporting_exchange_rate_date,
+                    'reporting_exchange_rate_updated_at' => $saving->reporting_exchange_rate_updated_at,
+                    'reporting_exchange_rate_retrieved_at' => $saving->reporting_exchange_rate_retrieved_at,
+                    'reporting_exchange_rate_source' => $saving->reporting_exchange_rate_source,
+                ],
+            );
         });
     }
-
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
