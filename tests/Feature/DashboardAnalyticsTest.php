@@ -232,7 +232,7 @@ class DashboardAnalyticsTest extends TestCase
                 $groupedDailyQueries[] = $query->sql;
             }
 
-            if (str_contains($sql, 'CATEGORY, SUM(AMOUNT) AS TOTAL')
+            if (str_contains($sql, 'CATEGORY, SUM(REPORTING_AMOUNT) AS TOTAL')
                 && str_contains($sql, 'GROUP BY')) {
                 $categoryQueries[] = $query->sql;
             }
