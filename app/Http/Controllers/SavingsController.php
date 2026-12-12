@@ -112,7 +112,7 @@ class SavingsController extends Controller
         $originalCurrency = $data['currency'] ?? 'KES';
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
 
-        if ($quote === null || ! is_string($quote['rate'] ?? null)
+        if ($quote === null || !is_string($quote['rate'] ?? null)
             || preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate']) !== 1
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
@@ -165,7 +165,7 @@ class SavingsController extends Controller
                 'reporting_exchange_rate_date' => $data['reporting_exchange_rate_date'],
                 'reporting_exchange_rate_updated_at' => $data['reporting_exchange_rate_updated_at'],
                 'reporting_exchange_rate_retrieved_at' => $data['reporting_exchange_rate_retrieved_at'],
-                'reporting_exchange_rate_source' => $data['reporting_exchange_rate_source'], 
+                'reporting_exchange_rate_source' => $data['reporting_exchange_rate_source'],
                 'transaction_date' => $data['transaction_date'],
                 'savings_month' => substr($data['transaction_date'], 0, 7),
                 'submission_token' => $token,
