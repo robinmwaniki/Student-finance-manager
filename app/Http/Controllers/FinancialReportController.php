@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\FinancialReportMail;
+use App\Services\CurrencyRateService;
 use App\Services\FinancialReportService;
 use App\Services\SimplePdfReport;
 use Carbon\CarbonImmutable;
@@ -14,21 +15,24 @@ use Illuminate\View\View;
 
 class FinancialReportController extends Controller
 {
-    public function index(Request $request, FinancialReportService $reports): View
+    public function index(Request $request, FinancialReportService $reports, CurrencyRateService $currencies): View
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
             $filters['end'],
             $filters['type'],
             $filters['category'],
+            $filters['currency'],
         );
 
         return view('finance.reports.index', [
             ...$report,
             'filters' => $filters,
+            'currencies' => $currencies->currencies(),
             'categories' => $request->user()->expenses()
+                ->where('base_currency', $filters['currency'])
                 ->select('category')
                 ->distinct()
                 ->orderBy('category')
@@ -36,9 +40,9 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function csv(Request $request, FinancialReportService $reports)
+    public function csv(Request $request, FinancialReportService $reports, CurrencyRateService $currencies)
     {
-        $filters = $this->validatedFilters($request);
+        $filters = $this->validatedFilters($request, $currencies);
         $report = $reports->build(
             $request->user(),
             $filters['start'],
@@ -51,7 +55,12 @@ class FinancialReportController extends Controller
         return response()->streamDownload(function () use ($report): void {
             $output = fopen('php://output', 'w');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Type', 'Date', 'Description', 'Category', 'Amount (KES)']);
+            fputcsv($output, ['Type', 'Date', 'Description', 'Category', 'Amount ('.$report['currency'].')']);
+            fputcsv($output, ['summary', '', 'Income total', '', $report['incomeTotal']]);
+            fputcsv($output, ['summary', '', 'Expense total', '', $report['expenseTotal']]);
+            fputcsv($output, ['summary', '', 'Savings total', '', $report['savingsTotal']]);
+            fputcsv($output, ['summary', '', 'Budget limits total', '', $report['budgetTotal']]);
+            fputcsv($output, ['summary', '', 'Net balance', '', $report['netBalance']]);
 
             foreach ([
                 'income' => $report['income'],
@@ -68,7 +77,7 @@ class FinancialReportController extends Controller
                         $row->transaction_date->toDateString(),
                         $this->safeCsvCell($description),
                         $type === 'expenses' ? $this->safeCsvCell($row->category) : '',
-                        (string) $row->amount,
+                        (string) $row->reporting_amount,
                     ]);
                 }
             }
@@ -90,7 +99,7 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function pdf(Request $request, FinancialReportService $reports, SimplePdfReport $pdf)
+    public function pdf(Request $request, FinancialReportService $reports, SimplePdfReport $pdf, CurrencyRateService $currencies)
     {
         $filters = $this->validatedFilters($request);
         $report = $reports->build(
@@ -108,12 +117,13 @@ class FinancialReportController extends Controller
         ]);
     }
 
-    public function email(Request $request, FinancialReportService $reports): RedirectResponse
+    public function email(Request $request, FinancialReportService $reports, CurrencyRateService $currencies): RedirectResponse
     {
         $data = $request->validate([
             'start_date' => ['required', 'date', 'before_or_equal:today'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date', 'before_or_equal:today'],
             'type' => ['required', 'in:all,income,expenses,savings,budgets'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
             'category' => ['nullable', 'string', 'max:50'],
             'email' => ['required', 'email:rfc', 'max:254'],
         ]);
@@ -128,6 +138,7 @@ class FinancialReportController extends Controller
             $end,
             $data['type'],
             $data['category'] ?? null,
+            strtoupper((string) ($data['currency'] ?? $request->user()->base_currency ?? 'KES')),
         );
         $period = $start->format('d M Y').' – '.$end->format('d M Y');
 
@@ -139,13 +150,14 @@ class FinancialReportController extends Controller
     /**
      * @return array{start: CarbonImmutable, end: CarbonImmutable, type: string, category: ?string}
      */
-    private function validatedFilters(Request $request): array
+    private function validatedFilters(Request $request, CurrencyRateService $currencies): array
     {
         $data = $request->validate([
             'start_date' => ['nullable', 'date', 'before_or_equal:today'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date', 'before_or_equal:today'],
             'type' => ['nullable', 'in:all,income,expenses,savings,budgets'],
             'category' => ['nullable', 'string', 'max:50'],
+            'currency' => ['nullable', 'string', 'size:3', 'in:'.implode(',', $currencies->currencies())],
         ]);
         $end = isset($data['end_date'])
             ? CarbonImmutable::parse($data['end_date'])->endOfDay()
@@ -161,6 +173,7 @@ class FinancialReportController extends Controller
             'end' => $end,
             'type' => $data['type'] ?? 'all',
             'category' => $data['category'] ?? null,
+            'currency' => strtoupper((string) ($data['currency'] ?? $request->user()->base_currency ?? 'KES')),
         ];
     }
 
@@ -175,12 +188,12 @@ class FinancialReportController extends Controller
             'Period: '.$report['start']->format('d M Y').' to '.$report['end']->format('d M Y'),
             'Generated: '.now(config('app.timezone'))->format('d M Y H:i T'),
             '',
-            'SUMMARY (KES)',
-            'Income: '.$report['incomeTotal'],
-            'Expenses: '.$report['expenseTotal'],
-            'Savings: '.$report['savingsTotal'],
-            'Budget limits: '.$report['budgetTotal'],
-            'Net balance: '.$report['netBalance'],
+            'SUMMARY ('.$report['currency'].')',
+            'Income: '.$report['currency'].' '.$report['incomeTotal'],
+            'Expenses: '.$report['currency'].' '.$report['expenseTotal'],
+            'Savings: '.$report['currency'].' '.$report['savingsTotal'],
+            'Budget limits: '.$report['currency'].' '.$report['budgetTotal'],
+            'Net balance: '.$report['currency'].' '.$report['netBalance'],
             '',
             'TRANSACTIONS',
         ];
@@ -196,7 +209,7 @@ class FinancialReportController extends Controller
                     ? $row->source
                     : ($type === 'expenses' ? $row->category : $row->goal);
                 $lines[] = Str::limit(
-                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | KES '.(string) $row->amount,
+                    strtoupper($type).' | '.$row->transaction_date->format('Y-m-d').' | '.$label.' | '.$report['currency'].' '.(string) $row->reporting_amount,
                     105,
                     '',
                 );
@@ -206,7 +219,7 @@ class FinancialReportController extends Controller
 
         foreach ($report['budgets'] as $budget) {
             $lines[] = Str::limit(
-                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | KES '.(string) $budget->amount,
+                'BUDGET | '.$budget->budget_month.' | '.$budget->category.' | '.$report['currency'].' '.(string) $budget->amount,
                 105,
                 '',
             );
