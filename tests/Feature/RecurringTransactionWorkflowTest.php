@@ -72,6 +72,9 @@ class RecurringTransactionWorkflowTest extends TestCase
             'transaction_date' => '2026-11-19',
         ]);
         $expense = $user->expenses()->firstOrFail();
+        $this->assertSame('150.00', $expense->reporting_amount);
+        $this->assertSame('KES', $expense->base_currency);
+        $this->assertSame('Same currency', $expense->reporting_exchange_rate_source);
         $this->assertDatabaseHas('recurring_log', [
             'recurring_id' => $schedule->id,
             'period_key' => 'D:2026-11-19',
@@ -102,6 +105,8 @@ class RecurringTransactionWorkflowTest extends TestCase
 
         $this->assertSame(3, $count);
         $this->assertDatabaseCount('income', 3);
+        $this->assertSame(3, $user->income()->where('reporting_amount', '2000.00')->count());
+        $this->assertSame(3, $user->income()->where('base_currency', 'KES')->count());
         $this->assertDatabaseCount('recurring_log', 3);
         $this->assertDatabaseHas('recurring_log', ['period_key' => 'W:2026-46']);
         $this->assertDatabaseHas('recurring_transactions', ['id' => $schedule->id, 'next_due' => '2026-11-26']);
