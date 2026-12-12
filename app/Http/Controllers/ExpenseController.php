@@ -171,7 +171,7 @@ class ExpenseController extends Controller
         return $record->wasRecentlyCreated ? $response->with('sound_event', 'expense_saved') : $response;
     }
 
-    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
