@@ -87,8 +87,8 @@ class IncomeController extends Controller
         unset($data['submission_token'], $data['wallet_id'], $data['currency'], $data['accept_stale_rate']);
 
         $quote = $currencies->quote($originalCurrency, 'KES', $data['transaction_date']);
-        if ($quote === null || ! is_string($quote['rate'] ?? null)
-            || ! preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
+        if ($quote === null || !is_string($quote['rate'] ?? null)
+            || !preg_match('/^\d+(?:\.\d+)?$/D', $quote['rate'])
             || $decimal->compare($quote['rate'], '0') <= 0
             || empty($quote['updated_at']) || empty($quote['retrieved_at']) || empty($quote['source'])) {
             return $request->expectsJson()
