@@ -87,7 +87,7 @@ class FinancialInsightsService
             if ($expensesCents > $incomeCents) {
                 $recommendations[] = [
                     'title' => 'Recorded spending exceeds recorded income',
-                    'detail' => 'Recorded expenses exceed recorded income by '.$currency.' '.Money::fromMinorUnits($expensesCents - $incomeCents).' . Review optional purchases and check whether all income has been entered.',
+                    'detail' => 'Recorded expenses exceed recorded income by '.$currency.' '.Money::fromMinorUnits($expensesCents - $incomeCents).'. Review optional purchases and check whether all income has been entered.',
                     'level' => 'warning',
                 ];
             } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
