@@ -87,7 +87,7 @@ class FinancialInsightsService
             if ($expensesCents > $incomeCents) {
                 $recommendations[] = [
                     'title' => 'Recorded spending exceeds recorded income',
-                    'detail' => 'Recorded expenses exceed recorded income by '.$currency.' '.Money::fromMinorUnits($expensesCents - $incomeCents).'.  Review optional purchases and check whether all income has been entered.',
+                    'detail' => 'Recorded expenses exceed recorded income by '.$currency.' '.Money::fromMinorUnits($expensesCents - $incomeCents).' . Review optional purchases and check whether all income has been entered.',
                     'level' => 'warning',
                 ];
             } elseif ($incomeCents > 0 && $this->isAtLeastPercent($expensesCents, $incomeCents, 80)) {
@@ -127,7 +127,7 @@ class FinancialInsightsService
                 if ($spentCents >= $limitCents) {
                     $recommendations[] = [
                         'title' => 'Review the '.$budget->category.' budget',
-                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents). '% of its '.$currency.' '.Money::fromMinorUnits($limitCents).' limit, reaching or exceeding the 100% threshold. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
+                        'detail' => $budget->category.' has used '.$this->formatPercentage($spentCents, $limitCents).'% of its '.$currency.' '.Money::fromMinorUnits($limitCents).' limit, reaching or exceeding the 100% threshold. Consider reducing optional purchases; only raise the limit if your income and priorities support it.',
                         'level' => 'warning',
                     ];
                 } elseif ($this->isAtLeastPercent($spentCents, $limitCents, 80)) {
