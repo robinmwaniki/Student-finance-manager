@@ -15,7 +15,7 @@ use Illuminate\View\View;
 
 class SavingsController extends Controller
 {
-    public function index(Request $request, SavingsGoalPlanningService $planner, CurrencyRateService $currencies, DecimalMathService $decimal): View
+    public function index(Request $request, SavingsGoalPlanningService $planner, CurrencyRateService $currencies): View
     {
         $month = $request->query('month', now(config('app.timezone'))->format('Y-m'));
         abort_unless(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month), 404);
