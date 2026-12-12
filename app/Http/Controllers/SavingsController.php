@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SavingsGoal;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
+use App\Services\ReportingCurrencySnapshotService;
 use App\Services\SavingsGoalPlanningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,7 +87,7 @@ class SavingsController extends Controller
         return back()->with('success', 'Savings goal deleted. Its contribution history was retained.');
     }
 
-    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal): RedirectResponse
+    public function store(Request $request, CurrencyRateService $currencies, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
     {
         $data = $request->validate([
             'submission_token' => ['required', 'uuid'],
@@ -139,7 +140,7 @@ class SavingsController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data['base_currency'] = 'KES';
+        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
         unset($data['currency'], $data['accept_stale_rate']);
 
         $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
@@ -159,6 +160,12 @@ class SavingsController extends Controller
                 'exchange_rate_retrieved_at' => $data['exchange_rate_retrieved_at'],
                 'exchange_rate_source' => $data['exchange_rate_source'],
                 'base_currency' => $data['base_currency'],
+                'reporting_amount' => $data['reporting_amount'],
+                'reporting_exchange_rate' => $data['reporting_exchange_rate'],
+                'reporting_exchange_rate_date' => $data['reporting_exchange_rate_date'],
+                'reporting_exchange_rate_updated_at' => $data['reporting_exchange_rate_updated_at'],
+                'reporting_exchange_rate_retrieved_at' => $data['reporting_exchange_rate_retrieved_at'],
+                'reporting_exchange_rate_source' => $data['reporting_exchange_rate_source'], 
                 'transaction_date' => $data['transaction_date'],
                 'savings_month' => substr($data['transaction_date'], 0, 7),
                 'submission_token' => $token,
@@ -183,7 +190,7 @@ class SavingsController extends Controller
             : $response->with('sound_event', 'savings_saved');
     }
 
-    public function update(Request $request, int $saving, DecimalMathService $decimal): RedirectResponse
+    public function update(Request $request, int $saving, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -211,7 +218,7 @@ class SavingsController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data['base_currency'] = 'KES';
+            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $user->base_currency)];
         } else {
             unset($data['amount']);
         }
@@ -230,6 +237,12 @@ class SavingsController extends Controller
                 'exchange_rate_retrieved_at' => $data['exchange_rate_retrieved_at'] ?? $record->exchange_rate_retrieved_at,
                 'exchange_rate_source' => $data['exchange_rate_source'] ?? $record->exchange_rate_source,
                 'base_currency' => $data['base_currency'] ?? $record->base_currency ?? 'KES',
+                'reporting_amount' => $data['reporting_amount'] ?? $record->reporting_amount,
+                'reporting_exchange_rate' => $data['reporting_exchange_rate'] ?? $record->reporting_exchange_rate,
+                'reporting_exchange_rate_date' => $data['reporting_exchange_rate_date'] ?? $record->reporting_exchange_rate_date,
+                'reporting_exchange_rate_updated_at' => $data['reporting_exchange_rate_updated_at'] ?? $record->reporting_exchange_rate_updated_at,
+                'reporting_exchange_rate_retrieved_at' => $data['reporting_exchange_rate_retrieved_at'] ?? $record->reporting_exchange_rate_retrieved_at,
+                'reporting_exchange_rate_source' => $data['reporting_exchange_rate_source'] ?? $record->reporting_exchange_rate_source,
                 'transaction_date' => $data['transaction_date'],
                 'savings_month' => substr($data['transaction_date'], 0, 7),
                 'lock_version' => DB::raw('lock_version + 1'),
