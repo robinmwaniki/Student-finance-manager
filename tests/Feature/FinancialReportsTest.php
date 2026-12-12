@@ -182,6 +182,157 @@ class FinancialReportsTest extends TestCase
         $this->assertStringContainsString('%%EOF', $pdf);
     }
 
+    public function test_mixed_currency_report_partitions_all_totals_by_selected_reporting_currency(): void
+    {
+        $user = $this->makeUser();
+        $user->income()->create([
+            'source' => 'KES salary',
+            'amount' => '1000.00',
+            'reporting_amount' => '800.00',
+            'base_currency' => 'KES',
+            'transaction_date' => '2026-11-05',
+        ]);
+        DB::table('income')->insert([
+            'user_id' => $user->id,
+            'source' => 'USD salary',
+            'amount' => '2000.00',
+            'reporting_amount' => '50.00',
+            'base_currency' => 'USD',
+            'transaction_date' => '2026-11-06',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $user->expenses()->create([
+            'category' => 'Food',
+            'amount' => '900.00',
+            'reporting_amount' => '30.00',
+            'base_currency' => 'KES',
+            'transaction_date' => '2026-11-07',
+        ]);
+        DB::table('expenses')->insert([
+            'user_id' => $user->id,
+            'category' => 'Food',
+            'amount' => '700.00',
+            'reporting_amount' => '20.00',
+            'base_currency' => 'USD',
+            'transaction_date' => '2026-11-08',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $user->savings()->create([
+            'goal' => 'KES reserve',
+            'amount' => '50.00',
+            'reporting_amount' => '40.00',
+            'base_currency' => 'KES',
+            'transaction_date' => '2026-11-09',
+            'savings_month' => '2026-11',
+        ]);
+        DB::table('savings')->insert([
+            'user_id' => $user->id,
+            'goal' => 'USD reserve',
+            'amount' => '100.00',
+            'reporting_amount' => '10.00',
+            'base_currency' => 'USD',
+            'transaction_date' => '2026-11-10',
+            'savings_month' => '2026-11',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '400.00',
+            'base_currency' => 'KES',
+            'budget_month' => '2026-11',
+        ]);
+        $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '80.00',
+            'base_currency' => 'USD',
+            'budget_month' => '2026-11',
+        ]);
+
+        $this->actingAs($user)->get(route('reports.index', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'USD',
+        ]))->assertOk()
+            ->assertViewHas('currency', 'USD')
+            ->assertViewHas('availableCurrencies', ['KES', 'USD'])
+            ->assertViewHas('incomeTotal', '50.00')
+            ->assertViewHas('expenseTotal', '20.00')
+            ->assertViewHas('savingsTotal', '10.00')
+            ->assertViewHas('budgetTotal', '80.00')
+            ->assertViewHas('netBalance', '20.00')
+            ->assertSee('USD salary')
+            ->assertDontSee('KES salary')
+            ->assertSee('Amount (USD)')
+            ->assertSee('USD 50.00')
+            ->assertSee('USD 20.00')
+            ->assertSee('USD 80.00');
+
+        $this->actingAs($user)->get(route('reports.index', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'KES',
+        ]))->assertOk()
+            ->assertViewHas('incomeTotal', '800.00')
+            ->assertViewHas('expenseTotal', '30.00')
+            ->assertViewHas('savingsTotal', '40.00')
+            ->assertViewHas('budgetTotal', '400.00')
+            ->assertSee('KES salary')
+            ->assertDontSee('USD salary');
+    }
+
+    public function test_csv_pdf_and_queued_email_use_the_same_reporting_currency_partition(): void
+    {
+        Mail::fake();
+        $user = $this->makeUser();
+        DB::table('income')->insert([
+            'user_id' => $user->id,
+            'source' => 'USD contract',
+            'amount' => '500.00',
+            'reporting_amount' => '45.67',
+            'base_currency' => 'USD',
+            'transaction_date' => '2026-11-05',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $user->income()->create([
+            'source' => 'KES salary',
+            'amount' => '1000.00',
+            'transaction_date' => '2026-11-06',
+        ]);
+
+        $query = [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'currency' => 'USD',
+        ];
+        $csv = $this->actingAs($user)->get(route('reports.csv', $query));
+        $csv->assertOk();
+        $this->assertStringContainsString('Amount (USD)', $csv->streamedContent());
+        $this->assertStringContainsString('45.67', $csv->streamedContent());
+        $this->assertStringNotContainsString('KES salary', $csv->streamedContent());
+
+        $pdf = $this->actingAs($user)->get(route('reports.pdf', $query));
+        $pdf->assertOk();
+        $this->assertStringContainsString('SUMMARY (USD)', $pdf->getContent());
+        $this->assertStringContainsString('USD 45.67', $pdf->getContent());
+        $this->assertStringNotContainsString('KES salary', $pdf->getContent());
+
+        $this->actingAs($user)->post(route('reports.email'), [
+            ...$query,
+            'type' => 'all',
+            'email' => 'recipient@example.test',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        Mail::assertQueued(FinancialReportMail::class, fn (FinancialReportMail $mail): bool =>
+            in_array('SUMMARY (USD)', $mail->lines, true)
+            && collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'USD 45.67'))
+            && ! collect($mail->lines)->contains(fn (string $line): bool => str_contains($line, 'KES salary'))
+        );
+    }
+
     private function makeUser(string $email = 'reports@example.test'): User
     {
         static $counter = 0;
