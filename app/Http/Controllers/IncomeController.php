@@ -126,7 +126,13 @@ class IncomeController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+        } catch (\\DomainException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $exception->getMessage()], 422)
+                : back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $record = $request->user()->income()->firstOrCreate(
             ['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id],
@@ -170,7 +176,7 @@ class IncomeController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
+            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
         } else {
             unset($data['amount']);
         }
