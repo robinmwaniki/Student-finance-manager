@@ -13,7 +13,17 @@ class Saving extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'transaction_date' => 'date', 'lock_version' => 'integer'];
+        return [
+            'amount' => 'decimal:2',
+            'transaction_date' => 'date',
+            'lock_version' => 'integer',
+            'original_amount' => 'decimal:2',
+            'exchange_rate' => 'decimal:10',
+            'converted_amount' => 'decimal:2',
+            'exchange_rate_date' => 'date',
+            'exchange_rate_updated_at' => 'datetime',
+            'exchange_rate_retrieved_at' => 'datetime',
+        ];
     }
 
     public function user(): BelongsTo
