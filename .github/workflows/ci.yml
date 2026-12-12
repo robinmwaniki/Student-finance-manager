@@ -153,8 +153,8 @@ jobs:
           # The hosted runner's Microsoft package feed can intermittently return 403.
           # Playwright only needs Ubuntu packages here, so remove those optional feeds
           # before using Playwright's version-matched dependency installer.
-          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \\
-            \\( -iname '*microsoft*' -o -iname '*azure*' \\) -delete
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -delete
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*azure*' -delete
           sudo npx playwright install-deps webkit
 
       - name: Run browser payload policy tests
