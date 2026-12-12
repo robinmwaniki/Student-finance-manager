@@ -34,6 +34,30 @@ For a guided project reference, start with the [project wiki](docs/wiki/README.m
 
 The application uses a **modular monolith**: one Laravel runtime and one PostgreSQL database with feature boundaries. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+### Application architecture
+
+```mermaid
+flowchart TD
+    USER[Authenticated user] --> WEB[Blade UI / browser]
+    WEB --> HTTP[Laravel HTTP layer]
+    HTTP --> AUTH[Authentication, validation and policies]
+    AUTH --> APP[Feature actions and services]
+    APP --> ID[Identity and profile]
+    APP --> FIN[Income, expenses and wallets]
+    APP --> PLAN[Budgets, savings and debts]
+    APP --> REPORT[Reports and exports]
+    APP --> NOTIFY[Notifications and reminders]
+    ID --> DB[(PostgreSQL)]
+    FIN --> DB
+    PLAN --> DB
+    REPORT --> DB
+    NOTIFY --> DB
+    SCHED[Scheduler and queued jobs] --> APP
+    APP --> OPTIONAL[Optional external providers]
+```
+
+The feature areas share one deployment and database, while ownership checks and business rules remain inside the application. Optional providers are configured server-side and can remain disabled.
+
 ## Run locally
 
 ### Requirements
