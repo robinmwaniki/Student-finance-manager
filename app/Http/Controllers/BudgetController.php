@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
-use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -26,13 +25,12 @@ class BudgetController extends Controller
         abort_if($editId !== null && ! ctype_digit((string) $editId), 404);
 
         $user = $request->user();
-        $reportingCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $query = $user->budgets()->where('budget_month', $month);
         if ($category !== null && $category !== '') {
             $query->where('category', $category);
         }
 
-        $budgets = $query->orderBy('base_currency')->orderBy('category')->paginate(15)->withQueryString();
+        $budgets = $query->orderBy('category')->paginate(15)->withQueryString();
         $start = CarbonImmutable::parse($month.'-01')->startOfMonth();
         $end = $start->endOfMonth();
         $spent = $user->expenses()
@@ -89,8 +87,8 @@ class BudgetController extends Controller
             'category' => $category ?? '',
             'categories' => $categories,
             'budgetTotalsByCurrency' => $budgetTotalsByCurrency,
-            'reportingCurrency' => $reportingCurrency,
-            'budgetFormCurrency' => $editBudget?->base_currency ?? $reportingCurrency,
+            'reportingCurrency' => strtoupper((string) ($user->base_currency ?: 'KES')),
+            'budgetFormCurrency' => $editBudget?->base_currency ?? strtoupper((string) ($user->base_currency ?: 'KES')),
             'submissionToken' => (string) Str::uuid(),
             'editBudget' => $editBudget,
         ]);
@@ -277,7 +275,6 @@ class BudgetController extends Controller
     private function isUniqueViolation(QueryException $exception): bool
     {
         return $exception->getCode() === '23505'
-            || str_contains($exception->getMessage(), 'budgets_user_category_month_currency_unique')
             || str_contains($exception->getMessage(), 'budgets_user_category_month_unique')
             || str_contains($exception->getMessage(), 'budgets_user_submission_token_unique');
     }
