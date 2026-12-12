@@ -232,6 +232,8 @@ class SavingsController extends Controller
             unset($data['amount']);
         }
 
+        unset($data['accept_stale_rate']);
+
         DB::transaction(function () use ($user, $record, $goal, $data, $oldGoalId): void {
             $updated = $user->savings()->whereKey($record->id)->where('lock_version', (int) $data['lock_version'])->update([
                 'goal_id' => $goal?->id,
