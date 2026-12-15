@@ -22,6 +22,7 @@
 <label><input type="checkbox" name="accept_stale_rate" value="1" required> I accept this cached rate for this contribution.</label>
 </div>
 @endif
+<label style="grid-column:1/-1;font-size:11px;color:#9a5b0a"><input type="checkbox" name="accept_stale_rate" value="1" @checked(old('accept_stale_rate'))> Also accept a cached KES-to-reporting-currency rate if one is presented as stale.</label>
 <div class="field"><label for="contribution-date">Date saved</label><input id="contribution-date" name="transaction_date" type="date" max="{{ now(config('app.timezone'))->toDateString() }}" value="{{ now(config('app.timezone'))->toDateString() }}" required></div>
 <div><button class="btn" type="submit">+ Save contribution</button></div></form></section>
 </div>
@@ -66,7 +67,7 @@
 <form method="POST" action="{{ route('savings.update', $record) }}" class="grid" style="gap:8px;min-width:210px;padding:10px 0">@csrf @method('PUT')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}">
 <div class="field"><label>Goal</label><select name="goal_id"><option value="">General savings</option>@foreach($goals as $goal)<option value="{{ $goal->id }}" @selected($record->goal_id === $goal->id)>{{ $goal->title }}</option>@endforeach</select></div>
 <div class="field"><label>Description (when not linked)</label><input name="goal" value="{{ $record->goal }}" maxlength="100"></div><div class="field"><label>Amount (KES)</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ $record->amount }}" @readonly(($record->original_currency ?? 'KES') !== 'KES') required>@if(($record->original_currency ?? 'KES') !== 'KES')<small class="muted">Foreign-currency snapshot is locked to preserve its original rate.</small>@endif</div>
-<div class="field"><label>Date</label><input name="transaction_date" type="date" value="{{ $record->transaction_date->format('Y-m-d') }}" required></div><button class="btn btn-small" type="submit">Update</button></form>
+<div class="field"><label>Date</label><input name="transaction_date" type="date" value="{{ $record->transaction_date->format('Y-m-d') }}" required></div><label class="muted" style="font-size:11px"><input type="checkbox" name="accept_stale_rate" value="1"> Accept a cached reporting rate if the server identifies it as stale.</label><button class="btn btn-small" type="submit">Update</button></form>
 <form method="POST" action="{{ route('savings.destroy', $record) }}" onsubmit="return confirm('Delete this contribution?')">@csrf @method('DELETE')<input type="hidden" name="lock_version" value="{{ $record->lock_version }}"><button class="btn btn-danger btn-small" type="submit">Delete</button></form>
 </details></td></tr>
 @empty<tr><td colspan="4" class="muted">No savings contributions for this month.</td></tr>@endforelse</tbody></table></div>{{ $records->links('pagination::simple-tailwind') }}</section>

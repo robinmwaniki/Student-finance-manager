@@ -140,7 +140,11 @@ class SavingsController extends Controller
         $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
         $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
         $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
         unset($data['currency'], $data['accept_stale_rate']);
 
         $saveResult = DB::transaction(function () use ($request, $data, $token, $goal): array {
@@ -197,6 +201,7 @@ class SavingsController extends Controller
             'goal_id' => ['nullable', 'integer', Rule::exists('savings_goals', 'id')->where('user_id', $request->user()->id)],
             'goal' => ['nullable', 'string', 'max:100', 'required_without:goal_id'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
         ]);
         $user = $request->user();
@@ -218,10 +223,16 @@ class SavingsController extends Controller
             $data['exchange_rate_updated_at'] = null;
             $data['exchange_rate_retrieved_at'] = null;
             $data['exchange_rate_source'] = 'Same currency';
-            $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $user->base_currency)];
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $record->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+            } catch (\DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
         } else {
             unset($data['amount']);
         }
+
+        unset($data['accept_stale_rate']);
 
         DB::transaction(function () use ($user, $record, $goal, $data, $oldGoalId): void {
             $updated = $user->savings()->whereKey($record->id)->where('lock_version', (int) $data['lock_version'])->update([

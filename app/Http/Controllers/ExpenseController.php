@@ -143,11 +143,17 @@ class ExpenseController extends Controller
         $data['original_currency'] = $originalCurrency;
         $data['exchange_rate'] = $decimal->toFixed($quote['rate'], 10);
         $data['converted_amount'] = $convertedAmount;
-        $data['exchange_rate_date'] = $quote['updated_at'];
-        $data['exchange_rate_updated_at'] = $quote['updated_at'];
-        $data['exchange_rate_retrieved_at'] = $quote['retrieved_at'];
-        $data['exchange_rate_source'] = $quote['source'];
-        $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency)];
+        $data['exchange_rate_date'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_updated_at'] = $originalCurrency === 'KES' ? null : $quote['updated_at'];
+        $data['exchange_rate_retrieved_at'] = $originalCurrency === 'KES' ? null : $quote['retrieved_at'];
+        $data['exchange_rate_source'] = $originalCurrency === 'KES' ? 'Same currency' : $quote['source'];
+        try {
+            $data = [...$data, ...$reportingSnapshots->snapshot($convertedAmount, 'KES', (string) $request->user()->base_currency, $data['transaction_date'], $request->boolean('accept_stale_rate'))];
+        } catch (\DomainException $exception) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $exception->getMessage()], 422)
+                : back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $record = $request->user()->expenses()->firstOrCreate(['submission_token' => $token], [...$data, 'wallet_id' => $wallet->id]);
         $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
@@ -165,13 +171,14 @@ class ExpenseController extends Controller
         return $record->wasRecentlyCreated ? $response->with('sound_event', 'expense_saved') : $response;
     }
 
-    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots, DecimalMathService $decimal): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
             'category' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999999'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
             'transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'tag' => ['nullable', 'string', 'max:50'],
         ]);
@@ -182,17 +189,38 @@ class ExpenseController extends Controller
         $data['category_id'] = $category?->id;
         $taxonomy->resolveTag($request->user(), $data['tag'] ?? null);
 
+        if (($record->original_currency ?? 'KES') !== 'KES'
+            && $decimal->compare($data['amount'], (string) $record->amount) !== 0) {
+            return back()->withErrors(['amount' => 'This expense has a foreign-currency snapshot. Its KES amount cannot be changed without an explicit conversion workflow.']);
+        }
+
         $expectedVersion = (int) $data['lock_version'];
-        unset($data['lock_version']);
-        $data['original_amount'] = $data['amount'];
-        $data['original_currency'] = 'KES';
-        $data['exchange_rate'] = 1;
-        $data['converted_amount'] = $data['amount'];
-        $data['exchange_rate_date'] = $data['transaction_date'];
-        $data['exchange_rate_updated_at'] = $data['transaction_date'];
-        $data['exchange_rate_retrieved_at'] = now(config('app.timezone'));
-        $data['exchange_rate_source'] = 'Same currency';
-        $data = [...$data, ...$reportingSnapshots->snapshot($data['amount'], 'KES', (string) $request->user()->base_currency)];
+        unset($data['lock_version'], $data['accept_stale_rate']);
+
+        if (($record->original_currency ?? 'KES') === 'KES') {
+            $data['original_amount'] = $data['amount'];
+            $data['original_currency'] = 'KES';
+            $data['exchange_rate'] = '1.0000000000';
+            $data['converted_amount'] = $data['amount'];
+            $data['exchange_rate_date'] = null;
+            $data['exchange_rate_updated_at'] = null;
+            $data['exchange_rate_retrieved_at'] = null;
+            $data['exchange_rate_source'] = 'Same currency';
+
+            try {
+                $data = [...$data, ...$reportingSnapshots->snapshot(
+                    $data['amount'],
+                    'KES',
+                    (string) $record->base_currency,
+                    $data['transaction_date'],
+                    $request->boolean('accept_stale_rate'),
+                )];
+            } catch (\DomainException $exception) {
+                return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+            }
+        } else {
+            unset($data['amount']);
+        }
 
         $updated = $request->user()->expenses()
             ->whereKey($expense)

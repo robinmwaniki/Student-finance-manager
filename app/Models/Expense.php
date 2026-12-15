@@ -44,30 +44,82 @@ class Expense extends Model
                 )->id;
             }
 
-            $expense->base_currency ??= 'KES';
-
-            if ($expense->base_currency !== 'KES') {
-                throw new DomainException('Non-KES reporting is disabled until every financial consumer is currency-safe.');
+            $expense->original_currency = strtoupper((string) ($expense->original_currency ?? 'KES'));
+            if ($expense->original_currency === 'KES') {
+                $expense->original_amount ??= $expense->amount;
+                $expense->exchange_rate ??= '1.0000000000';
+                $expense->converted_amount ??= $expense->amount;
+                $expense->exchange_rate_date = null;
+                $expense->exchange_rate_updated_at = null;
+                $expense->exchange_rate_retrieved_at = null;
+                $expense->exchange_rate_source = 'Same currency';
             }
 
-            $expense->reporting_amount ??= $expense->amount;
-            $expense->reporting_exchange_rate ??= '1.0000000000';
-            $expense->reporting_exchange_rate_source ??= 'Same currency';
+            $expense->base_currency ??= 'KES';
+
+            if ($expense->base_currency === 'KES') {
+                $expense->reporting_amount ??= $expense->amount;
+                $expense->reporting_exchange_rate ??= '1.0000000000';
+                $expense->reporting_exchange_rate_source ??= 'Same currency';
+            } else {
+                $rate = (string) ($expense->reporting_exchange_rate ?? '');
+                $complete = $expense->reporting_amount !== null
+                    && preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d+)?$/D', $rate) === 1
+                    && $expense->reporting_exchange_rate_date !== null
+                    && $expense->reporting_exchange_rate_updated_at !== null
+                    && $expense->reporting_exchange_rate_retrieved_at !== null
+                    && is_string($expense->reporting_exchange_rate_source)
+                    && trim($expense->reporting_exchange_rate_source) !== '';
+
+                if (! $complete) {
+                    throw new DomainException('A non-KES reporting transaction requires a complete, positive and timestamped exchange-rate snapshot.');
+                }
+            }
         });
 
         static::updating(function (Expense $expense): void {
-            if ($expense->isDirty('base_currency')) {
-                throw new DomainException('A transaction reporting currency snapshot is immutable.');
+            $snapshotFields = [
+                'base_currency', 'original_amount', 'original_currency', 'exchange_rate',
+                'converted_amount', 'exchange_rate_date', 'exchange_rate_updated_at',
+                'exchange_rate_retrieved_at', 'exchange_rate_source',
+            ];
+
+            foreach ($snapshotFields as $field) {
+                if ($expense->isDirty($field)) {
+                    throw new DomainException('A posted transaction currency snapshot is immutable.');
+                }
+            }
+
+            $reportingFields = [
+                'reporting_amount', 'reporting_exchange_rate', 'reporting_exchange_rate_date',
+                'reporting_exchange_rate_updated_at', 'reporting_exchange_rate_retrieved_at',
+                'reporting_exchange_rate_source',
+            ];
+
+            foreach ($reportingFields as $field) {
+                if ($expense->isDirty($field)
+                    && ($expense->isDirty('amount') === false || strtoupper((string) $expense->base_currency) !== 'KES')) {
+                    throw new DomainException('A posted reporting-currency snapshot is immutable.');
+                }
             }
 
             if ($expense->isDirty('amount') === false) {
                 return;
             }
 
-            if (strtoupper((string) ($expense->original_currency ?: 'KES')) !== 'KES') {
+            if (strtoupper((string) ($expense->original_currency ?: 'KES')) !== 'KES'
+                || strtoupper((string) ($expense->base_currency ?: 'KES')) !== 'KES') {
                 throw new DomainException('Foreign-currency transaction snapshots cannot be edited in place.');
             }
 
+            $expense->original_amount = $expense->amount;
+            $expense->original_currency = 'KES';
+            $expense->exchange_rate = '1.0000000000';
+            $expense->converted_amount = $expense->amount;
+            $expense->exchange_rate_date = null;
+            $expense->exchange_rate_updated_at = null;
+            $expense->exchange_rate_retrieved_at = null;
+            $expense->exchange_rate_source = 'Same currency';
             $expense->reporting_amount = $expense->amount;
             $expense->reporting_exchange_rate = '1.0000000000';
             $expense->reporting_exchange_rate_date = null;
