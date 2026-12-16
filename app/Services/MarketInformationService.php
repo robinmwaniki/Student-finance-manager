@@ -79,6 +79,7 @@ class MarketInformationService
                     && preg_match('/^\d{4}-\d{2}-\d{2}$/', $row['date']) === 1
                     && (int) substr($row['date'], 0, 4) === $year
                     && checkdate((int) substr($row['date'], 5, 2), (int) substr($row['date'], 8, 2), $year)
+                    && ($row['countryCode'] ?? null) === 'KE'
                     && is_string($row['name'] ?? null)
                     && trim($row['name']) !== ''
                     && is_bool($row['nationalHoliday'] ?? null))
