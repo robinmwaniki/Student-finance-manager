@@ -6,7 +6,7 @@
     <div class="card"><div class="stat-label">Transactions to import</div><div class="stat-value">{{ count($rows) }}</div></div>
     <div class="card"><div class="stat-label">Income records</div><div class="stat-value">{{ $incomeCount }}</div></div>
     <div class="card"><div class="stat-label">Expense records</div><div class="stat-value">{{ $expenseCount }}</div></div>
-    <div class="card"><div class="stat-label">Combined amount</div><div class="stat-value">KES {{ number_format($total, 2) }}</div></div>
+    <div class="card"><div class="stat-label">Combined amount</div><div class="stat-value">KES {{ $totalDisplay }}</div></div>
 </div>
 <div class="card">
     <h2 class="section-heading">Review and categorise your transactions</h2>
@@ -39,7 +39,7 @@
                 @endif
             </td>
             <td>{{ $row['tag'] ?: '—' }}</td>
-            <td class="amount">KES {{ number_format((float) $row['amount'], 2) }}</td>
+            <td class="amount">KES {{ number_format((int) explode('.', $row['amount'], 2)[0], 0) }}.{{ str_pad(explode('.', $row['amount'], 2)[1] ?? '', 2, '0') }}</td>
         </tr>
         @endforeach
         </tbody></table></div>
