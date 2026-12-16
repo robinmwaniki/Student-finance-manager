@@ -84,6 +84,11 @@ class MarketWeatherRegressionTest extends TestCase
 
     public function test_weather_endpoint_returns_unavailable_for_malformed_provider_payload(): void
     {
+        // The cache is shared across feature tests; clear both tiers for this exact
+        // coordinate key so this test exercises the malformed provider response.
+        Cache::forget('market:fresh:weather:12.35:45.68');
+        Cache::forget('market:stale:weather:12.35:45.68');
+
         Http::fake([
             'api.open-meteo.com/*' => Http::response([
                 'timezone' => 'Africa/Nairobi',
@@ -98,6 +103,10 @@ class MarketWeatherRegressionTest extends TestCase
             ])
             ->assertStatus(503)
             ->assertJsonPath('message', 'This information is temporarily unavailable. Please try again later.');
+
+        Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'api.open-meteo.com/v1/forecast')
+            && (float) $request['latitude'] === 12.3456
+            && (float) $request['longitude'] === 45.6789);
     }
 
     public function test_weather_endpoint_serves_stale_cached_conditions_when_provider_is_unavailable(): void
