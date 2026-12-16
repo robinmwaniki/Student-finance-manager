@@ -479,7 +479,7 @@ class RecurringTransactionWorkflowTest extends TestCase
     {
         $user = $this->makeUser();
 
-        $this->expectException(\\DomainException::class);
+        $this->expectException(\DomainException::class);
         $user->recurringTransactions()->create([
             'type' => 'expense',
             'category' => 'Software',
@@ -513,8 +513,8 @@ class RecurringTransactionWorkflowTest extends TestCase
             'reporting_exchange_rate_source' => 'Test FX provider',
         ]);
 
-        $projection = app(\\App\\Services\\RecurringCashFlowProjectionService::class)
-            ->forMonth($user, Carbon\\CarbonImmutable::parse('2026-12-01'));
+        $projection = app(\App\Services\RecurringCashFlowProjectionService::class)
+            ->forMonth($user, Carbon\CarbonImmutable::parse('2026-12-01'));
 
         $this->assertSame('USD', $projection['currency']);
         $this->assertSame('1.00', $projection['expenses']);
@@ -527,11 +527,11 @@ class RecurringTransactionWorkflowTest extends TestCase
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
-        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('130.00', 'KES', 'USD', '2026-12-20', false)
-                ->andThrow(new \\DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
+                ->andThrow(new \DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
         });
 
         $this->actingAs($user)->post(route('recurring.store'), [
@@ -550,7 +550,7 @@ class RecurringTransactionWorkflowTest extends TestCase
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
-        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('130.00', 'KES', 'USD', '2026-12-20', true)
