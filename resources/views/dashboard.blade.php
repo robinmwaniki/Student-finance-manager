@@ -305,7 +305,7 @@
     };
     document.getElementById('dashboard-weather-search')?.addEventListener('submit', event => {
         event.preventDefault();
-        requestWeather({ location: new FormData(event.currentTarget).get('location') });
+        requestWeather({ location: new FormData(event.currentTarget).get('location'), include_outlook: true });
     });
     document.getElementById('dashboard-weather-location')?.addEventListener('click', () => {
         if (!navigator.geolocation) {
@@ -314,7 +314,7 @@
         }
         result.textContent = 'Requesting location permission after your action…';
         navigator.geolocation.getCurrentPosition(
-            position => requestWeather({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+            position => requestWeather({ latitude: position.coords.latitude, longitude: position.coords.longitude, include_outlook: true }),
             () => { result.textContent = 'Location permission was denied or unavailable. Search for a city instead.'; },
             { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
         );
