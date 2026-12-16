@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Services;
+namespace App\\Services;
 
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
+use Illuminate\\Support\\Str;
+use Illuminate\\Validation\\ValidationException;
 
 class BankStatementCsvParser
 {
@@ -34,13 +34,13 @@ class BankStatementCsvParser
 
         try {
             $headers = fgetcsv($file, 8192, ',', '"', '');
-            if (is_array($headers) === false || $headers === []) {
+            if (! is_array($headers) || $headers === []) {
                 throw ValidationException::withMessages(['file' => 'The CSV file is empty.']);
             }
 
             $columns = $this->mapHeaders($headers);
-            if (isset($columns['date'], $columns['description']) === false
-                || (isset($columns['amount']) === false && isset($columns['debit']) === false && isset($columns['credit']) === false)) {
+            if (! isset($columns['date'], $columns['description'])
+                || (! isset($columns['amount']) && ! isset($columns['debit']) && ! isset($columns['credit']))) {
                 throw ValidationException::withMessages([
                     'file' => 'Could not recognise the statement columns. Include a date, description/details, and amount or debit/credit columns.',
                 ]);
@@ -113,9 +113,9 @@ class BankStatementCsvParser
 
         $columns = [];
         foreach ($headers as $index => $header) {
-            $header = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header) ?? (string) $header;
+            $header = preg_replace('/^\\xEF\\xBB\\xBF/', '', (string) $header) ?? (string) $header;
             $normalised = $this->normaliseHeader($header);
-            if (isset($aliases[$normalised]) && isset($columns[$aliases[$normalised]]) === false) {
+            if (isset($aliases[$normalised]) && ! isset($columns[$aliases[$normalised]])) {
                 $columns[$aliases[$normalised]] = $index;
             }
         }
@@ -132,8 +132,8 @@ class BankStatementCsvParser
     {
         $value = trim($value);
         foreach (['!Y-m-d', '!d/m/Y', '!d-m-Y', '!d.m.Y', '!d/m/y', '!d-m-y', '!j M Y', '!j F Y'] as $format) {
-            $date = \DateTimeImmutable::createFromFormat($format, $value);
-            $errors = \DateTimeImmutable::getLastErrors();
+            $date = \\DateTimeImmutable::createFromFormat($format, $value);
+            $errors = \\DateTimeImmutable::getLastErrors();
             if ($date !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
                 return $date->format('Y-m-d');
             }
@@ -150,57 +150,77 @@ class BankStatementCsvParser
     {
         $debit = $this->normaliseAmount($record['debit'] ?? '');
         $credit = $this->normaliseAmount($record['credit'] ?? '');
-        $rawAmount = $record['amount'] ?? '';
+        $hasDebit = trim($record['debit'] ?? '') !== '';
+        $hasCredit = trim($record['credit'] ?? '') !== '';
 
-        if (($record['debit'] ?? '') !== '' || ($record['credit'] ?? '') !== '') {
-            if ($debit !== null && $debit > 0 && $credit !== null && $credit > 0) {
+        if ($hasDebit || $hasCredit) {
+            if ($this->isPositiveAmount($debit) && $this->isPositiveAmount($credit)) {
                 throw ValidationException::withMessages(['file' => "Row {$line}: a row cannot contain both a debit and a credit amount."]);
             }
-            if ($debit !== null && $debit > 0) {
-                return ['expense', number_format($debit, 2, '.', '')];
+            if ($this->isPositiveAmount($debit)) {
+                return ['expense', $debit];
             }
-            if ($credit !== null && $credit > 0) {
-                return ['income', number_format($credit, 2, '.', '')];
+            if ($this->isPositiveAmount($credit)) {
+                return ['income', $credit];
             }
             throw ValidationException::withMessages(['file' => "Row {$line}: debit or credit must contain a positive amount."]);
         }
 
-        $amount = $this->normaliseAmount($rawAmount);
-        if ($amount === null || $amount == 0) {
-            throw ValidationException::withMessages(['file' => "Row {$line}: amount must be a non-zero numeric value."]);
+        $amount = $this->normaliseAmount($record['amount'] ?? '');
+        if ($amount === null || $this->isZeroAmount($amount)) {
+            throw ValidationException::withMessages(['file' => "Row {$line}: amount must be a non-zero decimal value with no more than two decimal places."]);
         }
 
         $type = strtolower(trim($record['type'] ?? ''));
         $type = match ($type) {
             'income', 'credit', 'deposit', 'received', 'money in', 'cr' => 'income',
             'expense', 'debit', 'withdrawal', 'payment', 'paid', 'money out', 'dr' => 'expense',
-            '' => $amount < 0 ? 'expense' : 'income',
+            '' => str_starts_with($amount, '-') ? 'expense' : 'income',
             default => null,
         };
         if ($type === null) {
             throw ValidationException::withMessages(['file' => "Row {$line}: transaction type must identify income/credit or expense/debit."]);
         }
 
-        return [$type, number_format(abs($amount), 2, '.', '')];
+        return [$type, ltrim($amount, '-')];
     }
 
-    private function normaliseAmount(string $value): ?float
+    private function normaliseAmount(string $value): ?string
     {
         $value = trim(str_replace(',', '', preg_replace('/(?:KES|KSH)/i', '', $value) ?? $value));
         $value = str_replace(' ', '', $value);
         if ($value === '') {
             return null;
         }
+
         $negative = str_starts_with($value, '(') && str_ends_with($value, ')');
         if ($negative) {
             $value = substr($value, 1, -1);
         }
-        if (preg_match('/^-?\d+(?:\.\d{1,2})?$/', $value) !== 1) {
+        if (preg_match('/^([+-]?)(\\d{1,12})(?:\\.(\\d{1,2}))?$/D', $value, $matches) !== 1) {
             return null;
         }
 
-        $amount = (float) $value;
+        $isNegative = $negative || $matches[1] === '-';
+        if ($negative && $matches[1] !== '') {
+            return null;
+        }
 
-        return $negative ? -abs($amount) : $amount;
+        $whole = ltrim($matches[2], '0');
+        $whole = $whole === '' ? '0' : $whole;
+        $fraction = str_pad($matches[3] ?? '', 2, '0');
+        $normalised = $whole.'.'.$fraction;
+
+        return $isNegative && ! $this->isZeroAmount($normalised) ? '-'.$normalised : $normalised;
+    }
+
+    private function isPositiveAmount(?string $amount): bool
+    {
+        return $amount !== null && ! str_starts_with($amount, '-') && ! $this->isZeroAmount($amount);
+    }
+
+    private function isZeroAmount(string $amount): bool
+    {
+        return preg_match('/[1-9]/', ltrim($amount, '-')) !== 1;
     }
 }
