@@ -41,7 +41,7 @@ class SkylineWeatherTest extends TestCase
                     'sunset' => ['2026-12-16T18:35', '2026-12-17T18:35'],
                 ],
             ]),
-            'air-quality-api.open-meteo.com/*' => Http::response([
+            '*air-quality-api.open-meteo.com*' => Http::response([
                 'hourly' => [
                     'time' => [now()->format('Y-m-d\TH:00')],
                     'us_aqi' => [42],
@@ -57,7 +57,7 @@ class SkylineWeatherTest extends TestCase
             'password' => 'StrongPassword123',
         ]);
 
-        $this->actingAs($user)->postJson(route('market.weather'), ['location' => 'Nairobi'])
+        $this->actingAs($user)->postJson(route('market.weather'), ['location' => 'Nairobi', 'include_outlook' => true])
             ->assertOk()
             ->assertJsonPath('location', 'Nairobi, Nairobi County, Kenya')
             ->assertJsonPath('current.temperature_2m', 24.5)
@@ -86,9 +86,17 @@ class SkylineWeatherTest extends TestCase
         $this->assertSame('Nairobi, Kenya', $first['label']);
         Http::assertSentCount(1);
 
-        Cache::flush();
-        Http::fake(['geocoding-api.open-meteo.com/*' => Http::response(['results' => [['name' => 'Broken']]])]);
-        $this->assertNull($service->geocode('Broken'));
+    }
+
+
+    public function test_skyline_geocoding_rejects_malformed_provider_results(): void
+    {
+        Http::fake([
+            '*geocoding-api.open-meteo.com*' => Http::response(['results' => [['name' => 'Broken']]]),
+        ]);
+
+        $this->assertNull(app(\\App\\Services\\SkylineWeatherService::class)->geocode('Malformed place'));
+        Http::assertSentCount(1);
     }
 
     public function test_forecast_provider_failure_returns_unavailable_without_affecting_ledger(): void
