@@ -103,6 +103,12 @@ class MarketInformationController extends Controller
                 $result = $market->weather($latitude, $longitude);
             }
 
+            if (! ($result['available'] ?? false)) {
+                return response()->json([
+                    'message' => $result['message'] ?? 'This information is temporarily unavailable. Please try again later.',
+                ], 503);
+            }
+
             return response()->json([...$result, 'location' => $label]);
         } catch (Throwable) {
             return response()->json(['message' => 'This information is temporarily unavailable. Please try again later.'], 503);
