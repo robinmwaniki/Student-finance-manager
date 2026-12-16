@@ -28,7 +28,7 @@ class RecurringTransaction extends Model
             }
 
             if ($schedule->base_currency === 'KES') {
-                $schedule->reporting_amount ??= $schedule->amount;
+                $schedule->reporting_amount = $schedule->amount;
                 if (preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d{1,2})?$/D', (string) $schedule->reporting_amount) !== 1) {
                     throw new DomainException('A recurring reporting amount must be positive.');
                 }
@@ -41,8 +41,8 @@ class RecurringTransaction extends Model
             }
 
             $rate = (string) ($schedule->reporting_exchange_rate ?? '');
-            $complete = $schedule->reporting_amount !== null
-                && preg_match('/^(?=.*[1-9])\d+(?:\.\d+)?$/D', $rate) === 1
+            $complete = preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d{1,2})?$/D', (string) ($schedule->reporting_amount ?? '')) === 1
+                && preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d+)?$/D', $rate) === 1
                 && $schedule->reporting_exchange_rate_date !== null
                 && $schedule->reporting_exchange_rate_updated_at !== null
                 && $schedule->reporting_exchange_rate_retrieved_at !== null
