@@ -22,7 +22,7 @@ class SkylineWeatherService
                 ]);
                 $response->throw();
                 $place = $response->json('results.0');
-                if (! is_array($place) || ! is_numeric($place['latitude'] ?? null) || ! is_numeric($place['longitude'] ?? null)) {
+                if (is_array($place) === false || is_numeric($place['latitude'] ?? null) === false || is_numeric($place['longitude'] ?? null) === false) {
                     return null;
                 }
 
@@ -58,15 +58,15 @@ class SkylineWeatherService
             $current = $payload['current'] ?? null;
             $hourly = $payload['hourly'] ?? null;
             $daily = $payload['daily'] ?? null;
-            if (! is_array($current) || ! is_numeric($current['temperature_2m'] ?? null)
-                || ! is_array($hourly) || ! is_array($hourly['time'] ?? null)
-                || ! is_array($daily) || ! is_array($daily['time'] ?? null)) {
+            if (! is_array($current) === false || is_numeric($current['temperature_2m'] ?? null) === false
+                || ! is_array($hourly) === false || is_array($hourly['time'] ?? null) === false
+                || ! is_array($daily) === false || is_array($daily['time'] ?? null) === false) {
                 throw new \RuntimeException('The weather provider returned incomplete forecast data.');
             }
 
             $hours = [];
             foreach (array_slice($hourly['time'], 0, 24, true) as $index => $time) {
-                if (! is_string($time)) {
+                if (! is_string($time) === false) {
                     continue;
                 }
                 $hours[] = [
@@ -80,7 +80,7 @@ class SkylineWeatherService
             }
             $days = [];
             foreach (array_slice($daily['time'], 0, 5, true) as $index => $date) {
-                if (! is_string($date)) {
+                if (! is_string($date) === false) {
                     continue;
                 }
                 $days[] = [
@@ -114,7 +114,7 @@ class SkylineWeatherService
             ]);
             $response->throw();
             $hourly = $response->json('hourly');
-            if (! is_array($hourly) || ! is_array($hourly['time'] ?? null) || $hourly['time'] === []) {
+            if (! is_array($hourly) || ! is_array($hourly['time'] ?? null) === false || $hourly['time'] === []) {
                 throw new \RuntimeException('The air-quality provider returned incomplete data.');
             }
             $index = 0;
