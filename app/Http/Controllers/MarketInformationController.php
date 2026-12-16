@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\KenyaEconomicIndicatorsService;
 use App\Services\MarketInformationService;
+use App\Services\SkylineWeatherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -43,7 +44,7 @@ class MarketInformationController extends Controller
 
         try {
             if (filled($data['location'] ?? null)) {
-                $place = $weather->geocode($data['location']);
+                $place = $market->geocode($data['location']);
                 if ($place === null) {
                     return response()->json(['message' => 'We could not find that location. Try a town, estate or landmark.'], 422);
                 }
@@ -72,7 +73,7 @@ class MarketInformationController extends Controller
 
         try {
             if (filled($data['location'] ?? null)) {
-                $place = $market->geocode($data['location']);
+                $place = $weather->geocode($data['location']);
                 if ($place === null) {
                     return response()->json(['message' => 'We could not find that location.'], 422);
                 }
@@ -85,10 +86,12 @@ class MarketInformationController extends Controller
                 $label = 'Location selected in your browser';
             }
 
-            $result = $weather->forecast($latitude, $longitude);\n            if (! ($result['available'] ?? false)) {\n                return response()->json(['message' => $result['message'] ?? 'Weather information is unavailable.'], 503);\n            }\n\n            $airQuality = $weather->airQuality($latitude, $longitude);\n            $result['air_quality'] = $airQuality;
+            $result = $weather->forecast($latitude, $longitude);
             if (! ($result['available'] ?? false)) {
                 return response()->json(['message' => $result['message'] ?? 'Weather information is unavailable.'], 503);
             }
+
+            $result['air_quality'] = $weather->airQuality($latitude, $longitude);
 
             return response()->json([...$result, 'location' => $label]);
         } catch (Throwable) {
