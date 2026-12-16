@@ -43,6 +43,7 @@ class SkylineWeatherService
     public function forecast(float $latitude, float $longitude): array
     {
         abort_if($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180, 422);
+
         $key = 'skyline:forecast:'.round($latitude, 2).':'.round($longitude, 2);
 
         return $this->cached($key, 15, function () use ($latitude, $longitude): array {
