@@ -3,11 +3,24 @@
 namespace Tests\Unit;
 
 use App\Services\BankStatementCsvParser;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class BankStatementCsvParserTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-16 12:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_statement_amounts_are_normalised_without_binary_floating_point(): void
     {
         $rows = $this->parse(implode("\n", [
