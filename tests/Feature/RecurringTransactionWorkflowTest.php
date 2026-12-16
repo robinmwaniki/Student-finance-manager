@@ -618,7 +618,7 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('100.00', $posted->amount);
 
         $user->forceFill(['base_currency' => 'USD'])->save();
-        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('200.00', 'KES', 'USD', '2026-12-16', false)
