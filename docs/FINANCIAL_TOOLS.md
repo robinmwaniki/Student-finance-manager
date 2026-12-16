@@ -29,3 +29,12 @@ Rates are indicative reference rates and may differ from bank, card-network, M-P
 ## QR code generator
 
 See [QR_GENERATOR.md](QR_GENERATOR.md) for the browser-local QR generator, payload restrictions, supported M-Pesa Paybill/Till reference format, download behaviour and privacy model. The QR generator is available at `/tools/qr` and does not submit payloads to the Laravel server.
+
+
+## Public holiday and cryptocurrency reference widgets
+
+- Kenya public holidays use the hosted Nager.Date REST API v4 endpoint `/api/v4/Holidays/KE/{year}`. The application validates dates and response fields, distinguishes national holidays from subdivision-specific holidays, caches successful results for seven days, and can show a cached result for up to 30 days when the provider is unavailable. Holiday dates are informational; verify official government notices before relying on them for legal, payroll or business decisions.
+- Nager.Date's hosted API terms permit private and non-profit projects. Active sponsorship is required for commercial use, and the service disclaims availability and accuracy warranties. Do not use this free integration in a commercial deployment without confirming and satisfying the provider's current terms: https://nagerholidays.com/legal/termsofservice.
+- Cryptocurrency reference prices use CoinGecko's public `/api/v3/simple/price` endpoint for Bitcoin and Ethereum in USD and KES. The app makes one server-side request, refreshes the cache every five minutes, and retains stale data for up to 24 hours when the provider is unavailable. No API key is sent by the application.
+- Publicly displayed CoinGecko data must be attributed as **Powered by CoinGecko**. CoinGecko's free API is limited to non-commercial use; a paid plan is required for commercial public display. Do not launch or operate this free integration as part of a commercial service without first obtaining the appropriate plan and confirming the applicable terms: https://www.coingecko.com/en/api_terms and https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses.
+- Both widgets are informational only. Crypto prices do not create or update transactions, wallets, budgets or investment portfolios, and the application does not provide trading functionality or investment recommendations.
