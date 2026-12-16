@@ -308,6 +308,61 @@ class AccountSettingsTest extends TestCase
         $this->assertStringContainsString('recentlyPlayed.get(eventId)', $script);
     }
 
+    public function test_reporting_currency_change_is_authenticated_validated_and_audited(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->put(route('settings.currency.update'), [
+            'base_currency' => 'usd',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('USD', $user->fresh()->base_currency);
+        $event = AuditEvent::query()->where('user_id', $user->id)
+            ->where('action', 'base_currency_changed')->firstOrFail();
+        $this->assertSame(['base_currency'], $event->changed_fields);
+    }
+
+    public function test_reporting_currency_rejects_unsupported_codes_without_mutation_or_audit(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->from(route('settings.index'))
+            ->put(route('settings.currency.update'), ['base_currency' => 'XYZ'])
+            ->assertRedirect(route('settings.index'))->assertSessionHasErrors('base_currency');
+
+        $this->assertSame('KES', $user->fresh()->base_currency);
+        $this->assertDatabaseMissing('audit_events', [
+            'user_id' => $user->id,
+            'action' => 'base_currency_changed',
+        ]);
+    }
+
+    public function test_same_reporting_currency_does_not_create_audit_event(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->put(route('settings.currency.update'), [
+            'base_currency' => 'KES',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('audit_events', [
+            'user_id' => $user->id,
+            'action' => 'base_currency_changed',
+        ]);
+    }
+
+    public function test_settings_page_exposes_supported_reporting_currencies(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Reporting currency')
+            ->assertSee('name="base_currency"', false)
+            ->assertSee('value="USD"', false)
+            ->assertSee('value="KES"', false);
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
