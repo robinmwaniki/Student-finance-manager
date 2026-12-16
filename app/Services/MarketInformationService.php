@@ -70,13 +70,13 @@ class MarketInformationService
             $rows = $response->json();
 
             if (! is_array($rows)) {
-                throw new \\RuntimeException('Invalid public holiday response.');
+                throw new \RuntimeException('Invalid public holiday response.');
             }
 
             $holidays = collect($rows)
                 ->filter(fn ($row): bool => is_array($row)
                     && is_string($row['date'] ?? null)
-                    && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $row['date']) === 1
+                    && preg_match('/^\d{4}-\d{2}-\d{2}$/', $row['date']) === 1
                     && (int) substr($row['date'], 0, 4) === $year
                     && checkdate((int) substr($row['date'], 5, 2), (int) substr($row['date'], 8, 2), $year)
                     && is_string($row['name'] ?? null)
@@ -101,7 +101,7 @@ class MarketInformationService
                 ->all();
 
             if ($holidays === []) {
-                throw new \\RuntimeException('No valid Kenya public holiday records were returned.');
+                throw new \RuntimeException('No valid Kenya public holiday records were returned.');
             }
 
             return [
