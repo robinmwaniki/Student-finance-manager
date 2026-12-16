@@ -49,6 +49,50 @@ jobs:
           fi
           echo "AgentRouter API preflight succeeded."
 
+      - name: Verify AgentRouter tool-calling compatibility
+        env:
+          AGENTROUTER_API_KEY: ${{ secrets.AGENTROUTER_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          response_file="$RUNNER_TEMP/agentrouter-tool-response.json"
+          payload='{
+            "model":"claude-sonnet-4-5-20250929",
+            "max_tokens":64,
+            "messages":[{"role":"user","content":"Call the diagnostic_echo tool now with value set to TOOL_CALL_OK. Do not answer in text."}],
+            "tools":[{
+              "name":"diagnostic_echo",
+              "description":"A no-op diagnostic tool. Do not execute anything.",
+              "input_schema":{
+                "type":"object",
+                "properties":{"value":{"type":"string"}},
+                "required":["value"],
+                "additionalProperties":false
+              }
+            }],
+            "tool_choice":{"type":"tool","name":"diagnostic_echo"}
+          }'
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            --request POST "https://agentrouter.org/v1/messages" \
+            --header "x-api-key: $AGENTROUTER_API_KEY" \
+            --header "anthropic-version: 2023-06-01" \
+            --header "content-type: application/json" \
+            --data "$payload")"
+          echo "AgentRouter tool-calling HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "Tool-calling request rejected. Sanitized provider error:"
+            jq -r '"error_type=" + (.error.type // .type // "unknown"), "error_message=" + (.error.message // .message // "No error message returned")' "$response_file"
+            exit 1
+          fi
+          if jq -e '[.content[]? | select(.type == "tool_use" and .name == "diagnostic_echo")] | length > 0' "$response_file" >/dev/null; then
+            echo "AgentRouter supports the required Anthropic tool-use response format."
+          else
+            echo "HTTP 200 received, but no diagnostic tool_use block was returned."
+            echo "response_type=$(jq -r '.type // "unknown"' "$response_file")"
+            echo "stop_reason=$(jq -r '.stop_reason // "unknown"' "$response_file")"
+            exit 1
+          fi
+
       - name: Run AgentRouter-powered maintenance review
         uses: anthropics/claude-code-action@v1
         env:
