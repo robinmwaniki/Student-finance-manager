@@ -382,6 +382,12 @@ class AccountSettingsTest extends TestCase
             'budget_month' => '2026-12',
             'date' => '2026-12-01',
         ]);
+        $saving = $user->savings()->create([
+            'goal' => 'Emergency fund',
+            'amount' => '100.00',
+            'transaction_date' => '2026-12-03',
+            'savings_month' => '2026-12',
+        ]);
         $recurring = $user->recurringTransactions()->create([
             'type' => 'expense',
             'category' => 'Subscriptions',
@@ -398,6 +404,7 @@ class AccountSettingsTest extends TestCase
         $this->assertSame('KES', $income->fresh()->base_currency);
         $this->assertSame('KES', $expense->fresh()->base_currency);
         $this->assertSame('KES', $budget->fresh()->base_currency);
+        $this->assertSame('KES', $saving->fresh()->base_currency);
         $this->assertSame('KES', $recurring->fresh()->base_currency);
     }
 
