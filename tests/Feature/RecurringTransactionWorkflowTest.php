@@ -436,6 +436,91 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('5 0 * * *', $scheduled->expression);
     }
 
+
+    public function test_non_kes_recurring_schedule_requires_complete_snapshot_and_copies_it_to_generated_entries(): void
+    {
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $user = $this->makeUser();
+        $schedule = $user->recurringTransactions()->create([
+            'label' => 'USD subscription',
+            'type' => 'expense',
+            'category' => 'Software',
+            'amount' => '130.00',
+            'frequency' => 'daily',
+            'next_due' => '2026-12-16',
+            'status' => 'active',
+            'active' => true,
+            'base_currency' => 'USD',
+            'reporting_amount' => '1.00',
+            'reporting_exchange_rate' => '0.0076923077',
+            'reporting_exchange_rate_date' => '2026-12-15',
+            'reporting_exchange_rate_updated_at' => '2026-12-15 00:00:00',
+            'reporting_exchange_rate_retrieved_at' => '2026-12-16 09:00:00',
+            'reporting_exchange_rate_source' => 'Test FX provider',
+        ]);
+
+        $processed = app(RecurringTransactionProcessor::class)->process($user->id, $schedule->id);
+
+        $this->assertSame(1, $processed);
+        $expense = $user->expenses()->firstOrFail();
+        $this->assertSame('130.00', $expense->amount);
+        $this->assertSame('KES', $expense->original_currency);
+        $this->assertSame('USD', $expense->base_currency);
+        $this->assertSame('1.00', $expense->reporting_amount);
+        $this->assertSame('0.0076923077', $expense->reporting_exchange_rate);
+        $this->assertSame('Test FX provider', $expense->reporting_exchange_rate_source);
+
+        app(RecurringTransactionProcessor::class)->process($user->id, $schedule->id);
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('recurring_log', 1);
+    }
+
+    public function test_non_kes_recurring_schedule_cannot_be_saved_without_rate_provenance(): void
+    {
+        $user = $this->makeUser();
+
+        $this->expectException(\\DomainException::class);
+        $user->recurringTransactions()->create([
+            'type' => 'expense',
+            'category' => 'Software',
+            'amount' => '130.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-12-20',
+            'base_currency' => 'USD',
+            'reporting_amount' => '1.00',
+            'reporting_exchange_rate' => '0.0076923077',
+        ]);
+    }
+
+    public function test_projection_uses_reporting_amount_and_keeps_currency_partitioned(): void
+    {
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+        $user->recurringTransactions()->create([
+            'label' => 'USD recurring expense',
+            'type' => 'expense',
+            'category' => 'Software',
+            'amount' => '130.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-12-20',
+            'base_currency' => 'USD',
+            'reporting_amount' => '1.00',
+            'reporting_exchange_rate' => '0.0076923077',
+            'reporting_exchange_rate_date' => '2026-12-15',
+            'reporting_exchange_rate_updated_at' => '2026-12-15 00:00:00',
+            'reporting_exchange_rate_retrieved_at' => '2026-12-16 09:00:00',
+            'reporting_exchange_rate_source' => 'Test FX provider',
+        ]);
+
+        $projection = app(\\App\\Services\\RecurringCashFlowProjectionService::class)
+            ->forMonth($user, Carbon\\CarbonImmutable::parse('2026-12-01'));
+
+        $this->assertSame('USD', $projection['currency']);
+        $this->assertSame('1.00', $projection['expenses']);
+        $this->assertSame('1.00', $projection['items'][0]['amount_each']);
+    }
+
     private function makeUser(string $email = 'recurring@example.test'): User
     {
         static $counter = 0;
