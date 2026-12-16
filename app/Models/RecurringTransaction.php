@@ -39,6 +39,7 @@ class RecurringTransaction extends Model
                 $schedule->reporting_exchange_rate_updated_at = null;
                 $schedule->reporting_exchange_rate_retrieved_at = null;
                 $schedule->reporting_exchange_rate_source = 'Same currency';
+
                 return;
             }
 
