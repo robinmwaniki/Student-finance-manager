@@ -89,7 +89,9 @@ class MarketInformationTest extends TestCase
         ]);
 
         $result = app(MarketInformationService::class)->holidays(2026);
+        $cached = app(MarketInformationService::class)->holidays(2026);
 
+        $this->assertSame($result, $cached);
         $this->assertTrue($result['available']);
         $this->assertCount(3, $result['holidays']);
         $this->assertSame('Regional Test Day', $result['holidays'][0]['name']);
@@ -142,7 +144,9 @@ class MarketInformationTest extends TestCase
         ]);
 
         $result = app(MarketInformationService::class)->crypto();
+        $cached = app(MarketInformationService::class)->crypto();
 
+        $this->assertSame($result, $cached);
         $this->assertCount(2, $result['quotes']);
         $this->assertSame('Bitcoin', $result['quotes'][0]['name']);
         $this->assertSame(8450000.0, $result['quotes'][0]['kes']);
