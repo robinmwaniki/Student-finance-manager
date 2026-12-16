@@ -95,7 +95,7 @@ class SkylineWeatherTest extends TestCase
             '*geocoding-api.open-meteo.com*' => Http::response(['results' => [['name' => 'Broken']]]),
         ]);
 
-        $this->assertNull(app(\\App\\Services\\SkylineWeatherService::class)->geocode('Malformed place'));
+        $this->assertNull(app(\App\Services\SkylineWeatherService::class)->geocode('Malformed place'));
         Http::assertSentCount(1);
     }
 
