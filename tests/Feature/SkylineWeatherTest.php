@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\SkylineWeatherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -85,9 +86,7 @@ class SkylineWeatherTest extends TestCase
         $this->assertSame($first, $second);
         $this->assertSame('Nairobi, Kenya', $first['label']);
         Http::assertSentCount(1);
-
     }
-
 
     public function test_skyline_geocoding_rejects_malformed_provider_results(): void
     {
