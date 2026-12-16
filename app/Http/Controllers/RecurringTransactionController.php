@@ -51,7 +51,7 @@ class RecurringTransactionController extends Controller
                     (string) $data['amount'],
                     'KES',
                     strtoupper((string) ($request->user()->base_currency ?: 'KES')),
-                    $data['next_due'],
+                    now(config('app.timezone'))->toDateString(),
                     $request->boolean('accept_stale_rate'),
                 ),
             ];
