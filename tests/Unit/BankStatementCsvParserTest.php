@@ -1,16 +1,16 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Services\\BankStatementCsvParser;
-use Illuminate\\Validation\\ValidationException;
-use PHPUnit\\Framework\\TestCase;
+use App\Services\BankStatementCsvParser;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\TestCase;
 
 class BankStatementCsvParserTest extends TestCase
 {
     public function test_statement_amounts_are_normalised_without_binary_floating_point(): void
     {
-        $rows = $this->parse(implode("\\n", [
+        $rows = $this->parse(implode("\n", [
             'Value Date,Narration,Transaction Type,Transaction Amount',
             '15-12-2026,Salary,CR,"25,000.10"',
             '14-12-2026,Shop purchase,DR,(0.30)',
@@ -28,7 +28,7 @@ class BankStatementCsvParserTest extends TestCase
     {
         $this->expectException(ValidationException::class);
 
-        $this->parse(implode("\\n", [
+        $this->parse(implode("\n", [
             'date,description,amount',
             '2026-12-15,Invalid precision,10.123',
         ]));
@@ -38,7 +38,7 @@ class BankStatementCsvParserTest extends TestCase
     {
         $this->expectException(ValidationException::class);
 
-        $this->parse(implode("\\n", [
+        $this->parse(implode("\n", [
             'date,description,amount',
             '2026-12-15,Too large,1000000000000.00',
         ]));
