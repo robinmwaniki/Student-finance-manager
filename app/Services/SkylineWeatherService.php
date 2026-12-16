@@ -1,16 +1,16 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use Illuminate\\Support\\Facades\\Cache;
-use Illuminate\\Support\\Facades\\Http;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Throwable;
 
 class SkylineWeatherService
 {
     public function geocode(string $query): ?array
     {
-        $query = trim(preg_replace('/\\s+/u', ' ', $query) ?? $query);
+        $query = trim(preg_replace('/\s+/u', ' ', $query) ?? $query);
         if ($query === '' || mb_strlen($query) > 120) {
             return null;
         }
@@ -61,7 +61,7 @@ class SkylineWeatherService
             if (! is_array($current) || ! is_numeric($current['temperature_2m'] ?? null)
                 || ! is_array($hourly) || ! is_array($hourly['time'] ?? null)
                 || ! is_array($daily) || ! is_array($daily['time'] ?? null)) {
-                throw new \\RuntimeException('The weather provider returned incomplete forecast data.');
+                throw new \RuntimeException('The weather provider returned incomplete forecast data.');
             }
 
             $hours = [];
@@ -115,7 +115,7 @@ class SkylineWeatherService
             $response->throw();
             $hourly = $response->json('hourly');
             if (! is_array($hourly) || ! is_array($hourly['time'] ?? null) || $hourly['time'] === []) {
-                throw new \\RuntimeException('The air-quality provider returned incomplete data.');
+                throw new \RuntimeException('The air-quality provider returned incomplete data.');
             }
             $index = 0;
             $now = time();
