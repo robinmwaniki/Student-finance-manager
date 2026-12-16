@@ -65,7 +65,7 @@ class MarketInformationService
 
         return $this->cached('kenya-holidays-'.$year, 10080, 43200, function () use ($year): array {
             $response = Http::acceptJson()->timeout(6)->connectTimeout(3)
-                ->get('https://date.nager.at/api/v3/PublicHolidays/'.$year.'/KE');
+                ->get('https://nagerholidays.com/api/v4/Holidays/KE/'.$year);
             $response->throw();
             $rows = $response->json();
 
@@ -73,24 +73,44 @@ class MarketInformationService
                 throw new \RuntimeException('Invalid public holiday response.');
             }
 
-            $holidays = collect($rows)->filter(fn ($row): bool => is_array($row)
-                && isset($row['date'])
-                && (isset($row['localName']) || isset($row['name'])))
+            $holidays = collect($rows)
+                ->filter(fn ($row): bool => is_array($row)
+                    && is_string($row['date'] ?? null)
+                    && preg_match('/^\d{4}-\d{2}-\d{2}$/', $row['date']) === 1
+                    && (int) substr($row['date'], 0, 4) === $year
+                    && checkdate((int) substr($row['date'], 5, 2), (int) substr($row['date'], 8, 2), $year)
+                    && ($row['countryCode'] ?? null) === 'KE'
+                    && is_string($row['name'] ?? null)
+                    && trim($row['name']) !== ''
+                    && is_bool($row['nationalHoliday'] ?? null))
                 ->map(fn ($row): array => [
-                    'date' => (string) $row['date'],
-                    'name' => $this->safeText((string) ($row['localName'] ?? $row['name']), 120),
-                    'english_name' => $this->safeText((string) ($row['name'] ?? ''), 120),
-                    'types' => array_values(array_filter($row['types'] ?? [], 'is_string')),
+                    'date' => $row['date'],
+                    'name' => $this->safeText($row['name'], 120),
+                    'english_name' => $this->safeText($row['name'], 120),
+                    'national_holiday' => $row['nationalHoliday'],
+                    'subdivision_codes' => array_values(array_filter(
+                        is_array($row['subdivisionCodes'] ?? null) ? $row['subdivisionCodes'] : [],
+                        fn ($code): bool => is_string($code) && $code !== '',
+                    )),
+                    'types' => array_values(array_filter(
+                        is_array($row['holidayTypes'] ?? null) ? $row['holidayTypes'] : [],
+                        'is_string',
+                    )),
                 ])
                 ->sortBy('date')
                 ->values()
                 ->all();
 
+            if ($holidays === []) {
+                throw new \RuntimeException('No valid Kenya public holiday records were returned.');
+            }
+
             return [
                 'available' => true,
                 'year' => $year,
                 'holidays' => $holidays,
-                'source' => 'Nager.Date public holiday API',
+                'source' => 'Nager.Date v4 public holiday API',
+                'source_url' => 'https://nagerholidays.com/',
                 'fetched_at' => now('UTC')->toIso8601String(),
             ];
         });
@@ -130,7 +150,15 @@ class MarketInformationService
                 throw new \RuntimeException('No usable crypto quotes returned.');
             }
 
-            return ['available' => true, 'quotes' => $quotes, 'source' => 'CoinGecko', 'fetched_at' => now('UTC')->toIso8601String(), 'delay_note' => 'Indicative provider quotes; prices can change quickly.'];
+            return [
+                'available' => true,
+                'quotes' => $quotes,
+                'source' => 'CoinGecko',
+                'source_url' => 'https://www.coingecko.com/en/api',
+                'attribution' => 'Powered by CoinGecko',
+                'fetched_at' => now('UTC')->toIso8601String(),
+                'delay_note' => 'Indicative provider quotes; prices can change quickly.',
+            ];
         });
     }
 

@@ -25,7 +25,9 @@ class MarketInformationTest extends TestCase
             ->assertOk()
             ->assertSee('Use my location')
             ->assertSee('Your precise location is not requested on page load')
-            ->assertSee('navigator.geolocation.getCurrentPosition');
+            ->assertSee('navigator.geolocation.getCurrentPosition')
+            ->assertSee('Nager.Date')
+            ->assertSee('Powered by CoinGecko');
 
         Http::assertNothingSent();
     }
@@ -73,21 +75,63 @@ class MarketInformationTest extends TestCase
         $this->assertSame(4.5, $result['latest']['inflation']);
     }
 
-    public function test_holiday_provider_response_is_normalized_and_cached(): void
+    public function test_holiday_provider_v4_response_is_normalized_and_cached(): void
     {
         Http::fake([
-            'date.nager.at/*' => Http::response([
-                ['date' => '2026-06-01', 'localName' => 'Madaraka Day', 'name' => 'Madaraka Day', 'types' => ['Public']],
-                ['date' => '2026-10-20', 'localName' => 'Mashujaa Day', 'name' => 'Mashujaa Day', 'types' => ['Public']],
+            'nagerholidays.com/api/v4/Holidays/KE/2026' => Http::response([
+                ['date' => '2026-06-01', 'name' => 'Madaraka Day', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
+                ['date' => '2026-10-20', 'name' => 'Mashujaa Day', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
+                ['date' => '2026-04-01', 'name' => 'Regional Test Day', 'countryCode' => 'KE', 'nationalHoliday' => false, 'subdivisionCodes' => ['KE-30'], 'holidayTypes' => ['Public', 'Bank']],
+                ['date' => '2026-02-30', 'name' => 'Invalid Date', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
+                ['date' => '2027-01-01', 'name' => 'Wrong Year', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
+                ['date' => '2026-12-25', 'name' => 'Wrong Country', 'countryCode' => 'US', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
             ], 200),
         ]);
 
         $result = app(MarketInformationService::class)->holidays(2026);
+        $cached = app(MarketInformationService::class)->holidays(2026);
+
+        $this->assertSame($result, $cached);
+        $this->assertTrue($result['available']);
+        $this->assertCount(3, $result['holidays']);
+        $this->assertSame('Regional Test Day', $result['holidays'][0]['name']);
+        $this->assertFalse($result['holidays'][0]['national_holiday']);
+        $this->assertSame(['KE-30'], $result['holidays'][0]['subdivision_codes']);
+        $this->assertSame(['Public', 'Bank'], $result['holidays'][0]['types']);
+        $this->assertSame('Madaraka Day', $result['holidays'][1]['name']);
+        $this->assertTrue($result['holidays'][1]['national_holiday']);
+        $this->assertSame('Nager.Date v4 public holiday API', $result['source']);
+        $this->assertSame('https://nagerholidays.com/', $result['source_url']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_holiday_provider_rejects_empty_or_malformed_payloads(): void
+    {
+        Http::fake([
+            'nagerholidays.com/api/v4/Holidays/KE/2026' => Http::response([], 200),
+        ]);
+
+        $result = app(MarketInformationService::class)->holidays(2026);
+
+        $this->assertFalse($result['available']);
+        $this->assertFalse($result['stale']);
+    }
+
+    public function test_holidays_use_stale_cache_when_the_v4_provider_is_unavailable(): void
+    {
+        Cache::put('market:stale:kenya-holidays-2026', [
+            'available' => true,
+            'year' => 2026,
+            'holidays' => [['date' => '2026-06-01', 'name' => 'Madaraka Day']],
+            'source' => 'Nager.Date v4 public holiday API',
+        ], now()->addDays(30));
+        Http::fake(['nagerholidays.com/*' => Http::response([], 503)]);
+
+        $result = app(MarketInformationService::class)->holidays(2026);
 
         $this->assertTrue($result['available']);
-        $this->assertCount(2, $result['holidays']);
+        $this->assertTrue($result['stale']);
         $this->assertSame('Madaraka Day', $result['holidays'][0]['name']);
-        $this->assertSame('Nager.Date public holiday API', $result['source']);
     }
 
     public function test_crypto_provider_data_is_normalized_with_currency_and_timestamp(): void
@@ -100,12 +144,34 @@ class MarketInformationTest extends TestCase
         ]);
 
         $result = app(MarketInformationService::class)->crypto();
+        $cached = app(MarketInformationService::class)->crypto();
 
+        $this->assertSame($result, $cached);
         $this->assertCount(2, $result['quotes']);
         $this->assertSame('Bitcoin', $result['quotes'][0]['name']);
         $this->assertSame(8450000.0, $result['quotes'][0]['kes']);
         $this->assertNotNull($result['quotes'][0]['updated_at']);
         $this->assertSame('CoinGecko', $result['source']);
+        $this->assertSame('Powered by CoinGecko', $result['attribution']);
+        $this->assertSame('https://www.coingecko.com/en/api', $result['source_url']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_crypto_prices_use_stale_cache_when_the_public_provider_is_unavailable(): void
+    {
+        Cache::put('market:stale:crypto-prices', [
+            'available' => true,
+            'quotes' => [['name' => 'Bitcoin', 'usd' => 65000.0, 'kes' => 8450000.0]],
+            'source' => 'CoinGecko',
+            'attribution' => 'Powered by CoinGecko',
+        ], now()->addDay());
+        Http::fake(['api.coingecko.com/*' => Http::response([], 503)]);
+
+        $result = app(MarketInformationService::class)->crypto();
+
+        $this->assertTrue($result['available']);
+        $this->assertTrue($result['stale']);
+        $this->assertSame('Bitcoin', $result['quotes'][0]['name']);
     }
 
     public function test_optional_stock_and_commodity_provider_responses_are_normalized(): void
