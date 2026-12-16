@@ -12,15 +12,16 @@ class RecurringCashFlowProjectionService
     private const MAX_SCHEDULES = 500;
 
     /**
-     * Project active schedules into one calendar month without processing or changing them.
+     * Project active schedules by their own reporting currency. Different currencies
+     * are returned as separate partitions and are never added together.
      *
-     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array{label:string,type:string,frequency:string,occurrences:int,first_due:string,last_due:string,amount_each:string,total:string}>,truncated:bool,note:string,currency:string}
+     * @return array{available:bool,month:string,currency:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,currency_partitions:array<int,array<string,mixed>>,truncated:bool,note:string}
      */
     public function forMonth(User $user, CarbonImmutable $targetMonthStart, ?CarbonImmutable $today = null): array
     {
         $timezone = config('app.timezone');
         $today = ($today ?? CarbonImmutable::now($timezone))->startOfDay();
-        $currency = strtoupper((string) ($user->base_currency ?: 'KES'));
+        $preferredCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
         $targetMonthStart = $targetMonthStart->startOfMonth();
         $targetMonthEnd = $targetMonthStart->endOfMonth();
         $projectionStart = $targetMonthStart->isSameMonth($today) && $today->greaterThan($targetMonthStart)
@@ -31,13 +32,12 @@ class RecurringCashFlowProjectionService
             return $this->unavailable(
                 $targetMonthStart,
                 'The forecast month is in the past. Recurring projections are shown only for the current or a future month.',
-                $currency,
+                $preferredCurrency,
             );
         }
 
         $schedules = RecurringTransaction::query()
             ->where('user_id', $user->id)
-            ->where('base_currency', $currency)
             ->where('active', true)
             ->where('status', 'active')
             ->whereIn('type', ['income', 'expense'])
@@ -50,10 +50,7 @@ class RecurringCashFlowProjectionService
 
         $truncated = $schedules->count() > self::MAX_SCHEDULES;
         $schedules = $schedules->take(self::MAX_SCHEDULES);
-        $projectedIncomeCents = 0;
-        $projectedExpenseCents = 0;
-        $occurrenceCount = 0;
-        $items = [];
+        $partitions = [];
 
         foreach ($schedules as $schedule) {
             $due = CarbonImmutable::parse($schedule->next_due->toDateString(), $timezone)->startOfDay();
@@ -62,16 +59,26 @@ class RecurringCashFlowProjectionService
                 continue;
             }
 
-            $amountCents = Money::toMinorUnits((string) $schedule->amount);
+            $currency = strtoupper((string) ($schedule->base_currency ?: 'KES'));
+            $partitions[$currency] ??= [
+                'income_cents' => 0,
+                'expense_cents' => 0,
+                'schedule_count' => 0,
+                'occurrence_count' => 0,
+                'items' => [],
+            ];
+
+            $amountCents = Money::toMinorUnits((string) ($schedule->reporting_amount ?? $schedule->amount));
             $scheduleTotalCents = $amountCents * count($dates);
             if ($schedule->type === 'income') {
-                $projectedIncomeCents += $scheduleTotalCents;
+                $partitions[$currency]['income_cents'] += $scheduleTotalCents;
             } else {
-                $projectedExpenseCents += $scheduleTotalCents;
+                $partitions[$currency]['expense_cents'] += $scheduleTotalCents;
             }
 
-            $occurrenceCount += count($dates);
-            $items[] = [
+            $partitions[$currency]['schedule_count']++;
+            $partitions[$currency]['occurrence_count'] += count($dates);
+            $partitions[$currency]['items'][] = [
                 'label' => trim((string) ($schedule->label ?: $schedule->category ?: 'Recurring '.$schedule->type)),
                 'type' => (string) $schedule->type,
                 'frequency' => (string) $schedule->frequency,
@@ -80,29 +87,56 @@ class RecurringCashFlowProjectionService
                 'last_due' => $dates[array_key_last($dates)]->toDateString(),
                 'amount_each' => Money::fromMinorUnits($amountCents),
                 'total' => Money::fromMinorUnits($scheduleTotalCents),
+                'currency' => $currency,
             ];
         }
 
-        usort($items, fn (array $left, array $right): int => $left['first_due'] <=> $right['first_due']);
+        ksort($partitions);
+        $currencyPartitions = [];
+        foreach ($partitions as $currency => $partition) {
+            usort($partition['items'], fn (array $left, array $right): int => $left['first_due'] <=> $right['first_due']);
+            $currencyPartitions[] = [
+                'currency' => $currency,
+                'income' => Money::fromMinorUnits($partition['income_cents']),
+                'expenses' => Money::fromMinorUnits($partition['expense_cents']),
+                'net' => Money::fromMinorUnits($partition['income_cents'] - $partition['expense_cents']),
+                'net_is_non_negative' => $partition['income_cents'] >= $partition['expense_cents'],
+                'schedule_count' => $partition['schedule_count'],
+                'occurrence_count' => $partition['occurrence_count'],
+                'items' => array_slice($partition['items'], 0, 6),
+            ];
+        }
 
-        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Only occurrences on or after '.$projectionStart->format('j M Y').' are included; earlier overdue occurrences are excluded. The list shows at most six schedule summaries. Projected amounts are not confirmed cash movement.';
+        $selected = $partitions[$preferredCurrency] ?? [
+            'income_cents' => 0,
+            'expense_cents' => 0,
+            'schedule_count' => 0,
+            'occurrence_count' => 0,
+            'items' => [],
+        ];
+        $note = 'Projection uses active recurring schedules only. It does not create or process transactions. Only occurrences on or after '.$projectionStart->format('j M Y').' are included; earlier overdue occurrences are excluded. Each currency is calculated separately; unlike currencies are never combined. Projected amounts are not confirmed cash movement.';
+        if (count($currencyPartitions) > 1) {
+            $note .= ' Multiple reporting currencies are present and are shown in separate partitions.';
+        }
         if ($truncated) {
             $note .= ' More than '.self::MAX_SCHEDULES.' schedules exist; totals include only the first '.self::MAX_SCHEDULES.' schedules and are partial.';
-        } elseif ($items === []) {
+        } elseif ($currencyPartitions === []) {
             $note .= ' No active recurring schedule has an upcoming occurrence in this month.';
         }
 
         return [
             'available' => true,
-            'currency' => $currency,
+            'currency' => $preferredCurrency,
             'month' => $targetMonthStart->format('F Y'),
-            'income' => Money::fromMinorUnits($projectedIncomeCents),
-            'expenses' => Money::fromMinorUnits($projectedExpenseCents),
-            'net' => Money::fromMinorUnits($projectedIncomeCents - $projectedExpenseCents),
-            'net_is_non_negative' => $projectedIncomeCents >= $projectedExpenseCents,
-            'schedule_count' => $schedules->count(),
-            'occurrence_count' => $occurrenceCount,
-            'items' => array_slice($items, 0, 6),
+            // Backward-compatible top-level values represent only the user's current preference.
+            'income' => Money::fromMinorUnits($selected['income_cents']),
+            'expenses' => Money::fromMinorUnits($selected['expense_cents']),
+            'net' => Money::fromMinorUnits($selected['income_cents'] - $selected['expense_cents']),
+            'net_is_non_negative' => $selected['income_cents'] >= $selected['expense_cents'],
+            'schedule_count' => $selected['schedule_count'],
+            'occurrence_count' => $selected['occurrence_count'],
+            'items' => array_slice($selected['items'], 0, 6),
+            'currency_partitions' => $currencyPartitions,
             'truncated' => $truncated,
             'note' => $note,
         ];
@@ -128,7 +162,6 @@ class RecurringCashFlowProjectionService
             }
 
             $dayOfMonth = max(1, (int) ($schedule->day_of_month ?: $nextDue->day));
-
             $occurrence = $monthStart->day(min($dayOfMonth, $monthStart->daysInMonth));
 
             return $occurrence->greaterThanOrEqualTo($projectionStart) ? [$occurrence] : [];
@@ -160,7 +193,7 @@ class RecurringCashFlowProjectionService
     }
 
     /**
-     * @return array{available:bool,month:string,income:string,expenses:string,net:string,net_is_non_negative:bool,schedule_count:int,occurrence_count:int,items:array<int,array<string,mixed>>,truncated:bool,note:string}
+     * @return array<string, mixed>
      */
     private function unavailable(CarbonImmutable $month, string $note, string $currency): array
     {
@@ -175,6 +208,7 @@ class RecurringCashFlowProjectionService
             'schedule_count' => 0,
             'occurrence_count' => 0,
             'items' => [],
+            'currency_partitions' => [],
             'truncated' => false,
             'note' => $note,
         ];

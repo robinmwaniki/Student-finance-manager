@@ -118,28 +118,33 @@
         @if(!$recurringProjection['available'])
             <p class="muted" style="font-size:12px;line-height:1.6">{{ $recurringProjection['note'] }}</p>
         @else
-            <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-                <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">{{ $reportingCurrency }} {{ $recurringProjection['income'] }}</div></div>
-                <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">{{ $reportingCurrency }} {{ $recurringProjection['expenses'] }}</div></div>
-                <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $recurringProjection['net_is_non_negative'] ? '#16835b' : '#c24141' }}">{{ $reportingCurrency }} {{ $recurringProjection['net'] }}</div></div>
-                <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $recurringProjection['occurrence_count'] }}</div></div>
-            </div>
-            <p class="muted" style="font-size:10px;margin:8px 0 0">{{ $recurringProjection['schedule_count'] }} active schedule(s) evaluated · {{ $recurringProjection['occurrence_count'] }} projected occurrence(s)</p>
-            @if($recurringProjection['items'] !== [])
-                <div style="margin-top:12px">
-                    @foreach($recurringProjection['items'] as $item)
-                        <div style="padding:9px 0;border-top:1px solid #edf0f5">
-                            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                                <strong style="font-size:12px">{{ $item['label'] }}</strong>
-                                <span style="font-size:11px;font-weight:700">{{ $reportingCurrency }} {{ $item['total'] }}</span>
-                            </div>
-                            <div class="muted" style="font-size:10px;margin-top:4px">{{ ucfirst($item['type']) }} · {{ ucfirst($item['frequency']) }} · {{ $item['occurrences'] }} occurrence(s) · {{ $item['first_due'] }} to {{ $item['last_due'] }}</div>
+            @forelse($recurringProjection['currency_partitions'] as $partition)
+                <div style="padding:12px 0;border-top:1px solid #edf0f5">
+                    <h3 style="font-size:13px;margin:0 0 10px">{{ $partition['currency'] }} projection</h3>
+                    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+                        <div><div class="stat-label">Scheduled income</div><div class="stat-value" style="font-size:18px">{{ $partition['currency'] }} {{ $partition['income'] }}</div></div>
+                        <div><div class="stat-label">Scheduled expenses</div><div class="stat-value" style="font-size:18px">{{ $partition['currency'] }} {{ $partition['expenses'] }}</div></div>
+                        <div><div class="stat-label">Recurring net</div><div class="stat-value" style="font-size:18px;color:{{ $partition['net_is_non_negative'] ? '#16835b' : '#c24141' }}">{{ $partition['currency'] }} {{ $partition['net'] }}</div></div>
+                        <div><div class="stat-label">Occurrences</div><div class="stat-value" style="font-size:18px">{{ $partition['occurrence_count'] }}</div></div>
+                    </div>
+                    <p class="muted" style="font-size:10px;margin:8px 0 0">{{ $partition['schedule_count'] }} active schedule(s) evaluated · {{ $partition['occurrence_count'] }} projected occurrence(s)</p>
+                    @if($partition['items'] !== [])
+                        <div style="margin-top:12px">
+                            @foreach($partition['items'] as $item)
+                                <div style="padding:9px 0;border-top:1px solid #edf0f5">
+                                    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                                        <strong style="font-size:12px">{{ $item['label'] }}</strong>
+                                        <span style="font-size:11px;font-weight:700">{{ $partition['currency'] }} {{ $item['total'] }}</span>
+                                    </div>
+                                    <div class="muted" style="font-size:10px;margin-top:4px">{{ ucfirst($item['type']) }} · {{ ucfirst($item['frequency']) }} · {{ $item['occurrences'] }} occurrence(s) · {{ $item['first_due'] }} to {{ $item['last_due'] }}</div>
+                                </div>
+                            @endforeach
                         </div>
-                    @endforeach
+                    @endif
                 </div>
-            @else
+            @empty
                 <p class="muted" style="font-size:11px;margin:12px 0 0">No active recurring schedule has an occurrence in this month.</p>
-            @endif
+            @endforelse
             @if($recurringProjection['truncated'])
                 <p style="font-size:11px;color:#b7791f;margin:10px 0 0">Partial totals: more than 500 active schedules exist.</p>
             @endif
