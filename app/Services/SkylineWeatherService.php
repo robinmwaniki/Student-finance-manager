@@ -155,6 +155,7 @@ class SkylineWeatherService
     private function numberAt(array $data, string $key, int $index): ?float
     {
         $value = $data[$key][$index] ?? null;
+
         return is_numeric($value) ? (float) $value : null;
     }
 
