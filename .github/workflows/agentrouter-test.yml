@@ -1,0 +1,35 @@
+name: AgentRouter Connection Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Send one test prompt through Claude Code
+        uses: anthropics/claude-code-action@v1
+        env:
+          ANTHROPIC_BASE_URL: https://agentrouter.org
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.AGENTROUTER_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.AGENTROUTER_MODEL || 'claude-sonnet-4-5-20250929' }}
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: ${{ vars.AGENTROUTER_MODEL || 'claude-sonnet-4-5-20250929' }}
+        with:
+          anthropic_api_key: ${{ secrets.AGENTROUTER_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: "Reply with OK."
+          claude_args: --max-turns 1
+
+      - name: Show why it failed
+        if: failure()
+        shell: bash
+        run: |
+          jq -r '.[] | select(.type == "result") | .result // .errors // "No error text recorded"' \
+            "$RUNNER_TEMP/claude-execution-output.json"
