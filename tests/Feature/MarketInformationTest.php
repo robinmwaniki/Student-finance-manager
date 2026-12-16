@@ -84,6 +84,7 @@ class MarketInformationTest extends TestCase
                 ['date' => '2026-04-01', 'name' => 'Regional Test Day', 'countryCode' => 'KE', 'nationalHoliday' => false, 'subdivisionCodes' => ['KE-30'], 'holidayTypes' => ['Public', 'Bank']],
                 ['date' => '2026-02-30', 'name' => 'Invalid Date', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
                 ['date' => '2027-01-01', 'name' => 'Wrong Year', 'countryCode' => 'KE', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
+                ['date' => '2026-12-25', 'name' => 'Wrong Country', 'countryCode' => 'US', 'nationalHoliday' => true, 'subdivisionCodes' => null, 'holidayTypes' => ['Public']],
             ], 200),
         ]);
 
