@@ -16,10 +16,10 @@ class SkylineWeatherTest extends TestCase
     public function test_dashboard_weather_uses_skyline_geocoding_forecast_and_air_quality_without_api_keys(): void
     {
         Http::fake([
-            'geocoding-api.open-meteo.com/*' => Http::response([
+            'geocoding-api.open-meteo.com/v1/search*' => Http::response([
                 'results' => [['name' => 'Nairobi', 'admin1' => 'Nairobi County', 'country' => 'Kenya', 'latitude' => -1.2864, 'longitude' => 36.8172]],
             ]),
-            'api.open-meteo.com/*' => Http::response([
+            'api.open-meteo.com/v1/forecast*' => Http::response([
                 'timezone' => 'Africa/Nairobi',
                 'current' => ['temperature_2m' => 24.5, 'apparent_temperature' => 25.0, 'relative_humidity_2m' => 55, 'weather_code' => 1],
                 'hourly' => [
@@ -41,7 +41,7 @@ class SkylineWeatherTest extends TestCase
                     'sunset' => ['2026-12-16T18:35', '2026-12-17T18:35'],
                 ],
             ]),
-            '*air-quality-api.open-meteo.com*' => Http::response([
+            'air-quality-api.open-meteo.com/v1/air-quality*' => Http::response([
                 'hourly' => [
                     'time' => [now()->format('Y-m-d\TH:00')],
                     'us_aqi' => [42],
