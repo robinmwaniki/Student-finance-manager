@@ -521,6 +521,69 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('1.00', $projection['items'][0]['amount_each']);
     }
 
+
+    public function test_creating_recurring_schedule_requires_explicit_stale_rate_acceptance(): void
+    {
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+
+        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+            $mock->shouldReceive('snapshot')
+                ->once()
+                ->with('130.00', 'KES', 'USD', '2026-12-20', false)
+                ->andThrow(new \\DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
+        });
+
+        $this->actingAs($user)->post(route('recurring.store'), [
+            'type' => 'expense',
+            'category' => 'Software',
+            'amount' => '130.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-12-20',
+        ])->assertSessionHasErrors('currency');
+
+        $this->assertDatabaseCount('recurring_transactions', 0);
+    }
+
+    public function test_creating_recurring_schedule_persists_accepted_reporting_snapshot(): void
+    {
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+
+        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+            $mock->shouldReceive('snapshot')
+                ->once()
+                ->with('130.00', 'KES', 'USD', '2026-12-20', true)
+                ->andReturn([
+                    'base_currency' => 'USD',
+                    'reporting_amount' => '1.00',
+                    'reporting_exchange_rate' => '0.0076923077',
+                    'reporting_exchange_rate_date' => '2026-12-15',
+                    'reporting_exchange_rate_updated_at' => '2026-12-15 00:00:00',
+                    'reporting_exchange_rate_retrieved_at' => '2026-12-16 09:00:00',
+                    'reporting_exchange_rate_source' => 'Test FX provider',
+                ]);
+        });
+
+        $this->actingAs($user)->post(route('recurring.store'), [
+            'type' => 'expense',
+            'category' => 'Software',
+            'amount' => '130.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-12-20',
+            'accept_stale_rate' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('recurring_transactions', [
+            'user_id' => $user->id,
+            'amount' => '130.00',
+            'base_currency' => 'USD',
+            'reporting_amount' => '1.00',
+            'reporting_exchange_rate' => '0.0076923077',
+            'reporting_exchange_rate_source' => 'Test FX provider',
+        ]);
+    }
+
     private function makeUser(string $email = 'recurring@example.test'): User
     {
         static $counter = 0;
