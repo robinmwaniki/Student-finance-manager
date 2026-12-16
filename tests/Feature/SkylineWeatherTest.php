@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\SkylineWeatherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -79,7 +78,7 @@ class SkylineWeatherTest extends TestCase
             ]]),
         ]);
 
-        $service = app(\App\Services\SkylineWeatherService::class);
+        $service = app(SkylineWeatherService::class);
         $first = $service->geocode('  Nairobi  ');
         $second = $service->geocode('nairobi');
 
@@ -94,7 +93,7 @@ class SkylineWeatherTest extends TestCase
             '*geocoding-api.open-meteo.com*' => Http::response(['results' => [['name' => 'Broken']]]),
         ]);
 
-        $this->assertNull(app(\App\Services\SkylineWeatherService::class)->geocode('Malformed place'));
+        $this->assertNull(app(SkylineWeatherService::class)->geocode('Malformed place'));
         Http::assertSentCount(1);
     }
 
@@ -102,7 +101,7 @@ class SkylineWeatherTest extends TestCase
     {
         Http::fake(['api.open-meteo.com/*' => Http::response([], 503)]);
 
-        $result = app(\App\Services\SkylineWeatherService::class)->forecast(-1.28, 36.81);
+        $result = app(SkylineWeatherService::class)->forecast(-1.28, 36.81);
 
         $this->assertFalse($result['available']);
         $this->assertStringContainsString('temporarily unavailable', $result['message']);
