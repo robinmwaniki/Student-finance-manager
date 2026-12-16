@@ -23,6 +23,7 @@ class RecurringTransaction extends Model
             $schedule->base_currency = strtoupper((string) ($schedule->base_currency ?: 'KES'));
 
             $amount = (string) ($schedule->amount ?? '');
+
             if (preg_match('/^(?=.*[1-9])\\d+(?:\\.\\d{1,2})?$/D', $amount) !== 1) {
                 throw new DomainException('A recurring wallet amount must be positive and have at most two decimal places.');
             }
