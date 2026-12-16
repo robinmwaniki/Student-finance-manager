@@ -598,6 +598,67 @@ class RecurringTransactionWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_editing_schedule_after_preference_change_preserves_posted_rows_and_snapshots_future_rows(): void
+    {
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $user = $this->makeUser();
+        $schedule = $user->recurringTransactions()->create([
+            'label' => 'Daily subscription',
+            'type' => 'income',
+            'amount' => '100.00',
+            'frequency' => 'daily',
+            'next_due' => '2026-12-16',
+            'status' => 'active',
+            'active' => true,
+        ]);
+
+        app(RecurringTransactionProcessor::class)->process($user->id, $schedule->id);
+        $posted = $user->income()->firstOrFail();
+        $this->assertSame('KES', $posted->base_currency);
+        $this->assertSame('100.00', $posted->amount);
+
+        $user->forceFill(['base_currency' => 'USD'])->save();
+        $this->mock(\\App\\Services\\ReportingCurrencySnapshotService::class, function ($mock): void {
+            $mock->shouldReceive('snapshot')
+                ->once()
+                ->with('200.00', 'KES', 'USD', '2026-12-16', false)
+                ->andReturn([
+                    'base_currency' => 'USD',
+                    'reporting_amount' => '1.54',
+                    'reporting_exchange_rate' => '0.0077000000',
+                    'reporting_exchange_rate_date' => '2026-12-16',
+                    'reporting_exchange_rate_updated_at' => '2026-12-16 00:00:00',
+                    'reporting_exchange_rate_retrieved_at' => '2026-12-16 10:00:00',
+                    'reporting_exchange_rate_source' => 'Test FX provider',
+                ]);
+        });
+
+        $this->actingAs($user)->put(route('recurring.update', $schedule), [
+            'label' => 'Daily subscription',
+            'type' => 'income',
+            'amount' => '200.00',
+            'frequency' => 'daily',
+            'next_due' => '2026-12-17',
+        ])->assertRedirect();
+
+        $this->assertSame('KES', $posted->fresh()->base_currency);
+        $this->assertSame('100.00', $posted->fresh()->amount);
+        $this->assertDatabaseHas('recurring_transactions', [
+            'id' => $schedule->id,
+            'amount' => '200.00',
+            'base_currency' => 'USD',
+            'reporting_amount' => '1.54',
+        ]);
+
+        Carbon::setTestNow('2026-12-17 10:00:00');
+        app(RecurringTransactionProcessor::class)->process($user->id, $schedule->id);
+        $future = $user->income()->orderByDesc('id')->firstOrFail();
+        $this->assertSame('KES', $posted->fresh()->base_currency);
+        $this->assertSame('USD', $future->base_currency);
+        $this->assertSame('1.54', $future->reporting_amount);
+        $this->assertSame('200.00', $future->amount);
+    }
+
     private function makeUser(string $email = 'recurring@example.test'): User
     {
         static $counter = 0;
