@@ -7,7 +7,7 @@ use App\Models\User;
 
 class AccountSecurityAuditService
 {
-    private const ALLOWED_FIELDS = ['password', 'is_active'];
+    private const ALLOWED_FIELDS = ['password', 'is_active', 'base_currency'];
 
     /**
      * Record account-security activity without persisting credentials or request data.

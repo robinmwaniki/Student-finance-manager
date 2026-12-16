@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccountSecurityAuditService;
+use App\Services\CurrencyRateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -21,7 +23,7 @@ class AccountSettingsController extends Controller
         return view('profile.show', ['user' => $user, 'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null]);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, CurrencyRateService $currencies): View
     {
         $user = $request->user();
         $preferences = array_merge([
@@ -34,6 +36,7 @@ class AccountSettingsController extends Controller
         return view('settings.index', [
             'user' => $user,
             'preferences' => $preferences,
+            'supportedCurrencies' => $currencies->currencies(),
             'avatarUrl' => $user->avatar ? Storage::disk('public')->url($user->avatar) : null,
             'soundEffectsEnabled' => (bool) data_get($user->notification_preferences ?? [], 'sound.enabled', false),
             'notificationPreferences' => array_replace_recursive([
@@ -74,6 +77,34 @@ class AccountSettingsController extends Controller
         }
 
         return back()->with('success', 'Your profile has been updated.');
+    }
+
+    public function updateBaseCurrency(
+        Request $request,
+        CurrencyRateService $currencies,
+        AccountSecurityAuditService $audit,
+    ): RedirectResponse {
+        $currency = strtoupper(trim((string) $request->input('base_currency', '')));
+        $request->merge(['base_currency' => $currency]);
+
+        $validated = $request->validate([
+            'base_currency' => ['required', 'string', 'size:3', Rule::in($currencies->currencies())],
+        ]);
+
+        $user = $request->user();
+        $previousCurrency = strtoupper((string) ($user->base_currency ?: 'KES'));
+        $nextCurrency = $validated['base_currency'];
+
+        if ($previousCurrency === $nextCurrency) {
+            return back()->with('success', 'Your reporting currency is already '.$nextCurrency.'.');
+        }
+
+        DB::transaction(function () use ($user, $nextCurrency, $audit): void {
+            $user->forceFill(['base_currency' => $nextCurrency])->save();
+            $audit->record($user, 'base_currency_changed', ['base_currency']);
+        });
+
+        return back()->with('success', 'Reporting currency changed to '.$nextCurrency.'. Existing transactions, budgets and recurring schedules keep their saved currency snapshots.');
     }
 
     public function updateNotificationPreferences(Request $request): RedirectResponse

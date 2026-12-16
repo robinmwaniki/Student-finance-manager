@@ -33,6 +33,25 @@
     </section>
 
     <section class="card settings-card">
+        <h2>Reporting currency</h2>
+        <p class="settings-help">Choose the currency used for new financial reporting snapshots. Wallet balances remain in KES. Existing income, expenses, savings, budgets and recurring schedules keep their original currency snapshots; changing this setting never revalues historical records. New transactions and newly created or deliberately edited recurring schedules use the selected currency.</p>
+        <form method="POST" action="{{ route('settings.currency.update') }}">
+            @csrf
+            @method('PUT')
+            <div class="settings-field">
+                <label for="base_currency">Reporting currency</label>
+                <select id="base_currency" name="base_currency" required>
+                    @foreach($supportedCurrencies as $currency)
+                        <option value="{{ $currency }}" @selected(old('base_currency', $user->base_currency ?: 'KES') === $currency)>{{ $currency }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <p class="settings-help">Reports and exports keep different currencies separate. If a date range contains more than one currency, select a single currency partition rather than combining unlike amounts.</p>
+            <div class="settings-actions"><button class="btn" type="submit">Save reporting currency</button></div>
+        </form>
+    </section>
+
+    <section class="card settings-card">
         <h2>Change password</h2>
         <p class="settings-help">Confirm your current password and choose a new password with at least 10 characters, including letters, uppercase and lowercase characters, and numbers. You will be signed out after changing it.</p>
         <form method="POST" action="{{ route('settings.password.update') }}">
