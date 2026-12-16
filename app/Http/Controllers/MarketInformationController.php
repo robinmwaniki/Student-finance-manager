@@ -43,7 +43,7 @@ class MarketInformationController extends Controller
 
         try {
             if (filled($data['location'] ?? null)) {
-                $place = $market->geocode($data['location']);
+                $place = $weather->geocode($data['location']);
                 if ($place === null) {
                     return response()->json(['message' => 'We could not find that location. Try a town, estate or landmark.'], 422);
                 }
@@ -62,7 +62,7 @@ class MarketInformationController extends Controller
         }
     }
 
-    public function weather(Request $request, MarketInformationService $market): JsonResponse
+    public function weather(Request $request, SkylineWeatherService $weather): JsonResponse
     {
         $data = $request->validate([
             'latitude' => ['required_without:location', 'nullable', 'numeric', 'between:-90,90'],
@@ -85,7 +85,7 @@ class MarketInformationController extends Controller
                 $label = 'Location selected in your browser';
             }
 
-            $result = $market->weather($latitude, $longitude);
+            $result = $weather->forecast($latitude, $longitude);\n            if (! ($result['available'] ?? false)) {\n                return response()->json(['message' => $result['message'] ?? 'Weather information is unavailable.'], 503);\n            }\n\n            $airQuality = $weather->airQuality($latitude, $longitude);\n            $result['air_quality'] = $airQuality;
             if (! ($result['available'] ?? false)) {
                 return response()->json(['message' => $result['message'] ?? 'Weather information is unavailable.'], 503);
             }
