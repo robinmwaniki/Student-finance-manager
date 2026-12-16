@@ -30,6 +30,7 @@
         <div id="holidays-status" class="muted" style="font-size:11px">Loading calendar…</div>
         <div id="holidays-list" style="max-height:380px;overflow:auto;margin-top:10px"></div>
         <div id="holidays-source" class="muted" style="font-size:10px;margin-top:8px"></div>
+        <p class="muted" style="font-size:10px;line-height:1.6">Holiday data from <a href="https://nagerholidays.com/" target="_blank" rel="noopener noreferrer">Nager.Date</a>. Regional applicability is shown when supplied by the provider. Confirm official dates before relying on them for legal or business decisions.</p>
     </section>
 </div>
 
@@ -39,7 +40,7 @@
         <div id="crypto-status" class="muted" style="font-size:11px">Loading provider data…</div>
         <div id="crypto-list" style="margin-top:12px"></div>
         <div id="crypto-source" class="muted" style="font-size:10px;margin-top:8px"></div>
-        <p class="muted" style="font-size:10px;line-height:1.6">Crypto prices are volatile and are shown for information only. This is not a recommendation to buy, sell or hold digital assets.</p>
+        <p class="muted" style="font-size:10px;line-height:1.6"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Powered by CoinGecko</a>. The free API is for non-commercial use; obtain a plan with commercial display rights before using these prices in a commercial product. Prices are volatile and informational only, not a recommendation to buy, sell or hold digital assets.</p>
     </section>
     <section class="card">
         <h2 class="section-heading">Stock market watch</h2>
@@ -137,7 +138,12 @@
             }
             if (section === 'holidays') {
                 const list = document.getElementById('holidays-list');
-                (data.holidays || []).forEach(item => appendLine(list, item.date + ' · ' + item.name));
+                (data.holidays || []).forEach(item => {
+                    const scope = item.national_holiday ? 'National' : 'Regional';
+                    const subdivisions = Array.isArray(item.subdivision_codes) && item.subdivision_codes.length ? ' · ' + item.subdivision_codes.join(', ') : '';
+                    const types = Array.isArray(item.types) && item.types.length ? ' · ' + item.types.join(', ') : '';
+                    appendLine(list, item.date + ' · ' + item.name + ' · ' + scope + subdivisions + types);
+                });
                 setText('holidays-source', data.source + ' · ' + data.fetched_at);
             }
             if (section === 'crypto') {
