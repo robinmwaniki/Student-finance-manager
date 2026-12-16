@@ -437,7 +437,6 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('5 0 * * *', $scheduled->expression);
     }
 
-
     public function test_non_kes_recurring_schedule_requires_complete_snapshot_and_copies_it_to_generated_entries(): void
     {
         Carbon::setTestNow('2026-12-16 10:00:00');
@@ -534,7 +533,6 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('200.00', $projection['currency_partitions'][0]['expenses']);
         $this->assertSame('1.00', $projection['currency_partitions'][1]['expenses']);
     }
-
 
     public function test_creating_recurring_schedule_requires_explicit_stale_rate_acceptance(): void
     {
