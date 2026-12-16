@@ -21,6 +21,7 @@ class SkylineWeatherService
                     'name' => $query, 'count' => 1, 'language' => 'en', 'format' => 'json',
                 ]);
                 $response->throw();
+
                 $place = $response->json('results.0');
                 if (is_array($place) === false || is_numeric($place['latitude'] ?? null) === false || is_numeric($place['longitude'] ?? null) === false) {
                     return null;
@@ -54,6 +55,7 @@ class SkylineWeatherService
                 'temperature_unit' => 'celsius', 'wind_speed_unit' => 'kmh', 'timezone' => 'auto', 'forecast_days' => 5,
             ]);
             $response->throw();
+
             $payload = $response->json();
             $current = $payload['current'] ?? null;
             $hourly = $payload['hourly'] ?? null;
@@ -113,6 +115,7 @@ class SkylineWeatherService
                 'hourly' => 'us_aqi,pm2_5,pm10', 'forecast_hours' => 24, 'timezone' => 'auto',
             ]);
             $response->throw();
+
             $hourly = $response->json('hourly');
             if (is_array($hourly) === false || is_array($hourly['time'] ?? null) === false || $hourly['time'] === []) {
                 throw new \RuntimeException('The air-quality provider returned incomplete data.');
