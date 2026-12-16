@@ -27,7 +27,6 @@ class RecurringTransactionController extends Controller
 
     public function store(
         Request $request,
-        CurrencyRateService $currencies,
         ReportingCurrencySnapshotService $reportingSnapshots,
     ): RedirectResponse {
         $data = $request->validate([
