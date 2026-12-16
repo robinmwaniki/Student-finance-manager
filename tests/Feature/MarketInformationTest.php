@@ -25,7 +25,9 @@ class MarketInformationTest extends TestCase
             ->assertOk()
             ->assertSee('Use my location')
             ->assertSee('Your precise location is not requested on page load')
-            ->assertSee('navigator.geolocation.getCurrentPosition');
+            ->assertSee('navigator.geolocation.getCurrentPosition')
+            ->assertSee('Nager.Date')
+            ->assertSee('Powered by CoinGecko');
 
         Http::assertNothingSent();
     }
@@ -98,6 +100,18 @@ class MarketInformationTest extends TestCase
         $this->assertSame('Nager.Date v4 public holiday API', $result['source']);
         $this->assertSame('https://nagerholidays.com/', $result['source_url']);
         Http::assertSentCount(1);
+    }
+
+    public function test_holiday_provider_rejects_empty_or_malformed_payloads(): void
+    {
+        Http::fake([
+            'nagerholidays.com/api/v4/Holidays/KE/2026' => Http::response([], 200),
+        ]);
+
+        $result = app(MarketInformationService::class)->holidays(2026);
+
+        $this->assertFalse($result['available']);
+        $this->assertFalse($result['stale']);
     }
 
     public function test_holidays_use_stale_cache_when_the_v4_provider_is_unavailable(): void
