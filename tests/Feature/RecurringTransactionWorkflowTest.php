@@ -6,6 +6,7 @@ use App\Jobs\ProcessRecurringTransactionsForUser;
 use App\Models\User;
 use App\Services\RecurringTransactionProcessor;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -524,13 +525,14 @@ class RecurringTransactionWorkflowTest extends TestCase
 
     public function test_creating_recurring_schedule_requires_explicit_stale_rate_acceptance(): void
     {
+        Carbon::setTestNow('2026-12-16 10:00:00');
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
         $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
-                ->with('130.00', 'KES', 'USD', '2026-12-20', false)
+                ->with('130.00', 'KES', 'USD', '2026-12-16', false)
                 ->andThrow(new \DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
         });
 
@@ -547,13 +549,14 @@ class RecurringTransactionWorkflowTest extends TestCase
 
     public function test_creating_recurring_schedule_persists_accepted_reporting_snapshot(): void
     {
+        Carbon::setTestNow('2026-12-16 10:00:00');
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
         $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
-                ->with('130.00', 'KES', 'USD', '2026-12-20', true)
+                ->with('130.00', 'KES', 'USD', '2026-12-16', true)
                 ->andReturn([
                     'base_currency' => 'USD',
                     'reporting_amount' => '1.00',
