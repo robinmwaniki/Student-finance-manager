@@ -363,6 +363,44 @@ class AccountSettingsTest extends TestCase
             ->assertSee('value="KES"', false);
     }
 
+    public function test_reporting_currency_change_preserves_existing_income_expense_budget_and_recurring_snapshots(): void
+    {
+        $user = $this->makeUser();
+        $income = $user->income()->create([
+            'source' => 'Salary',
+            'amount' => '1500.00',
+            'transaction_date' => '2026-12-01',
+        ]);
+        $expense = $user->expenses()->create([
+            'category' => 'Food',
+            'amount' => '250.00',
+            'transaction_date' => '2026-12-02',
+        ]);
+        $budget = $user->budgets()->create([
+            'category' => 'Food',
+            'amount' => '500.00',
+            'budget_month' => '2026-12',
+            'date' => '2026-12-01',
+        ]);
+        $recurring = $user->recurringTransactions()->create([
+            'type' => 'expense',
+            'category' => 'Subscriptions',
+            'amount' => '50.00',
+            'frequency' => 'monthly',
+            'next_due' => '2027-01-01',
+        ]);
+
+        $this->actingAs($user)->put(route('settings.currency.update'), [
+            'base_currency' => 'USD',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('USD', $user->fresh()->base_currency);
+        $this->assertSame('KES', $income->fresh()->base_currency);
+        $this->assertSame('KES', $expense->fresh()->base_currency);
+        $this->assertSame('KES', $budget->fresh()->base_currency);
+        $this->assertSame('KES', $recurring->fresh()->base_currency);
+    }
+
     private function makeUser(array $overrides = []): User
     {
         static $counter = 0;
