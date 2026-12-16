@@ -62,7 +62,7 @@ class RecurringCashFlowProjectionService
                 continue;
             }
 
-            $amountCents = Money::toMinorUnits((string) $schedule->amount);
+            $amountCents = Money::toMinorUnits((string) ($schedule->reporting_amount ?? $schedule->amount));
             $scheduleTotalCents = $amountCents * count($dates);
             if ($schedule->type === 'income') {
                 $projectedIncomeCents += $scheduleTotalCents;
@@ -79,6 +79,7 @@ class RecurringCashFlowProjectionService
                 'first_due' => $dates[0]->toDateString(),
                 'last_due' => $dates[array_key_last($dates)]->toDateString(),
                 'amount_each' => Money::fromMinorUnits($amountCents),
+                'currency' => (string) ($schedule->base_currency ?: 'KES'),
                 'total' => Money::fromMinorUnits($scheduleTotalCents),
             ];
         }
