@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\RecurringTransactionProcessor;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -514,12 +515,25 @@ class RecurringTransactionWorkflowTest extends TestCase
             'reporting_exchange_rate_source' => 'Test FX provider',
         ]);
 
+        $user->recurringTransactions()->create([
+            'label' => 'Legacy KES recurring expense',
+            'type' => 'expense',
+            'category' => 'Transport',
+            'amount' => '200.00',
+            'frequency' => 'monthly',
+            'next_due' => '2026-12-22',
+            'base_currency' => 'KES',
+        ]);
+
         $projection = app(\App\Services\RecurringCashFlowProjectionService::class)
-            ->forMonth($user, Carbon\CarbonImmutable::parse('2026-12-01'));
+            ->forMonth($user, CarbonImmutable::parse('2026-12-01'));
 
         $this->assertSame('USD', $projection['currency']);
         $this->assertSame('1.00', $projection['expenses']);
         $this->assertSame('1.00', $projection['items'][0]['amount_each']);
+        $this->assertSame(['KES', 'USD'], collect($projection['currency_partitions'])->pluck('currency')->all());
+        $this->assertSame('200.00', $projection['currency_partitions'][0]['expenses']);
+        $this->assertSame('1.00', $projection['currency_partitions'][1]['expenses']);
     }
 
 
