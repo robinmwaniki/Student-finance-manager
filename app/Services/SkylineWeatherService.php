@@ -109,6 +109,7 @@ class SkylineWeatherService
     public function airQuality(float $latitude, float $longitude): array
     {
         $key = 'skyline:air-quality:'.round($latitude, 2).':'.round($longitude, 2);
+
         return $this->cached($key, 60, function () use ($latitude, $longitude): array {
             $response = Http::acceptJson()->timeout(6)->connectTimeout(3)->get('https://air-quality-api.open-meteo.com/v1/air-quality', [
                 'latitude' => $latitude, 'longitude' => $longitude,
