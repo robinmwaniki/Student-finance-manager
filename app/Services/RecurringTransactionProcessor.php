@@ -80,6 +80,12 @@ class RecurringTransactionProcessor
                     'wallet_id' => $wallet->id,
                     'amount' => $schedule->amount,
                     'base_currency' => $schedule->base_currency ?? 'KES',
+                    'reporting_amount' => $schedule->reporting_amount ?? $schedule->amount,
+                    'reporting_exchange_rate' => $schedule->reporting_exchange_rate ?? '1.0000000000',
+                    'reporting_exchange_rate_date' => $schedule->reporting_exchange_rate_date?->toDateString(),
+                    'reporting_exchange_rate_updated_at' => $schedule->reporting_exchange_rate_updated_at,
+                    'reporting_exchange_rate_retrieved_at' => $schedule->reporting_exchange_rate_retrieved_at,
+                    'reporting_exchange_rate_source' => $schedule->reporting_exchange_rate_source ?? 'Same currency',
                     'transaction_date' => $due->toDateString(),
                     'tag' => 'Recurring',
                 ];
