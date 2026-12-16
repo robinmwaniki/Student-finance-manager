@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\KenyaEconomicIndicatorsService;
 use App\Services\MarketInformationService;
+use App\Services\SkylineWeatherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -62,17 +63,24 @@ class MarketInformationController extends Controller
         }
     }
 
-    public function weather(Request $request, MarketInformationService $market): JsonResponse
+    public function weather(Request $request, MarketInformationService $market, SkylineWeatherService $skyline): JsonResponse
     {
         $data = $request->validate([
             'latitude' => ['required_without:location', 'nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['required_with:latitude', 'required_without:location', 'nullable', 'numeric', 'between:-180,180'],
             'location' => ['required_without:latitude', 'nullable', 'string', 'max:120'],
+            'include_outlook' => ['sometimes', 'boolean'],
         ]);
+
+        $includeOutlook = (bool) ($data['include_outlook'] ?? false);
 
         try {
             if (filled($data['location'] ?? null)) {
-                $place = $market->geocode($data['location']);
+                // Keep the established Nominatim contract for existing clients.
+                // The dashboard opts into Skyline geocoding with its forecast request.
+                $place = $includeOutlook
+                    ? $skyline->geocode($data['location'])
+                    : $market->geocode($data['location']);
                 if ($place === null) {
                     return response()->json(['message' => 'We could not find that location.'], 422);
                 }
@@ -85,14 +93,25 @@ class MarketInformationController extends Controller
                 $label = 'Location selected in your browser';
             }
 
-            $result = $market->weather($latitude, $longitude);
+            if ($includeOutlook) {
+                $result = $skyline->forecast($latitude, $longitude);
+                if (! ($result['available'] ?? false)) {
+                    return response()->json(['message' => $result['message'] ?? 'Weather information is temporarily unavailable. Please try again later.'], 503);
+                }
+                $result['air_quality'] = $skyline->airQuality($latitude, $longitude);
+            } else {
+                $result = $market->weather($latitude, $longitude);
+            }
+
             if (! ($result['available'] ?? false)) {
-                return response()->json(['message' => $result['message'] ?? 'Weather information is unavailable.'], 503);
+                return response()->json([
+                    'message' => $result['message'] ?? 'This information is temporarily unavailable. Please try again later.',
+                ], 503);
             }
 
             return response()->json([...$result, 'location' => $label]);
         } catch (Throwable) {
-            return response()->json(['message' => 'Weather information is temporarily unavailable.'], 503);
+            return response()->json(['message' => 'This information is temporarily unavailable. Please try again later.'], 503);
         }
     }
 

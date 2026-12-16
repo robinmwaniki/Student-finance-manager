@@ -271,14 +271,41 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Weather is unavailable.');
-            result.textContent = data.location + ' · ' + data.current.temperature_2m + '°C · Feels like ' + data.current.apparent_temperature + '°C · Observed ' + (data.current.time || data.fetched_at) + (data.stale ? ' · cached / stale' : '') + ' · ' + data.source;
+            result.replaceChildren();
+            const current = document.createElement('p');
+            current.textContent = data.location + ' · ' + data.current.temperature_2m + '°C · Feels like ' + data.current.apparent_temperature + '°C · Observed ' + (data.current.time || data.fetched_at) + ' · ' + data.source;
+            result.append(current);
+
+            if (Array.isArray(data.daily) && data.daily.length) {
+                const heading = document.createElement('strong');
+                heading.textContent = '5-day outlook';
+                result.append(heading);
+                const days = document.createElement('ul');
+                days.style.cssText = 'margin:6px 0;padding-left:18px;display:grid;gap:4px';
+                data.daily.forEach(day => {
+                    const item = document.createElement('li');
+                    item.textContent = day.date + ': ' + day.temperature_min + '–' + day.temperature_max + '°C · rain chance ' + (day.precipitation_probability_max ?? '—') + '%';
+                    days.append(item);
+                });
+                result.append(days);
+            }
+
+            if (data.air_quality) {
+                const air = document.createElement('p');
+                const quality = data.air_quality;
+                air.textContent = 'Air quality · US AQI ' + (quality.us_aqi ?? 'unavailable') + ' (' + quality.category + ') · PM2.5 ' + (quality.pm2_5 ?? '—') + ' µg/m³ · PM10 ' + (quality.pm10 ?? '—') + ' µg/m³. Modelled forecast, not an official monitoring-station reading.';
+                result.append(air);
+            }
+            const attribution = document.createElement('small');
+            attribution.textContent = 'Weather and air-quality data: Open-Meteo · Forecast values are model-based.';
+            result.append(attribution);
         } catch (error) {
             result.textContent = error.message;
         }
     };
     document.getElementById('dashboard-weather-search')?.addEventListener('submit', event => {
         event.preventDefault();
-        requestWeather({ location: new FormData(event.currentTarget).get('location') });
+        requestWeather({ location: new FormData(event.currentTarget).get('location'), include_outlook: true });
     });
     document.getElementById('dashboard-weather-location')?.addEventListener('click', () => {
         if (!navigator.geolocation) {
@@ -287,7 +314,7 @@
         }
         result.textContent = 'Requesting location permission after your action…';
         navigator.geolocation.getCurrentPosition(
-            position => requestWeather({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+            position => requestWeather({ latitude: position.coords.latitude, longitude: position.coords.longitude, include_outlook: true }),
             () => { result.textContent = 'Location permission was denied or unavailable. Search for a city instead.'; },
             { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
         );
