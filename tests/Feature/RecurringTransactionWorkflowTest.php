@@ -401,12 +401,12 @@ class RecurringTransactionWorkflowTest extends TestCase
         $processor->expects($this->once())
             ->method('process')
             ->with($user->id)
-            ->willThrowException(new \RuntimeException('Synthetic processor failure'));
+            ->willThrowException(new RuntimeException('Synthetic processor failure'));
 
         try {
             (new ProcessRecurringTransactionsForUser($user->id))->onQueue('recurring')->handle($processor);
             $this->fail('The queue worker must receive the exception so it can retry the job.');
-        } catch (\RuntimeException $exception) {
+        } catch (RuntimeException $exception) {
             $this->assertSame('Synthetic processor failure', $exception->getMessage());
         }
 
@@ -483,7 +483,7 @@ class RecurringTransactionWorkflowTest extends TestCase
     {
         $user = $this->makeUser();
 
-        $this->expectException(\DomainException::class);
+        $this->expectException(DomainException::class);
         $user->recurringTransactions()->create([
             'type' => 'expense',
             'category' => 'Software',
@@ -527,7 +527,7 @@ class RecurringTransactionWorkflowTest extends TestCase
             'base_currency' => 'KES',
         ]);
 
-        $projection = app(\App\Services\RecurringCashFlowProjectionService::class)
+        $projection = app(RecurringCashFlowProjectionService::class)
             ->forMonth($user, CarbonImmutable::parse('2026-12-01'));
 
         $this->assertSame('USD', $projection['currency']);
@@ -544,11 +544,11 @@ class RecurringTransactionWorkflowTest extends TestCase
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
-        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('130.00', 'KES', 'USD', '2026-12-16', false)
-                ->andThrow(new \DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
+                ->andThrow(new DomainException('The KES-to-USD rate is stale. Review and explicitly accept it.'));
         });
 
         $this->actingAs($user)->post(route('recurring.store'), [
@@ -568,7 +568,7 @@ class RecurringTransactionWorkflowTest extends TestCase
         $user = $this->makeUser();
         $user->forceFill(['base_currency' => 'USD'])->save();
 
-        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('130.00', 'KES', 'USD', '2026-12-16', true)
@@ -622,7 +622,7 @@ class RecurringTransactionWorkflowTest extends TestCase
         $this->assertSame('100.00', $posted->amount);
 
         $user->forceFill(['base_currency' => 'USD'])->save();
-        $this->mock(\App\Services\ReportingCurrencySnapshotService::class, function ($mock): void {
+        $this->mock(ReportingCurrencySnapshotService::class, function ($mock): void {
             $mock->shouldReceive('snapshot')
                 ->once()
                 ->with('200.00', 'KES', 'USD', '2026-12-16', false)
