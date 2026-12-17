@@ -102,6 +102,89 @@ class FinancialAssistantTest extends TestCase
         });
     }
 
+    public function test_consented_financial_summary_uses_selected_reporting_currency_snapshots(): void
+    {
+        Http::fake(['*' => Http::response([
+            'choices' => [['message' => ['content' => 'Review the totals in your selected currency.']]],
+        ])]);
+        $user = $this->makeUser();
+        $user->update(['base_currency' => 'EUR']);
+        $today = now()->toDateString();
+
+        $user->income()->create([
+            'source' => 'KES income excluded',
+            'amount' => '900.00',
+            'transaction_date' => $today,
+            'base_currency' => 'KES',
+        ]);
+        $user->income()->create([
+            'source' => 'EUR reporting income',
+            'amount' => '100.00',
+            'transaction_date' => $today,
+            'base_currency' => 'EUR',
+            'reporting_amount' => '92.00',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->expenses()->create([
+            'category' => 'EUR expense',
+            'amount' => '25.00',
+            'transaction_date' => $today,
+            'base_currency' => 'EUR',
+            'reporting_amount' => '23.00',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->savings()->create([
+            'goal' => 'EUR savings',
+            'amount' => '10.00',
+            'transaction_date' => $today,
+            'base_currency' => 'EUR',
+            'reporting_amount' => '9.20',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->budgets()->create([
+            'category' => 'EUR budget',
+            'amount' => '80.00',
+            'budget_month' => now()->format('Y-m'),
+            'base_currency' => 'EUR',
+        ]);
+        $user->budgets()->create([
+            'category' => 'KES budget excluded',
+            'amount' => '700.00',
+            'budget_month' => now()->format('Y-m'),
+            'base_currency' => 'KES',
+        ]);
+
+        $this->actingAs($user)->post(route('assistant.ask'), [
+            'question' => 'Can you review my finances in my chosen currency?',
+            'include_financial_summary' => '1',
+        ])->assertRedirect()->assertSessionHas('assistant_answer');
+
+        Http::assertSent(function (Request $request): bool {
+            $payload = $request->data()['messages'][1]['content'];
+
+            return str_contains($payload, '"currency": "EUR"')
+                && str_contains($payload, '"income_total": "92.00"')
+                && str_contains($payload, '"expense_total": "23.00"')
+                && str_contains($payload, '"savings_total": "9.20"')
+                && str_contains($payload, '"net_after_savings": "59.80"')
+                && str_contains($payload, '"current_month_budget_limits": "80.00"')
+                && ! str_contains($payload, '900.00')
+                && ! str_contains($payload, '700.00');
+        });
+    }
+
     public function test_provider_failure_is_graceful_and_does_not_change_finance_records(): void
     {
         Http::fake(['*' => Http::response(['error' => 'unavailable'], 503)]);
