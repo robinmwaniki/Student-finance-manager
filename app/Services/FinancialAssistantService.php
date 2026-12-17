@@ -91,26 +91,42 @@ class FinancialAssistantService
     }
 
     /**
-     * @return array<string, int|float|string>
+     * Build consented aggregate figures using the user's immutable reporting snapshots.
+     *
+     * @return array<string, int|string>
      */
     private function financialSummary(User $user): array
     {
         $today = CarbonImmutable::now(config('app.timezone'));
         $from = $today->subDays(29)->toDateString();
         $to = $today->toDateString();
-        $income = (float) $user->income()->whereBetween('transaction_date', [$from, $to])->sum('amount');
-        $expenses = (float) $user->expenses()->whereBetween('transaction_date', [$from, $to])->sum('amount');
-        $savings = (float) $user->savings()->whereBetween('transaction_date', [$from, $to])->sum('amount');
-        $budget = (float) $user->budgets()->where('budget_month', $today->format('Y-m'))->sum('amount');
+        $currency = strtoupper((string) ($user->base_currency ?: 'KES'));
+
+        $incomeMinor = Money::toMinorUnits((string) $user->income()
+            ->where('base_currency', $currency)
+            ->whereBetween('transaction_date', [$from, $to])
+            ->sum('reporting_amount'));
+        $expenseMinor = Money::toMinorUnits((string) $user->expenses()
+            ->where('base_currency', $currency)
+            ->whereBetween('transaction_date', [$from, $to])
+            ->sum('reporting_amount'));
+        $savingsMinor = Money::toMinorUnits((string) $user->savings()
+            ->where('base_currency', $currency)
+            ->whereBetween('transaction_date', [$from, $to])
+            ->sum('reporting_amount'));
+        $budgetMinor = Money::toMinorUnits((string) $user->budgets()
+            ->where('base_currency', $currency)
+            ->where('budget_month', $today->format('Y-m'))
+            ->sum('amount'));
 
         return [
             'period' => 'Last 30 days ('.$from.' to '.$to.')',
-            'currency' => 'KES',
-            'income_total' => round($income, 2),
-            'expense_total' => round($expenses, 2),
-            'savings_total' => round($savings, 2),
-            'net_after_savings' => round($income - $expenses - $savings, 2),
-            'current_month_budget_limits' => round($budget, 2),
+            'currency' => $currency,
+            'income_total' => Money::fromMinorUnits($incomeMinor),
+            'expense_total' => Money::fromMinorUnits($expenseMinor),
+            'savings_total' => Money::fromMinorUnits($savingsMinor),
+            'net_after_savings' => Money::fromMinorUnits($incomeMinor - $expenseMinor - $savingsMinor),
+            'current_month_budget_limits' => Money::fromMinorUnits($budgetMinor),
         ];
     }
 
