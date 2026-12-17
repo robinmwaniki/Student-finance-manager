@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\ExpenseCaptureWebhookCredential;
+use App\Services\ExpenseCaptureService;
+use Mockery;
+use RuntimeException;
 use App\Models\User;
 use App\Services\BarcodeLookupService;
 use App\Services\MpesaSmsParser;
@@ -359,11 +362,11 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
         $this->app->instance(
-            \App\Services\ExpenseCaptureService::class,
-            \Mockery::mock(\App\Services\ExpenseCaptureService::class)
+            ExpenseCaptureService::class,
+            Mockery::mock(ExpenseCaptureService::class)
                 ->shouldReceive('createDraft')
                 ->once()
-                ->andThrow(new \RuntimeException('Simulated draft persistence failure'))
+                ->andThrow(new RuntimeException('Simulated draft persistence failure'))
                 ->getMock()
         );
 
