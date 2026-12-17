@@ -15,6 +15,7 @@ const TO_WALLET_ID = (__ENV.TRANSFER_TO_WALLET_ID || '').trim();
 const TRANSFER_AMOUNT = (__ENV.TRANSFER_AMOUNT || '0.01').trim();
 const INCOME_WALLET_ID = (__ENV.INCOME_WALLET_ID || '').trim();
 const EXPENSE_WALLET_ID = (__ENV.EXPENSE_WALLET_ID || '').trim();
+const RUN_ID = (__ENV.RUN_ID || '').trim().toLowerCase();
 
 function durationMilliseconds(value) {
     const parts = String(value).match(/^(?:\d+(?:ms|s|m|h))+$/);
@@ -68,8 +69,13 @@ function assertSafeTarget() {
     if (MODE !== 'read-only' && __ENV.ALLOW_SYNTHETIC_WRITES !== 'true') {
         throw new Error('Write modes require ALLOW_SYNTHETIC_WRITES=true and a dedicated synthetic staging account.');
     }
-    if (MODE === 'financial-writes' && (!/^\\d+$/.test(INCOME_WALLET_ID) || !/^\\d+$/.test(EXPENSE_WALLET_ID))) {
-        throw new Error('Financial-write mode requires dedicated synthetic INCOME_WALLET_ID and EXPENSE_WALLET_ID values.');
+    if (MODE === 'financial-writes') {
+        if (!/^\\d+$/.test(INCOME_WALLET_ID) || !/^\\d+$/.test(EXPENSE_WALLET_ID)) {
+            throw new Error('Financial-write mode requires dedicated synthetic INCOME_WALLET_ID and EXPENSE_WALLET_ID values.');
+        }
+        if (!/^[0-9a-f]{7}$/.test(RUN_ID)) {
+            throw new Error('Financial-write mode requires a unique 7-character hexadecimal RUN_ID for each test run.');
+        }
     }
     if (MODE === 'wallet-transfer') {
         if (!FROM_WALLET_ID || !TO_WALLET_ID || FROM_WALLET_ID === TO_WALLET_ID) {
@@ -223,13 +229,13 @@ function walletTransfer() {
 
 
 function iterationToken(prefix) {
-    const vu = String(__VU).padStart(6, '0');
-    const iteration = String(__ITER).padStart(6, '0');
-    if (vu.length !== 6 || iteration.length !== 6) {
+    const vu = Number(__VU).toString(16).padStart(4, '0');
+    const iteration = Number(__ITER).toString(16).padStart(4, '0');
+    if (vu.length !== 4 || iteration.length !== 4) {
         throw new Error('The financial-write workload exceeded its supported deterministic token range.');
     }
 
-    return prefix + '0000-4000-8000-' + vu + iteration;
+    return prefix + RUN_ID + '-4000-8000-' + vu + iteration;
 }
 
 function financialWrites() {
