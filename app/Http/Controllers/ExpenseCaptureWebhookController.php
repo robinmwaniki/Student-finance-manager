@@ -61,6 +61,18 @@ class ExpenseCaptureWebhookController extends Controller
             ]);
 
             if ($inserted === 0) {
+                $existing = DB::table('expense_capture_webhook_events')
+                    ->where('user_id', $credential->user_id)
+                    ->where('event_id', $data['event_id'])
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_if(
+                    $existing === null || ! hash_equals($existing->payload_hash, hash('sha256', $rawBody)),
+                    409,
+                    'The event ID has already been used with a different payload.'
+                );
+
                 return false;
             }
 
