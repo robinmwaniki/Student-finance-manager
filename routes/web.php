@@ -124,6 +124,7 @@ Route::middleware(['auth', 'auth.session', 'active.account'])->group(function ()
     Route::post('/expenses/capture/drafts/{draft}/confirm', [ExpenseCaptureController::class, 'confirm'])->whereNumber('draft')->name('expense-capture.confirm');
     Route::delete('/expenses/capture/drafts/{draft}', [ExpenseCaptureController::class, 'discard'])->whereNumber('draft')->name('expense-capture.discard');
     Route::post('/expenses/capture/webhook/rotate', [ExpenseCaptureController::class, 'rotateWebhook'])->middleware('throttle:3,1')->name('expense-capture.webhook.rotate');
+    Route::delete('/expenses/capture/webhook', [ExpenseCaptureController::class, 'revokeWebhook'])->middleware('throttle:3,1')->name('expense-capture.webhook.revoke');
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
     Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense')->name('expenses.update');
