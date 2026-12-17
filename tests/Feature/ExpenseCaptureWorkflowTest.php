@@ -310,6 +310,20 @@ class ExpenseCaptureWorkflowTest extends TestCase
             ->assertOk()
             ->assertJson(['accepted' => false, 'duplicate' => true]);
 
+        $conflictingPayload = [
+            'event_id' => $payload['event_id'],
+            'sms' => 'QK12ABCDEF Confirmed. Ksh2,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+        ];
+        $conflictingBody = json_encode($conflictingPayload, JSON_UNESCAPED_SLASHES);
+        $conflictingHeaders = [
+            ...$headers,
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $timestamp.'.'.$conflictingBody, $secret),
+        ];
+
+        $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $conflictingHeaders, $conflictingBody)
+            ->assertStatus(409)
+            ->assertJson(['message' => 'The event ID has already been used with a different payload.']);
+
         $this->assertSame(1, $user->expenseCaptureDrafts()->count());
         $this->assertSame(0, $user->expenses()->count());
         $this->assertDatabaseCount('expense_capture_webhook_events', 1);
