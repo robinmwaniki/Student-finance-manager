@@ -50,6 +50,7 @@ export MODE=financial-writes
 export ALLOW_SYNTHETIC_WRITES=true
 export INCOME_WALLET_ID="123"
 export EXPENSE_WALLET_ID="456"
+export RUN_ID="$(openssl rand -hex 4 | cut -c1-7)" # generate a new value for every run
 k6 run tests/load/k6-capacity.js
 ```
 
@@ -78,7 +79,7 @@ $env:DURATION = '2m'
 k6 run tests/load/k6-capacity.js
 ```
 
-For financial-write mode, also set `$env:INCOME_WALLET_ID` and `$env:EXPENSE_WALLET_ID` to dedicated synthetic KES wallet IDs. For write modes, explicitly set `$env:ALLOW_SYNTHETIC_WRITES = 'true'`. Never save credentials in the repository, shell history, test output, or screenshots.
+For financial-write mode, also set `$env:INCOME_WALLET_ID` and `$env:EXPENSE_WALLET_ID` to dedicated synthetic KES wallet IDs and `$env:RUN_ID` to a new, unique 7-character hexadecimal value for each run. For write modes, explicitly set `$env:ALLOW_SYNTHETIC_WRITES = 'true'`. Never save credentials in the repository, shell history, test output, or screenshots.
 
 ## Progressive execution
 
