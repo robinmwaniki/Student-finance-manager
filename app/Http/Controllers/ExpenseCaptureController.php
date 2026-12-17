@@ -147,6 +147,13 @@ class ExpenseCaptureController extends Controller
         return back()->with('success', 'Capture draft discarded.');
     }
 
+    public function revokeWebhook(Request $request): RedirectResponse
+    {
+        $request->user()->expenseCaptureWebhookCredential()->delete();
+
+        return back()->with('success', 'M-Pesa webhook disconnected. Existing webhook credentials are no longer valid.');
+    }
+
     public function rotateWebhook(Request $request): RedirectResponse
     {
         $token = Str::random(64);

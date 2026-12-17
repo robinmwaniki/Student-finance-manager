@@ -54,7 +54,14 @@
 <section class="card" style="margin-bottom:18px">
     <h2 class="section-heading">Optional M-Pesa webhook</h2>
     <p class="muted" style="font-size:11px;line-height:1.7">Generate a per-account bearer token and signing secret for a trusted webhook sender. The secret is shown once. Requests must include a timestamp and HMAC-SHA256 signature; previous credentials remain valid for 24 hours after rotation.</p>
-    <form method="POST" action="{{ route('expense-capture.webhook.rotate') }}">@csrf<button class="btn btn-light" type="submit">Generate / rotate webhook credentials</button></form>
+    @if($webhookConfigured)
+        <p class="muted" style="font-size:11px">A webhook credential is active for this account. Disconnecting immediately invalidates the current and previous tokens.</p>
+        <form method="POST" action="{{ route('expense-capture.webhook.revoke') }}" onsubmit="return confirm('Disconnect the M-Pesa webhook? Existing webhook senders will stop working.')">@csrf @method('DELETE')<button class="btn btn-danger" type="submit">Disconnect webhook</button></form>
+        <form method="POST" action="{{ route('expense-capture.webhook.rotate') }}" style="margin-top:8px">@csrf<button class="btn btn-light" type="submit">Rotate webhook credentials</button></form>
+    @else
+        <p class="muted" style="font-size:11px">No webhook is connected.</p>
+        <form method="POST" action="{{ route('expense-capture.webhook.rotate') }}">@csrf<button class="btn btn-light" type="submit">Generate webhook credentials</button></form>
+    @endif
     @if(session('webhook_credentials'))
         <div style="margin-top:14px;padding:12px;background:#f5f7fb;border-radius:9px">
             <strong style="font-size:11px">Copy these credentials now. They will not be shown again.</strong>
