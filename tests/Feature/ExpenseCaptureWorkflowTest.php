@@ -359,11 +359,11 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
         $this->app->instance(
-            \\App\\Services\\ExpenseCaptureService::class,
-            \\Mockery::mock(\\App\\Services\\ExpenseCaptureService::class)
+            \App\Services\ExpenseCaptureService::class,
+            \Mockery::mock(\App\Services\ExpenseCaptureService::class)
                 ->shouldReceive('createDraft')
                 ->once()
-                ->andThrow(new \\RuntimeException('Simulated draft persistence failure'))
+                ->andThrow(new \RuntimeException('Simulated draft persistence failure'))
                 ->getMock()
         );
 
