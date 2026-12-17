@@ -54,6 +54,12 @@ class TransactionImportTest extends TestCase
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame((int) $wallet->id, (int) $income->wallet_id);
         $this->assertSame((int) $wallet->id, (int) $expense->wallet_id);
+        $this->assertSame('KES', $income->base_currency);
+        $this->assertSame('15000.00', $income->reporting_amount);
+        $this->assertSame('1.0000000000', $income->reporting_exchange_rate);
+        $this->assertSame('KES', $expense->base_currency);
+        $this->assertSame('1250.50', $expense->reporting_amount);
+        $this->assertSame('1.0000000000', $expense->reporting_exchange_rate);
         $this->assertSame('13749.50', $wallet->fresh()->balance);
     }
 
