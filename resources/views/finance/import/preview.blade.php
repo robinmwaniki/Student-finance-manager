@@ -46,6 +46,7 @@
         @if($unmatchedCategories->isNotEmpty())
             <label style="display:block;margin-top:14px;font-size:12px;color:#9a5b0a"><input type="checkbox" name="confirm_unmatched_categories" value="1" required> I reviewed the unmatched categories and confirm the selected mappings (including creating new categories where selected).</label>
         @endif
+        <label style="display:block;margin-top:14px;font-size:12px"><input type="checkbox" name="accept_stale_rate" value="1"> If a historical exchange rate is unavailable and a cached rate is offered, I explicitly accept using that cached rate for this import.</label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px">
             <button class="btn" type="submit">Confirm and import {{ count($rows) }} transactions</button>
         </div>

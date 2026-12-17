@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\BankStatementCsvParser;
 use App\Services\BankStatementXlsxParser;
 use App\Services\MpesaSmsParser;
+use App\Services\ReportingCurrencySnapshotService;
 use App\Services\TransactionCategorySuggestionService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\RedirectResponse;
@@ -105,7 +106,7 @@ class TransactionImportController extends Controller
         return number_format(intdiv($minorUnits, 100), 0, '.', ',').'.'.str_pad((string) ($minorUnits % 100), 2, '0', STR_PAD_LEFT);
     }
 
-    public function confirm(Request $request, string $batch, TransactionTaxonomyService $taxonomy): RedirectResponse
+    public function confirm(Request $request, string $batch, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
     {
         $data = $request->session()->get(self::SESSION_PREFIX.$batch);
         abort_unless(is_array($data) && (int) ($data['user_id'] ?? 0) === $request->user()->id, 404);
@@ -128,6 +129,7 @@ class TransactionImportController extends Controller
             'categories' => ['nullable', 'array'],
             'categories.*' => ['nullable', 'string', 'max:50'],
             'confirm_unmatched_categories' => $hasUnmatchedCategories ? ['accepted'] : ['nullable'],
+            'accept_stale_rate' => ['sometimes', 'boolean'],
         ]);
 
         $categories = $request->input('categories', []);
@@ -138,39 +140,61 @@ class TransactionImportController extends Controller
         }
         unset($row);
 
-        DB::transaction(function () use ($request, $rows, $taxonomy): void {
-            foreach ($rows as $row) {
-                $tag = $row['tag'] ?? null;
-                $taxonomy->resolveTag($request->user(), $tag);
+        try {
+            DB::transaction(function () use ($request, $rows, $taxonomy, $reportingSnapshots): void {
+                foreach ($rows as $row) {
+                    $existing = $row['type'] === 'income'
+                        ? $request->user()->income()->where('submission_token', $row['submission_token'])->exists()
+                        : $request->user()->expenses()->where('submission_token', $row['submission_token'])->exists();
 
-                if ($row['type'] === 'income') {
-                    $incomeCategory = $taxonomy->resolveCategory($request->user(), 'income', $row['category'] ?? null);
-                    $request->user()->income()->firstOrCreate(['submission_token' => $row['submission_token']], [
-                        'source' => $row['description'],
-                        'category' => $row['category'] ?? null,
-                        'category_id' => $incomeCategory?->id,
-                        'amount' => $row['amount'],
-                        'transaction_date' => $row['date'],
-                        'tag' => $tag,
-                    ]);
-                } else {
-                    $expenseCategory = $taxonomy->resolveCategory($request->user(), 'expense', $row['category']);
-                    $request->user()->expenses()->firstOrCreate(['submission_token' => $row['submission_token']], [
-                        'category' => $row['category'],
-                        'category_id' => $expenseCategory?->id,
-                        'amount' => $row['amount'],
-                        'transaction_date' => $row['date'],
-                        'tag' => $tag,
-                        'original_amount' => $row['amount'],
-                        'original_currency' => 'KES',
-                        'exchange_rate' => 1,
-                        'converted_amount' => $row['amount'],
-                        'exchange_rate_updated_at' => now(),
-                        'exchange_rate_source' => 'Statement import (KES)',
-                    ]);
+                    if ($existing) {
+                        continue;
+                    }
+
+                    $tag = $row['tag'] ?? null;
+                    $taxonomy->resolveTag($request->user(), $tag);
+
+                    if ($row['type'] === 'income') {
+                        $incomeCategory = $taxonomy->resolveCategory($request->user(), 'income', $row['category'] ?? null);
+                        $snapshot = $reportingSnapshots->snapshot(
+                            (string) $row['amount'], 'KES', (string) $request->user()->base_currency,
+                            (string) $row['date'], $request->boolean('accept_stale_rate'),
+                        );
+                        $request->user()->income()->firstOrCreate(['submission_token' => $row['submission_token']], [
+                            'source' => $row['description'],
+                            'category' => $row['category'] ?? null,
+                            'category_id' => $incomeCategory?->id,
+                            'amount' => $row['amount'],
+                            'transaction_date' => $row['date'],
+                            'tag' => $tag,
+                            ...$snapshot,
+                        ]);
+                    } else {
+                        $expenseCategory = $taxonomy->resolveCategory($request->user(), 'expense', $row['category']);
+                        $snapshot = $reportingSnapshots->snapshot(
+                            (string) $row['amount'], 'KES', (string) $request->user()->base_currency,
+                            (string) $row['date'], $request->boolean('accept_stale_rate'),
+                        );
+                        $request->user()->expenses()->firstOrCreate(['submission_token' => $row['submission_token']], [
+                            'category' => $row['category'],
+                            'category_id' => $expenseCategory?->id,
+                            'amount' => $row['amount'],
+                            'transaction_date' => $row['date'],
+                            'tag' => $tag,
+                            'original_amount' => $row['amount'],
+                            'original_currency' => 'KES',
+                            'exchange_rate' => 1,
+                            'converted_amount' => $row['amount'],
+                            'exchange_rate_updated_at' => now(),
+                            'exchange_rate_source' => 'Statement import (KES)',
+                            ...$snapshot,
+                        ]);
+                    }
                 }
-            }
-        });
+            });
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
+        }
 
         $request->session()->forget(self::SESSION_PREFIX.$batch);
 

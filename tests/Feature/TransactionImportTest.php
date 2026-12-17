@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\ReportingCurrencySnapshotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -53,6 +54,12 @@ class TransactionImportTest extends TestCase
         $this->assertSame('KES', $wallet->currency);
         $this->assertSame((int) $wallet->id, (int) $income->wallet_id);
         $this->assertSame((int) $wallet->id, (int) $expense->wallet_id);
+        $this->assertSame('KES', $income->base_currency);
+        $this->assertSame('15000.00', $income->reporting_amount);
+        $this->assertSame('1.0000000000', $income->reporting_exchange_rate);
+        $this->assertSame('KES', $expense->base_currency);
+        $this->assertSame('1250.50', $expense->reporting_amount);
+        $this->assertSame('1.0000000000', $expense->reporting_exchange_rate);
         $this->assertSame('13749.50', $wallet->fresh()->balance);
     }
 
@@ -76,6 +83,139 @@ class TransactionImportTest extends TestCase
             ->assertSee('KES 1,000,000,000,000.00')
             ->assertSee('KES 999,999,999,999.99')
             ->assertSee('KES 0.01');
+
+        $this->assertDatabaseCount('income', 0);
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
+    public function test_import_confirmation_records_reporting_currency_snapshots_for_income_and_expense(): void
+    {
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+
+        $snapshots = $this->mock(ReportingCurrencySnapshotService::class);
+        $snapshots->shouldReceive('snapshot')
+            ->once()
+            ->with('15000.00', 'KES', 'USD', '2026-11-01', false)
+            ->andReturn([
+                'base_currency' => 'USD',
+                'reporting_amount' => '115.50',
+                'reporting_exchange_rate' => '0.0077000000',
+                'reporting_exchange_rate_date' => '2026-10-30',
+                'reporting_exchange_rate_updated_at' => '2026-10-30 00:00:00',
+                'reporting_exchange_rate_retrieved_at' => '2026-11-01 08:00:00',
+                'reporting_exchange_rate_source' => 'Test historical rate',
+            ]);
+        $snapshots->shouldReceive('snapshot')
+            ->once()
+            ->with('1250.50', 'KES', 'USD', '2026-11-02', false)
+            ->andReturn([
+                'base_currency' => 'USD',
+                'reporting_amount' => '9.63',
+                'reporting_exchange_rate' => '0.0077000000',
+                'reporting_exchange_rate_date' => '2026-10-30',
+                'reporting_exchange_rate_updated_at' => '2026-10-30 00:00:00',
+                'reporting_exchange_rate_retrieved_at' => '2026-11-02 08:00:00',
+                'reporting_exchange_rate_source' => 'Test historical rate',
+            ]);
+
+        $csv = implode("\n", [
+            'type,date,description,amount,category',
+            'income,2026-11-01,Part-time work,15000.00,Scholarship',
+            'expense,2026-11-02,Groceries,1250.50,Food',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
+        ]);
+        $previewUrl = $response->headers->get('Location');
+        $this->assertNotNull($previewUrl);
+
+        $this->assertDatabaseCount('income', 0);
+        $this->assertDatabaseCount('expenses', 0);
+
+        $this->post($previewUrl.'/confirm', [
+            'categories' => [0 => 'Scholarship', 1 => 'Food'],
+            'confirm_unmatched_categories' => '1',
+        ])
+            ->assertRedirect(route('dashboard'));
+
+        $income = $user->income()->firstOrFail();
+        $expense = $user->expenses()->firstOrFail();
+        $this->assertSame('USD', $income->base_currency);
+        $this->assertSame('115.50', $income->reporting_amount);
+        $this->assertSame('0.0077000000', $income->reporting_exchange_rate);
+        $this->assertSame('2026-10-30', $income->reporting_exchange_rate_date->toDateString());
+        $this->assertSame('USD', $expense->base_currency);
+        $this->assertSame('9.63', $expense->reporting_amount);
+        $this->assertSame('0.0077000000', $expense->reporting_exchange_rate);
+        $this->assertSame('2026-10-30', $expense->reporting_exchange_rate_date->toDateString());
+
+        $this->assertSame('KES', $user->wallets()->where('is_default', true)->firstOrFail()->currency);
+    }
+
+    public function test_import_accepts_a_stale_reporting_rate_only_after_explicit_confirmation(): void
+    {
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+
+        $this->mock(ReportingCurrencySnapshotService::class)
+            ->shouldReceive('snapshot')
+            ->once()
+            ->with('1000.00', 'KES', 'USD', '2026-11-01', true)
+            ->andReturn([
+                'base_currency' => 'USD',
+                'reporting_amount' => '7.70',
+                'reporting_exchange_rate' => '0.0077000000',
+                'reporting_exchange_rate_date' => '2026-10-30',
+                'reporting_exchange_rate_updated_at' => '2026-10-30 00:00:00',
+                'reporting_exchange_rate_retrieved_at' => '2026-11-02 08:00:00',
+                'reporting_exchange_rate_source' => 'Test cached historical rate',
+            ]);
+
+        $csv = implode("\n", [
+            'type,date,description,amount',
+            'income,2026-11-01,Salary,1000.00',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
+        ]);
+        $previewUrl = $response->headers->get('Location');
+
+        $this->post($previewUrl.'/confirm', ['accept_stale_rate' => '1'])
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertDatabaseHas('income', [
+            'user_id' => $user->id,
+            'base_currency' => 'USD',
+            'reporting_amount' => '7.70',
+            'reporting_exchange_rate_source' => 'Test cached historical rate',
+        ]);
+    }
+
+    public function test_import_with_unaccepted_stale_reporting_rate_writes_no_transactions(): void
+    {
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'USD'])->save();
+
+        $this->mock(ReportingCurrencySnapshotService::class)
+            ->shouldReceive('snapshot')
+            ->once()
+            ->with('1000.00', 'KES', 'USD', '2026-11-01', false)
+            ->andThrow(new \DomainException('The reporting exchange rate is stale. Explicit acceptance is required.'));
+
+        $csv = implode("\n", [
+            'type,date,description,amount',
+            'income,2026-11-01,Salary,1000.00',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('transactions.csv', $csv),
+        ]);
+        $previewUrl = $response->headers->get('Location');
+        $this->post($previewUrl.'/confirm')
+            ->assertSessionHasErrors('currency');
 
         $this->assertDatabaseCount('income', 0);
         $this->assertDatabaseCount('expenses', 0);
