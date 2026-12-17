@@ -142,6 +142,14 @@ class TransactionImportController extends Controller
         try {
             DB::transaction(function () use ($request, $rows, $taxonomy, $reportingSnapshots): void {
             foreach ($rows as $row) {
+                $existing = $row['type'] === 'income'
+                    ? $request->user()->income()->where('submission_token', $row['submission_token'])->exists()
+                    : $request->user()->expenses()->where('submission_token', $row['submission_token'])->exists();
+
+                if ($existing) {
+                    continue;
+                }
+
                 $tag = $row['tag'] ?? null;
                 $taxonomy->resolveTag($request->user(), $tag);
 
