@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\FinancialInsightsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FinancialInsightsServiceTest extends TestCase
@@ -50,6 +51,118 @@ class FinancialInsightsServiceTest extends TestCase
         $this->assertSame('-0.05', $result['net']);
         $this->assertSame('0.30', $result['top_categories'][0]['amount']);
         $this->assertSame(100.0, $result['top_categories'][0]['share']);
+    }
+
+    public function test_insights_partition_mixed_currency_records_by_reporting_currency(): void
+    {
+        $user = $this->makeUser('mixed-currency-insights@example.test');
+        $today = now()->toDateString();
+        $timestamp = now();
+
+        DB::table('income')->insert([
+            [
+                'user_id' => $user->id,
+                'source' => 'USD contract',
+                'amount' => '500.00',
+                'reporting_amount' => '50.00',
+                'base_currency' => 'USD',
+                'transaction_date' => $today,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'user_id' => $user->id,
+                'source' => 'KES salary',
+                'amount' => '1000.00',
+                'reporting_amount' => '800.00',
+                'base_currency' => 'KES',
+                'transaction_date' => $today,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+        ]);
+        DB::table('expenses')->insert([
+            [
+                'user_id' => $user->id,
+                'category' => 'USD food',
+                'amount' => '300.00',
+                'reporting_amount' => '20.00',
+                'base_currency' => 'USD',
+                'transaction_date' => $today,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'user_id' => $user->id,
+                'category' => 'KES transport',
+                'amount' => '100.00',
+                'reporting_amount' => '30.00',
+                'base_currency' => 'KES',
+                'transaction_date' => $today,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+        ]);
+        DB::table('savings')->insert([
+            [
+                'user_id' => $user->id,
+                'goal' => 'USD reserve',
+                'amount' => '100.00',
+                'reporting_amount' => '10.00',
+                'base_currency' => 'USD',
+                'transaction_date' => $today,
+                'savings_month' => now()->format('Y-m'),
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'user_id' => $user->id,
+                'goal' => 'KES reserve',
+                'amount' => '200.00',
+                'reporting_amount' => '40.00',
+                'base_currency' => 'KES',
+                'transaction_date' => $today,
+                'savings_month' => now()->format('Y-m'),
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+        ]);
+        DB::table('budgets')->insert([
+            [
+                'user_id' => $user->id,
+                'category' => 'USD food',
+                'amount' => '80.00',
+                'base_currency' => 'USD',
+                'budget_month' => now()->format('Y-m'),
+                'date' => now()->startOfMonth()->toDateString(),
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'user_id' => $user->id,
+                'category' => 'KES transport',
+                'amount' => '400.00',
+                'base_currency' => 'KES',
+                'budget_month' => now()->format('Y-m'),
+                'date' => now()->startOfMonth()->toDateString(),
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+        ]);
+
+        $user->forceFill(['base_currency' => 'USD'])->save();
+        $result = app(FinancialInsightsService::class)->forUser($user);
+
+        $this->assertSame('USD', $result['currency']);
+        $this->assertSame('50.00', $result['income']);
+        $this->assertSame('20.00', $result['expenses']);
+        $this->assertSame('10.00', $result['savings']);
+        $this->assertSame('20.00', $result['net']);
+        $this->assertSame('USD food', $result['top_categories'][0]['category']);
+        $this->assertSame('20.00', $result['top_categories'][0]['amount']);
+        $this->assertSame(1, $result['coverage']['income_records']);
+        $this->assertSame(1, $result['coverage']['expense_records']);
+        $this->assertSame(1, $result['coverage']['savings_records']);
     }
 
     public function test_insights_offer_an_optional_savings_target_when_there_is_room(): void
