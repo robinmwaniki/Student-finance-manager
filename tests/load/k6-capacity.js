@@ -70,7 +70,7 @@ function assertSafeTarget() {
         throw new Error('Write modes require ALLOW_SYNTHETIC_WRITES=true and a dedicated synthetic staging account.');
     }
     if (MODE === 'financial-writes') {
-        if (!/^\\d+$/.test(INCOME_WALLET_ID) || !/^\\d+$/.test(EXPENSE_WALLET_ID)) {
+        if (!/^\d+$/.test(INCOME_WALLET_ID) || !/^\d+$/.test(EXPENSE_WALLET_ID)) {
             throw new Error('Financial-write mode requires dedicated synthetic INCOME_WALLET_ID and EXPENSE_WALLET_ID values.');
         }
         if (!/^[0-9a-f]{7}$/.test(RUN_ID)) {
@@ -250,7 +250,7 @@ function financialWrites() {
     }
     const incomeCsrf = extract(/name="csrf-token" content="([^"]+)"/, incomePage.body, 'income CSRF token');
     const incomeDate = extract(/name="transaction_date"[^>]*value="([^"]+)"/, incomePage.body, 'income transaction date');
-    const incomeToken = iterationToken('10000000-');
+    const incomeToken = iterationToken('1');
     const incomeResponse = http.post(BASE_URL + '/income', {
         _token: incomeCsrf,
         submission_token: incomeToken,
@@ -284,7 +284,7 @@ function financialWrites() {
     }
     const expenseCsrf = extract(/name="csrf-token" content="([^"]+)"/, expensePage.body, 'expense CSRF token');
     const expenseDate = extract(/name="transaction_date"[^>]*value="([^"]+)"/, expensePage.body, 'expense transaction date');
-    const expenseToken = iterationToken('20000000-');
+    const expenseToken = iterationToken('2');
     const expenseResponse = http.post(BASE_URL + '/expenses', {
         _token: expenseCsrf,
         submission_token: expenseToken,
