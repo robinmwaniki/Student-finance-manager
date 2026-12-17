@@ -134,7 +134,10 @@ class TransactionImportTest extends TestCase
         $this->assertDatabaseCount('income', 0);
         $this->assertDatabaseCount('expenses', 0);
 
-        $this->post($previewUrl.'/confirm', ['categories' => [0 => 'Scholarship', 1 => 'Food']])
+        $this->post($previewUrl.'/confirm', [
+            'categories' => [0 => 'Scholarship', 1 => 'Food'],
+            'confirm_unmatched_categories' => '1',
+        ])
             ->assertRedirect(route('dashboard'));
 
         $income = $user->income()->firstOrFail();
