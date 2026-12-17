@@ -173,7 +173,13 @@ class FinancialAssistantTest extends TestCase
         ])->assertRedirect()->assertSessionHas('assistant_answer');
 
         Http::assertSent(function (Request $request): bool {
-            $payload = $request->data()['messages'][1]['content'];
+            $data = $request->data();
+            $payload = data_get($data, 'messages.1.content')
+                ?? data_get($data, 'contents.0.parts.0.text');
+
+            if (! is_string($payload)) {
+                return false;
+            }
 
             return str_contains($payload, '"currency": "EUR"')
                 && str_contains($payload, '"income_total": "92.00"')
