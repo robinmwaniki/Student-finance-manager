@@ -4,6 +4,19 @@
 
 Design plus additive schema preparation. The application remains KES-ledger-first. The first schema slice adds a KES-default user reporting currency and income FX snapshots while preserving existing KES amount semantics. It does not enable non-KES wallets, foreign-currency income capture, user-editable base currency, cross-currency transfers, or automatic revaluation.
 
+## Current implementation correction (verified on 2026-12-17)
+
+This section supersedes older phase notes below wherever they describe the current runtime as KES-reporting-only, the reporting currency as read-only, or foreign-currency input as unavailable. Those notes document earlier rollout stages and are retained as historical implementation context.
+
+- Wallets remain KES-only. The amount posted to a wallet is the KES-normalized amount; ordinary transfers remain restricted to same-currency wallets.
+- Income, expense and savings posting accept supported original/input currencies, convert the entered amount to KES for wallet accounting, and retain original amount/currency plus the input-to-KES rate provenance. This is foreign-currency input capture, not foreign-currency wallet accounting.
+- The user can change users.base_currency through the account settings reporting-currency action. The preference change does not rewrite existing transaction snapshots, budget currency snapshots, or recurring schedule snapshots.
+- ReportingCurrencySnapshotService accepts a KES wallet amount and a supported reporting currency. For non-KES reporting currencies it captures a KES-to-reporting rate and immutable reporting amount/provenance; it rejects unsupported currencies, missing/invalid rates, and stale rates without explicit acceptance.
+- Reporting consumers must aggregate by currency. A numeric total across different base_currency values is invalid even if each row has a valid snapshot.
+- Non-KES wallets, cross-currency wallet transfers, and automatic historical revaluation remain disabled.
+
+The remaining issue #178 work is therefore a consumer-completeness and invariant audit: verify every dashboard, budget, savings, report, export, insight, notification, and recurring projection reads the stored reporting snapshot and groups by currency. Do not reopen wallet-currency support as part of this consumer audit.
+
 ## Current implementation verified on `develop`
 
 - Wallet creation in `WalletController` assigns `KES`; the wallet migration also defaults `currency` to `KES`.
