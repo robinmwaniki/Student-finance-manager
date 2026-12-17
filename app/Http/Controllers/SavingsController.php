@@ -31,7 +31,9 @@ class SavingsController extends Controller
             'goals' => $goals,
             'goalPlans' => $planner->forGoals($goals),
             'month' => $month,
-            'monthlyTotal' => $user->savings()->whereBetween('transaction_date', [$start, $end])->sum('amount'),
+            'monthlyTotals' => $user->savings()->whereBetween('transaction_date', [$start, $end])
+                ->selectRaw('base_currency, SUM(reporting_amount) as total')
+                ->groupBy('base_currency')->orderBy('base_currency')->get(),
             'submissionToken' => (string) Str::uuid(),
             'currencies' => $currencies->currencies(),
         ]);
