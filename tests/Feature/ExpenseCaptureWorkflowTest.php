@@ -26,12 +26,27 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $candidate = $parser->parse($message);
 
-        $this->assertSame(1500.0, $candidate['amount']);
+        $this->assertSame('1500.00', $candidate['amount']);
         $this->assertSame('QK12ABCDEF', $candidate['reference']);
         $this->assertSame('JOHN DOE', $candidate['merchant']);
         $this->assertSame('2026-11-19', $candidate['transaction_date']);
         $this->assertNull($parser->parse('QK12ABCDEF Confirmed. Ksh1,500.00 received from JANE DOE on 19/11/26.'));
         $this->assertNull($parser->parse('Your M-Pesa balance is Ksh1,500.00.'));
+    }
+
+    public function test_mpesa_parser_preserves_decimal_minor_units_without_float_conversion(): void
+    {
+        $parser = app(MpesaSmsParser::class);
+        $message = 'QK12ABCDEF Confirmed. Ksh1,234.56 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.';
+
+        $candidate = $parser->parse($message);
+        $this->assertSame('1234.56', $candidate['amount']);
+
+        $rows = $parser->parseMany(
+            'QK12ABCDEF Confirmed. Ksh1,234.56 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            42,
+        );
+        $this->assertSame('1234.56', $rows[0]['amount']);
     }
 
     public function test_mpesa_import_creates_an_idempotent_draft_and_only_confirmation_creates_expense(): void
