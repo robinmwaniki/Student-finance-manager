@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ExpenseCaptureWebhookCredential;
 use App\Models\User;
 use App\Services\BarcodeLookupService;
+use App\Services\ExpenseCaptureService;
 use App\Services\MpesaSmsParser;
 use App\Services\VoiceExpenseParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class ExpenseCaptureWorkflowTest extends TestCase
@@ -386,6 +389,47 @@ class ExpenseCaptureWorkflowTest extends TestCase
             $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $headers, $body)
                 ->assertStatus(401);
         }
+
+        $this->assertDatabaseCount('expense_capture_webhook_events', 0);
+        $this->assertSame(0, $user->expenseCaptureDrafts()->count());
+    }
+
+    public function test_mpesa_webhook_rolls_back_event_record_when_draft_creation_fails(): void
+    {
+        $user = $this->makeUser();
+        $token = 'webhook-rollback-token-'.str_repeat('a', 16);
+        $secret = 'webhook-rollback-secret-'.str_repeat('b', 16);
+        ExpenseCaptureWebhookCredential::query()->create([
+            'user_id' => $user->id,
+            'token_hash' => hash('sha256', $token),
+            'signing_secret' => $secret,
+        ]);
+
+        $payload = [
+            'event_id' => 'event-draft-creation-failure',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+        ];
+        $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $timestamp = (string) now()->timestamp;
+        $this->app->instance(
+            ExpenseCaptureService::class,
+            Mockery::mock(ExpenseCaptureService::class)
+                ->shouldReceive('createDraft')
+                ->once()
+                ->andThrow(new RuntimeException('Simulated draft persistence failure'))
+                ->getMock()
+        );
+
+        $headers = [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $timestamp.'.'.$body, $secret),
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ];
+
+        $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $headers, $body)
+            ->assertStatus(500);
 
         $this->assertDatabaseCount('expense_capture_webhook_events', 0);
         $this->assertSame(0, $user->expenseCaptureDrafts()->count());
