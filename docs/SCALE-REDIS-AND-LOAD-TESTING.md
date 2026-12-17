@@ -21,20 +21,20 @@ Configuration availability is not proof of multi-instance correctness. Before ch
 
 Every response includes `X-Request-ID` and `X-Response-Time-Ms`. Requests slower than `PERFORMANCE_SLOW_REQUEST_THRESHOLD_MS` (default 1,000 ms) emit a structured warning containing route name, HTTP method, response status, duration and peak memory. Request bodies, query strings, raw paths and financial payloads are deliberately excluded. This is diagnostic instrumentation, not fleet-wide metrics, distributed tracing or an agreed production SLO. Correlate slow-request warnings with the request ID while building out DB, queue and infrastructure metrics.
 
-## k6 smoke workload
+## Canonical k6 workload
 
-The opt-in workload is `tests/load/k6-student-finance.js`. It logs in a dedicated synthetic account, repeatedly reads the dashboard and optionally creates small synthetic income/expense records. The script fails closed unless `CONFIRM_STAGING=true` is supplied.
+Use `tests/load/k6-capacity.js` for all new capacity runs. The earlier `tests/load/k6-student-finance.js` is a legacy workload and is not the canonical runbook target; do not use it for new capacity evidence. Follow `docs/CAPACITY-TEST-WORKLOADS.md` and `docs/SCALE-LOAD-TEST-RUNBOOK.md` for the complete safety gate, modes, environment variables, progressive stages and measurements.
 
-Install k6 and run only against an isolated staging deployment:
+The canonical script requires:
 
-```bash
-CONFIRM_STAGING=true BASE_URL=https://staging.example.test TEST_EMAIL=load-test@example.test TEST_PASSWORD='dedicated-secret' VUS=10 DURATION=2m MODE=dashboard k6 run tests/load/k6-student-finance.js
-```
+- `CONFIRM_STAGING=true` and an exact match between `BASE_URL` hostname and `STAGING_HOST`.
+- HTTPS for non-local targets, with credentials, query strings and fragments rejected.
+- A dedicated synthetic staging account supplied through `TEST_EMAIL` and `TEST_PASSWORD`.
+- `VUS` from 1 through 1,000 per generator.
+- Explicit `ALLOW_SYNTHETIC_WRITES=true` for every write mode.
 
-For a mixed read/write workload set `MODE=mixed`. In PowerShell, set `$env:CONFIRM_STAGING='true'` only after verifying the target is isolated staging; set the other variables using `$env:BASE_URL`, `$env:TEST_EMAIL`, `$env:TEST_PASSWORD`, `$env:VUS`, `$env:DURATION` and `$env:MODE`.
+Start with a read-only smoke test (five VUs, two minutes). Write modes create synthetic ledger rows and require dedicated synthetic wallets; they must be run separately after verifying account ownership and cleanup. Never run any workload against production or real-user data.
 
-Mixed mode writes synthetic KES 1.00 transactions tagged `k6-synthetic-load-test`. Clean up only those tagged rows in staging after a run. Never use real user accounts or production data. Never point this script at production.
+## Measurement and claim boundary
 
-Start with 5–10 VUs. Increase gradually only while the generator and staging infrastructure are monitored and stable. Default thresholds (p95 1.5s, p99 3s, error rate below 2%) are provisional smoke-test guardrails, not agreed production SLOs.
-
-Record VU count, duration, generator capacity, app instance count/type, PHP-FPM worker count, Redis tier, PostgreSQL tier, RPS, p50/p95/p99 latency, errors, DB connections, CPU/memory and queue lag. One million connected sessions and one million requests per second are different workloads. A million-user claim requires a distributed test plan, budget approval and measured evidence.
+Record the exact commit, staging topology, generator count/size/region, achieved VUs and RPS, in-flight requests, p50/p95/p99 latency, errors, DB connection/pool metrics, CPU/memory, Redis metrics and queue lag. One million connected sessions, one million active users and one million requests per second are different workloads. A one-million-user claim requires a distributed test plan, approved budget and measured evidence; the current scripts and small staging runs do not establish that capacity.
