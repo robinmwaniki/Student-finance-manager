@@ -2,9 +2,9 @@
 
 ## Purpose and claim boundary
 
-This runbook describes the current opt-in workload in `tests/load/k6-capacity.js`. It is a controlled test procedure, not evidence that the application supports any particular concurrency level. A k6 virtual user (VU), an authenticated but idle session, an active user and an in-flight HTTP request are different measurements; record them separately.
+The canonical workload is `tests/load/k6-capacity.js`, also documented in `docs/CAPACITY-TEST-WORKLOADS.md`. This is a controlled test procedure, not evidence that the application supports any particular concurrency level. A k6 virtual user (VU), an authenticated but idle session, an active user and an in-flight HTTP request are different measurements; record them separately.
 
-The current script supports at most 1,000 VUs per generator. Larger tests require multiple independently monitored generators and a coordinated plan. Do not extrapolate linearly from a small run or claim one-million-user capacity without measured evidence at the agreed workload.
+The script supports at most 1,000 VUs per generator. Larger tests require multiple independently monitored generators and a coordinated plan. Do not extrapolate linearly from a small run or claim one-million-user capacity without measured evidence at the agreed workload.
 
 ## Safety gate
 
@@ -17,29 +17,28 @@ The script refuses to start unless all of the following are true:
 - Non-local targets use HTTPS; URL credentials, query strings and fragments are rejected.
 - `TEST_EMAIL` and `TEST_PASSWORD` belong to a dedicated synthetic staging account.
 - `VUS` is an integer from 1 through 1,000 per generator.
-- Read-only mode is used for the initial smoke test. Any write mode additionally requires `ALLOW_SYNTHETIC_WRITES=true`.
+- Read-only mode is used for the initial smoke test. Every write mode additionally requires `ALLOW_SYNTHETIC_WRITES=true`.
 
 Keep credentials in a protected local environment or secret store. Never commit credentials, paste them into issue comments, or include them in test output or screenshots. Stop if the target, account, or data isolation is uncertain.
 
 ## Current workload modes
 
-The canonical script is `tests/load/k6-capacity.js`.
+The canonical executable is `tests/load/k6-capacity.js`; use this file for all new runs and treat older scripts as legacy unless separately maintained and reviewed.
 
 | Mode | Behavior | Writes |
 |---|---|---|
 | `read-only` | Authenticates each VU, reads the dashboard, then idles for the configured think time | None |
 | `mixed` | Reads the dashboard and one randomly selected reports, wallets, budgets, savings, debts, recurring or notifications page | None |
 | `wallet-transfer` | Reads the dashboard and wallet page, submits a small transfer, then verifies its unique note appears in wallet history | Synthetic wallet transfer per iteration |
+| `financial-writes` | Reads the dashboard, submits one KES 0.01 income and one KES 0.01 expense, then verifies both in history | Two synthetic ledger rows per iteration |
 
 Each VU uses its own k6 cookie jar and reuses its authenticated session across iterations. It re-authenticates only after an authenticated request fails. The dashboard check requires the expected authenticated-page marker; a login redirect or login page must not count as a successful dashboard read.
 
-Wallet-transfer mode creates ledger records in staging. Use two dedicated synthetic wallets with sufficient synthetic balance, and clean up only records created by the dedicated test account after the run. This mode is not part of the initial read-only smoke test.
-
-The `financial-writes` mode exercises one KES 0.01 income and one KES 0.01 expense per iteration using deterministic, unique idempotency tokens. It requires `ALLOW_SYNTHETIC_WRITES=true`, dedicated `INCOME_WALLET_ID` / `EXPENSE_WALLET_ID` values belonging to the synthetic account, and a new unique 7-character hexadecimal `RUN_ID` for each run. The script verifies each row in the corresponding history page. It still does not exercise imports, exports, recurring scheduler execution, or external provider traffic.
+Wallet-transfer mode requires two different, dedicated synthetic KES wallets with sufficient synthetic balance. Financial-write mode requires dedicated synthetic income/expense wallet IDs and a new unique seven-character hexadecimal `RUN_ID` for each run. Both write modes create staging ledger records. Clean up only records created by the dedicated test account after the run. Neither mode exercises imports, exports, recurring scheduler execution, or external provider traffic.
 
 ## Initial read-only smoke test
 
-Start with one generator and five VUs for two minutes. Set the following variables in a protected shell; replace the host and synthetic account values with the exact isolated staging details.
+Start with one generator and five VUs for two minutes. Replace the host and synthetic account values with the exact isolated staging details.
 
 ### Bash
 
@@ -69,7 +68,7 @@ $env:DURATION = '2m'
 k6 run tests/load/k6-capacity.js
 ```
 
-Do not run the test until the dedicated synthetic account and the staging target have been verified. The script is not a substitute for that operational confirmation.
+Do not run the test until the dedicated synthetic account and staging target have been verified.
 
 ## Progressive test sequence
 
@@ -85,7 +84,7 @@ Run one stage at a time. Review application, database, Redis and generator healt
 | Growth 3 | 500 | 10 minutes | mixed |
 | Upper bound | Up to 1,000 | 10 minutes | only after review |
 
-Mixed mode is currently read-only despite its name: it broadens the page mix but does not create transactions. Any future write workload must be separately documented, opt-in and verified to use only synthetic records.
+The growth stages above are read-only page-mix tests. Run write modes separately, initially with one VU and a short duration, after verifying synthetic account/wallet ownership and the cleanup procedure. Do not infer write capacity from read-only results.
 
 Do not increase VUs if the load generator, web service, database or Redis is saturated. A distributed run must record generator count, size, region, CPU/memory and achieved load per generator. Agree any paid-resource budget before provisioning or scaling infrastructure.
 
