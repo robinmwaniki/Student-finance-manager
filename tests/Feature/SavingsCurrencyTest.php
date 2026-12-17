@@ -183,6 +183,46 @@ class SavingsCurrencyTest extends TestCase
         $this->assertSame(0, $user->savings()->count());
     }
 
+    public function test_monthly_summary_groups_reporting_amounts_by_currency_instead_of_mixing_them(): void
+    {
+        $user = $this->makeUser();
+        $date = now(config('app.timezone'))->toDateString();
+
+        $user->savings()->create([
+            'goal' => 'KES contribution',
+            'amount' => '100.00',
+            'transaction_date' => $date,
+            'savings_month' => substr($date, 0, 7),
+        ]);
+        $user->savings()->create([
+            'goal' => 'USD reporting contribution',
+            'amount' => '130.00',
+            'transaction_date' => $date,
+            'savings_month' => substr($date, 0, 7),
+            'original_amount' => '1.00',
+            'original_currency' => 'USD',
+            'exchange_rate' => '130.0000000000',
+            'converted_amount' => '130.00',
+            'exchange_rate_date' => $date,
+            'exchange_rate_updated_at' => now(),
+            'exchange_rate_retrieved_at' => now(),
+            'exchange_rate_source' => 'Savings currency test',
+            'base_currency' => 'USD',
+            'reporting_amount' => '0.75',
+            'reporting_exchange_rate' => '0.0075000000',
+            'reporting_exchange_rate_date' => $date,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Savings reporting test',
+        ]);
+
+        $this->actingAs($user)->get(route('savings.index'))
+            ->assertOk()
+            ->assertSee('KES 100.00')
+            ->assertSee('USD 0.75')
+            ->assertDontSee('KES 230.00');
+    }
+
     private function payload(array $overrides = []): array
     {
         return array_merge([

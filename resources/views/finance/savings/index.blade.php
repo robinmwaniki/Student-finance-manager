@@ -2,7 +2,7 @@
 @section('title','Savings')
 @section('heading','Savings')
 @section('content')
-<div class="card" style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="eyebrow">Monthly contributions</div><div class="stat-value">KES {{ number_format((float) $monthlyTotal, 2) }}</div></div><form method="GET" class="field" style="display:flex;align-items:end;gap:8px"><div><label for="month">Month</label><input id="month" type="month" name="month" value="{{ $month }}"></div><button class="btn" type="submit">Apply</button></form></div></div>
+<div class="card" style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="eyebrow">Monthly contributions</div><div class="stat-value">@forelse($monthlyTotals as $total)<span style="display:inline-block;margin-right:12px">{{ $total->base_currency }} {{ number_format((float) $total->total, 2) }}</span>@empty<span class="muted">0.00</span>@endforelse</div></div><form method="GET" class="field" style="display:flex;align-items:end;gap:8px"><div><label for="month">Month</label><input id="month" type="month" name="month" value="{{ $month }}"></div><button class="btn" type="submit">Apply</button></form></div></div>
 <div class="grid two-col">
 <section class="card"><h2 class="section-heading">Create a savings goal</h2><form method="POST" action="{{ route('savings.goals.store') }}" class="grid" style="grid-template-columns:1fr 1fr;gap:12px">@csrf
 <div class="field"><label for="goal-title">Goal name</label><input id="goal-title" name="title" maxlength="100" placeholder="e.g. Laptop" required></div>
