@@ -56,6 +56,31 @@ class TransactionImportTest extends TestCase
         $this->assertSame('13749.50', $wallet->fresh()->balance);
     }
 
+    public function test_import_preview_totals_and_row_amounts_preserve_large_decimal_values(): void
+    {
+        $user = $this->makeUser();
+        $csv = implode("\n", [
+            'type,date,description,amount',
+            'income,2026-11-01,Large receipt,999999999999.99',
+            'expense,2026-11-02,Small purchase,0.01',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('imports.preview.store'), [
+            'file' => UploadedFile::fake()->createWithContent('large-transactions.csv', $csv),
+        ]);
+
+        $previewUrl = $response->headers->get('Location');
+        $this->assertNotNull($previewUrl);
+        $this->get($previewUrl)
+            ->assertOk()
+            ->assertSee('KES 1,000,000,000,000.00')
+            ->assertSee('KES 999,999,999,999.99')
+            ->assertSee('KES 0.01');
+
+        $this->assertDatabaseCount('income', 0);
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
     public function test_invalid_csv_row_rejects_the_entire_file_without_writing_records(): void
     {
         $user = $this->makeUser();

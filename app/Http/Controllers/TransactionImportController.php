@@ -78,12 +78,31 @@ class TransactionImportController extends Controller
             'rows' => $rows,
             'incomeCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'income')),
             'expenseCount' => count(array_filter($rows, fn ($row) => $row['type'] === 'expense')),
-            'total' => array_sum(array_map(fn ($row) => (float) $row['amount'], $rows)),
+            'totalDisplay' => $this->formatMinorUnits($this->sumMinorUnits($rows)),
             'expenseCategories' => $expenseCategories->pluck('name')->all(),
             'incomeCategories' => $incomeCategories->pluck('name')->all(),
             'unmatchedCategories' => $unmatchedCategories,
             'suggestions' => $suggestions,
         ]);
+    }
+
+    /** @param array<int, array{amount: string}> $rows */
+    private function sumMinorUnits(array $rows): int
+    {
+        $total = 0;
+
+        foreach ($rows as $row) {
+            [$whole, $fraction] = array_pad(explode('.', (string) $row['amount'], 2), 2, '');
+            $minorUnits = ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
+            $total += $minorUnits;
+        }
+
+        return $total;
+    }
+
+    private function formatMinorUnits(int $minorUnits): string
+    {
+        return number_format(intdiv($minorUnits, 100), 0, '.', ',').'.'.str_pad((string) ($minorUnits % 100), 2, '0', STR_PAD_LEFT);
     }
 
     public function confirm(Request $request, string $batch, TransactionTaxonomyService $taxonomy): RedirectResponse
