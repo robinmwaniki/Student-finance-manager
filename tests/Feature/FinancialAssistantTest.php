@@ -145,6 +145,7 @@ class FinancialAssistantTest extends TestCase
             'goal' => 'EUR savings',
             'amount' => '10.00',
             'transaction_date' => $today,
+            'savings_month' => now()->format('Y-m'),
             'base_currency' => 'EUR',
             'reporting_amount' => '9.20',
             'reporting_exchange_rate' => '0.9200000000',
