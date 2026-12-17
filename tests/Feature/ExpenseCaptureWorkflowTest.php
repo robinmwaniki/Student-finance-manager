@@ -409,6 +409,55 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame(0, $user->expenseCaptureDrafts()->count());
     }
 
+    public function test_mpesa_webhook_event_ids_are_isolated_between_users(): void
+    {
+        $owner = $this->makeUser('owner@example.test');
+        $other = $this->makeUser('other@example.test');
+        $credentials = [
+            [$owner, 'owner-webhook-token-'.str_repeat('a', 20), 'owner-signing-secret-'.str_repeat('b', 20)],
+            [$other, 'other-webhook-token-'.str_repeat('c', 20), 'other-signing-secret-'.str_repeat('d', 20)],
+        ];
+
+        $payload = [
+            'event_id' => 'shared-provider-event-001',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+        ];
+        $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $timestamp = (string) now()->timestamp;
+
+        foreach ($credentials as [$user, $token, $secret]) {
+            ExpenseCaptureWebhookCredential::query()->create([
+                'user_id' => $user->id,
+                'token_hash' => hash('sha256', $token),
+                'signing_secret' => $secret,
+            ]);
+
+            $headers = [
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+                'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+                'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $timestamp.'.'.$body, $secret),
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+            ];
+
+            $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $headers, $body)
+                ->assertStatus(202)
+                ->assertJson(['accepted' => true, 'duplicate' => false]);
+        }
+
+        $this->assertSame(1, $owner->expenseCaptureDrafts()->count());
+        $this->assertSame(1, $other->expenseCaptureDrafts()->count());
+        $this->assertDatabaseCount('expense_capture_webhook_events', 2);
+        $this->assertDatabaseHas('expense_capture_webhook_events', [
+            'user_id' => $owner->id,
+            'event_id' => $payload['event_id'],
+        ]);
+        $this->assertDatabaseHas('expense_capture_webhook_events', [
+            'user_id' => $other->id,
+            'event_id' => $payload['event_id'],
+        ]);
+    }
+
     private function fakeReceipt(): UploadedFile
     {
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r1sAAAAASUVORK5CYII=');
