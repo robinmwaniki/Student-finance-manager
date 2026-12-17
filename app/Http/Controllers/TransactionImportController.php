@@ -69,7 +69,7 @@ class TransactionImportController extends Controller
         ];
         $unmatchedCategories = collect($rows)
             ->filter(fn ($row) => trim($row['category'] ?? '') !== ''
-                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true))
+                && !in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true))
             ->map(fn ($row) => ucfirst($row['type']).': '.trim($row['category']))
             ->unique()
             ->values();
@@ -122,7 +122,7 @@ class TransactionImportController extends Controller
         ];
         $hasUnmatchedCategories = collect($rows)->contains(
             fn ($row) => trim($row['category'] ?? '') !== ''
-                && ! in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true),
+                && !in_array(mb_strtolower(trim($row['category'])), $knownCategories[$row['type']] ?? [], true),
         );
 
         $request->validate([
