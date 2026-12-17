@@ -23,6 +23,8 @@ Keep credentials in a protected local environment or secret store. Never commit 
 
 ## Current workload modes
 
+The canonical executable is `tests/load/k6-capacity.js`; use this file for all new runs and treat older scripts as legacy unless separately maintained and reviewed.
+
 | Mode | Behavior | Writes |
 |---|---|---|
 | `read-only` | Authenticates each VU, reads the dashboard, then idles for the configured think time | None |
