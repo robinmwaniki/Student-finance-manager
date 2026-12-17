@@ -146,14 +146,14 @@ class TransactionImportController extends Controller
                     $existing = $row['type'] === 'income'
                         ? $request->user()->income()->where('submission_token', $row['submission_token'])->exists()
                         : $request->user()->expenses()->where('submission_token', $row['submission_token'])->exists();
-    
+
                     if ($existing) {
                         continue;
                     }
-    
+
                     $tag = $row['tag'] ?? null;
                     $taxonomy->resolveTag($request->user(), $tag);
-    
+
                     if ($row['type'] === 'income') {
                         $incomeCategory = $taxonomy->resolveCategory($request->user(), 'income', $row['category'] ?? null);
                         $snapshot = $reportingSnapshots->snapshot(
@@ -191,7 +191,7 @@ class TransactionImportController extends Controller
                         ]);
                     }
                 }
-                });
+            });
         } catch (\DomainException $exception) {
             return back()->withErrors(['currency' => $exception->getMessage()])->withInput();
         }
