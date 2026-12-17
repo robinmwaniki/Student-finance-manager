@@ -359,6 +359,42 @@ class ExpenseCaptureWorkflowTest extends TestCase
             ->assertJson(['accepted' => true, 'duplicate' => false]);
     }
 
+    public function test_disconnect_revokes_current_and_previous_webhook_credentials_immediately(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->post(route('expense-capture.webhook.rotate'))->assertRedirect();
+        $credentials = session('webhook_credentials');
+        $this->assertNotEmpty($credentials['token']);
+        $this->assertNotEmpty($credentials['secret']);
+
+        $this->actingAs($user)->delete(route('expense-capture.webhook.revoke'))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'M-Pesa webhook disconnected. Existing webhook credentials are no longer valid.');
+
+        $this->assertDatabaseMissing('expense_capture_webhook_credentials', ['user_id' => $user->id]);
+
+        $payload = [
+            'event_id' => 'disconnected-event-001',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+        ];
+        $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $timestamp = (string) now()->timestamp;
+        $signature = hash_hmac('sha256', $timestamp.'.'.$body, $credentials['secret']);
+        $headers = [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$credentials['token'],
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+            'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ];
+
+        $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $headers, $body)
+            ->assertStatus(401);
+
+        $this->assertSame(0, $user->expenseCaptureDrafts()->count());
+    }
+
     private function fakeReceipt(): UploadedFile
     {
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r1sAAAAASUVORK5CYII=');
