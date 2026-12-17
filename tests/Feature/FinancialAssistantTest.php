@@ -172,24 +172,26 @@ class FinancialAssistantTest extends TestCase
             'include_financial_summary' => '1',
         ])->assertRedirect()->assertSessionHas('assistant_answer');
 
-        Http::assertSent(function (Request $request): bool {
-            $data = $request->data();
-            $payload = data_get($data, 'messages.1.content')
-                ?? data_get($data, 'contents.0.parts.0.text');
+        Http::assertSentCount(1);
 
-            if (! is_string($payload)) {
-                return false;
-            }
+        $request = Http::recorded()->first()[0];
+        $data = $request->data();
+        $payload = data_get($data, 'messages.1.content')
+            ?? data_get($data, 'contents.0.parts.0.text');
 
-            return str_contains($payload, '"currency": "EUR"')
-                && str_contains($payload, '"income_total": "92.00"')
-                && str_contains($payload, '"expense_total": "23.00"')
-                && str_contains($payload, '"savings_total": "9.20"')
-                && str_contains($payload, '"net_after_savings": "59.80"')
-                && str_contains($payload, '"current_month_budget_limits": "80.00"')
-                && ! str_contains($payload, '900.00')
-                && ! str_contains($payload, '700.00');
-        });
+        $summaryMarker = 'aggregate totals only, no individual transactions or account identifiers:';
+        $this->assertIsString($payload);
+        $summaryJson = trim(substr($payload, strpos($payload, $summaryMarker) + strlen($summaryMarker)));
+        $summary = json_decode($summaryJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('EUR', $summary['currency']);
+        $this->assertSame('92.00', $summary['income_total']);
+        $this->assertSame('23.00', $summary['expense_total']);
+        $this->assertSame('9.20', $summary['savings_total']);
+        $this->assertSame('59.80', $summary['net_after_savings']);
+        $this->assertSame('80.00', $summary['current_month_budget_limits']);
+        $this->assertStringNotContainsString('900.00', $summaryJson);
+        $this->assertStringNotContainsString('700.00', $summaryJson);
     }
 
     public function test_provider_failure_is_graceful_and_does_not_change_finance_records(): void
