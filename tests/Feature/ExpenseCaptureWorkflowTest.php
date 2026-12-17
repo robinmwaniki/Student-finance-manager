@@ -341,6 +341,47 @@ class ExpenseCaptureWorkflowTest extends TestCase
             ->assertSee('Open Food Facts');
     }
 
+    public function test_mpesa_webhook_rolls_back_event_record_when_draft_creation_fails(): void
+    {
+        $user = $this->makeUser();
+        $token = 'webhook-rollback-token-'.str_repeat('a', 16);
+        $secret = 'webhook-rollback-secret-'.str_repeat('b', 16);
+        ExpenseCaptureWebhookCredential::query()->create([
+            'user_id' => $user->id,
+            'token_hash' => hash('sha256', $token),
+            'signing_secret' => $secret,
+        ]);
+
+        $payload = [
+            'event_id' => 'event-draft-creation-failure',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+        ];
+        $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $timestamp = (string) now()->timestamp;
+        $this->app->instance(
+            \\App\\Services\\ExpenseCaptureService::class,
+            \\Mockery::mock(\\App\\Services\\ExpenseCaptureService::class)
+                ->shouldReceive('createDraft')
+                ->once()
+                ->andThrow(new \\RuntimeException('Simulated draft persistence failure'))
+                ->getMock()
+        );
+
+        $headers = [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $timestamp.'.'.$body, $secret),
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ];
+
+        $this->call('POST', '/api/expense-capture/mpesa-webhook', [], [], [], $headers, $body)
+            ->assertStatus(500);
+
+        $this->assertDatabaseCount('expense_capture_webhook_events', 0);
+        $this->assertSame(0, $user->expenseCaptureDrafts()->count());
+    }
+
     public function test_webhook_rotation_keeps_previous_credentials_valid_for_the_grace_period(): void
     {
         $user = $this->makeUser();
