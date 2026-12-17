@@ -35,7 +35,7 @@ Each VU uses its own k6 cookie jar and reuses its authenticated session across i
 
 Wallet-transfer mode creates ledger records in staging. Use two dedicated synthetic wallets with sufficient synthetic balance, and clean up only records created by the dedicated test account after the run. This mode is not part of the initial read-only smoke test.
 
-The current script does not yet exercise income/expense writes, imports, exports, recurring scheduler execution, or external provider traffic. Design and validate those as separate workloads with explicit synthetic-data and idempotency controls before including them in capacity claims.
+The `financial-writes` mode exercises one KES 0.01 income and one KES 0.01 expense per iteration using deterministic, unique idempotency tokens. It requires `ALLOW_SYNTHETIC_WRITES=true` and dedicated `INCOME_WALLET_ID` / `EXPENSE_WALLET_ID` values belonging to the synthetic account. The script verifies each row in the corresponding history page. It still does not exercise imports, exports, recurring scheduler execution, or external provider traffic.
 
 ## Initial read-only smoke test
 
