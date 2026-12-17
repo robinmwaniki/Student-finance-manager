@@ -113,7 +113,7 @@ class TransactionImportTest extends TestCase
                 'reporting_exchange_rate_source' => 'Test historical rate',
             ]);
 
-        $csv = implode("\\n", [
+        $csv = implode("\n", [
             'type,date,description,amount,category',
             'income,2026-11-01,Part-time work,15000.00,Scholarship',
             'expense,2026-11-02,Groceries,1250.50,Food',
@@ -154,9 +154,9 @@ class TransactionImportTest extends TestCase
             ->shouldReceive('snapshot')
             ->once()
             ->with('1000.00', 'KES', 'USD', '2026-11-01', false)
-            ->andThrow(new \\DomainException('The reporting exchange rate is stale. Explicit acceptance is required.'));
+            ->andThrow(new \DomainException('The reporting exchange rate is stale. Explicit acceptance is required.'));
 
-        $csv = implode("\\n", [
+        $csv = implode("\n", [
             'type,date,description,amount',
             'income,2026-11-01,Salary,1000.00',
         ]);
