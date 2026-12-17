@@ -394,7 +394,6 @@ class ExpenseCaptureWorkflowTest extends TestCase
         $this->assertSame(0, $user->expenseCaptureDrafts()->count());
     }
 
-
     public function test_mpesa_webhook_rolls_back_event_record_when_draft_creation_fails(): void
     {
         $user = $this->makeUser();
