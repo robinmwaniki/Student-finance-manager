@@ -13,6 +13,8 @@ const THINK_TIME = Number(__ENV.THINK_TIME_SECONDS || 1);
 const FROM_WALLET_ID = (__ENV.TRANSFER_FROM_WALLET_ID || '').trim();
 const TO_WALLET_ID = (__ENV.TRANSFER_TO_WALLET_ID || '').trim();
 const TRANSFER_AMOUNT = (__ENV.TRANSFER_AMOUNT || '0.01').trim();
+const INCOME_WALLET_ID = (__ENV.INCOME_WALLET_ID || '').trim();
+const EXPENSE_WALLET_ID = (__ENV.EXPENSE_WALLET_ID || '').trim();
 
 function durationMilliseconds(value) {
     const parts = String(value).match(/^(?:\d+(?:ms|s|m|h))+$/);
@@ -50,8 +52,8 @@ function assertSafeTarget() {
     if (parsed.username || parsed.password || parsed.search || parsed.hash) {
         throw new Error('BASE_URL must not contain credentials, query parameters or a fragment.');
     }
-    if (!['read-only', 'mixed', 'wallet-transfer'].includes(MODE)) {
-        throw new Error('MODE must be read-only, mixed or wallet-transfer.');
+    if (!['read-only', 'mixed', 'wallet-transfer', 'financial-writes'].includes(MODE)) {
+        throw new Error('MODE must be read-only, mixed, wallet-transfer or financial-writes.');
     }
     if (!Number.isInteger(VUS) || VUS < 1 || VUS > 1000) {
         throw new Error('VUS must be an integer from 1 to 1000 per generator. Use distributed generators for larger tests.');
@@ -65,6 +67,9 @@ function assertSafeTarget() {
     }
     if (MODE !== 'read-only' && __ENV.ALLOW_SYNTHETIC_WRITES !== 'true') {
         throw new Error('Write modes require ALLOW_SYNTHETIC_WRITES=true and a dedicated synthetic staging account.');
+    }
+    if (MODE === 'financial-writes' && (!/^\\d+$/.test(INCOME_WALLET_ID) || !/^\\d+$/.test(EXPENSE_WALLET_ID))) {
+        throw new Error('Financial-write mode requires dedicated synthetic INCOME_WALLET_ID and EXPENSE_WALLET_ID values.');
     }
     if (MODE === 'wallet-transfer') {
         if (!FROM_WALLET_ID || !TO_WALLET_ID || FROM_WALLET_ID === TO_WALLET_ID) {
@@ -216,6 +221,88 @@ function walletTransfer() {
     });
 }
 
+
+function iterationToken(prefix) {
+    const vu = String(__VU).padStart(6, '0');
+    const iteration = String(__ITER).padStart(6, '0');
+    if (vu.length !== 6 || iteration.length !== 6) {
+        throw new Error('The financial-write workload exceeded its supported deterministic token range.');
+    }
+
+    return prefix + '0000-4000-8000-' + vu + iteration;
+}
+
+function financialWrites() {
+    const marker = 'k6 synthetic finance VU ' + __VU + ' iteration ' + __ITER;
+    const incomePage = http.get(BASE_URL + '/income', {
+        redirects: 0,
+        tags: { endpoint: '/income', operation: 'prepare-synthetic-income' },
+    });
+    if (incomePage.status !== 200) {
+        check(incomePage, { 'income page available for synthetic write': response => response.status === 200 });
+        return;
+    }
+    const incomeCsrf = extract(/name="csrf-token" content="([^"]+)"/, incomePage.body, 'income CSRF token');
+    const incomeDate = extract(/name="transaction_date"[^>]*value="([^"]+)"/, incomePage.body, 'income transaction date');
+    const incomeToken = iterationToken('10000000-');
+    const incomeResponse = http.post(BASE_URL + '/income', {
+        _token: incomeCsrf,
+        submission_token: incomeToken,
+        source: marker,
+        amount: '0.01',
+        currency: 'KES',
+        wallet_id: INCOME_WALLET_ID,
+        transaction_date: incomeDate,
+    }, {
+        redirects: 0,
+        headers: { Accept: 'text/html' },
+        tags: { endpoint: '/income', operation: 'synthetic-income-write' },
+    });
+    const incomeRedirected = [302, 303].includes(incomeResponse.status);
+    const incomeVerify = http.get(BASE_URL + '/income', {
+        redirects: 0,
+        tags: { endpoint: '/income', operation: 'verify-synthetic-income' },
+    });
+    const incomeVisible = incomeVerify.status === 200 && String(incomeVerify.body).includes(marker);
+    check(incomeResponse, { 'synthetic income submission redirects after save': () => incomeRedirected });
+    check(incomeVerify, { 'synthetic income appears in income history': () => incomeVisible });
+    if (!incomeVisible) return;
+
+    const expensePage = http.get(BASE_URL + '/expenses', {
+        redirects: 0,
+        tags: { endpoint: '/expenses', operation: 'prepare-synthetic-expense' },
+    });
+    if (expensePage.status !== 200) {
+        check(expensePage, { 'expense page available for synthetic write': response => response.status === 200 });
+        return;
+    }
+    const expenseCsrf = extract(/name="csrf-token" content="([^"]+)"/, expensePage.body, 'expense CSRF token');
+    const expenseDate = extract(/name="transaction_date"[^>]*value="([^"]+)"/, expensePage.body, 'expense transaction date');
+    const expenseToken = iterationToken('20000000-');
+    const expenseResponse = http.post(BASE_URL + '/expenses', {
+        _token: expenseCsrf,
+        submission_token: expenseToken,
+        category: 'Capacity Test',
+        description: marker,
+        amount: '0.01',
+        currency: 'KES',
+        wallet_id: EXPENSE_WALLET_ID,
+        transaction_date: expenseDate,
+    }, {
+        redirects: 0,
+        headers: { Accept: 'text/html' },
+        tags: { endpoint: '/expenses', operation: 'synthetic-expense-write' },
+    });
+    const expenseRedirected = [302, 303].includes(expenseResponse.status);
+    const expenseVerify = http.get(BASE_URL + '/expenses', {
+        redirects: 0,
+        tags: { endpoint: '/expenses', operation: 'verify-synthetic-expense' },
+    });
+    const expenseVisible = expenseVerify.status === 200 && String(expenseVerify.body).includes(marker);
+    check(expenseResponse, { 'synthetic expense submission redirects after save': () => expenseRedirected });
+    check(expenseVerify, { 'synthetic expense appears in expense history': () => expenseVisible });
+}
+
 export default function () {
     // k6 maintains an isolated cookie jar per VU. Authenticate once and keep
     // the session alive across iterations to model connected users rather
@@ -235,6 +322,8 @@ export default function () {
         authenticatedPage(path);
     } else if (MODE === 'wallet-transfer') {
         walletTransfer();
+    } else if (MODE === 'financial-writes') {
+        financialWrites();
     }
 
     sleep(THINK_TIME);
