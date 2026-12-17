@@ -102,6 +102,98 @@ class FinancialAssistantTest extends TestCase
         });
     }
 
+    public function test_consented_financial_summary_uses_selected_reporting_currency_snapshots(): void
+    {
+        Http::fake(['*' => Http::response([
+            'choices' => [['message' => ['content' => 'Review the totals in your selected currency.']]],
+        ])]);
+        $user = $this->makeUser();
+        $user->forceFill(['base_currency' => 'EUR'])->save();
+        $today = now()->toDateString();
+
+        $user->income()->create([
+            'source' => 'KES income excluded',
+            'amount' => '900.00',
+            'transaction_date' => $today,
+            'base_currency' => 'KES',
+        ]);
+        $user->income()->create([
+            'source' => 'EUR reporting income',
+            'amount' => '100.00',
+            'transaction_date' => $today,
+            'base_currency' => 'EUR',
+            'reporting_amount' => '92.00',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->expenses()->create([
+            'category' => 'EUR expense',
+            'amount' => '25.00',
+            'transaction_date' => $today,
+            'base_currency' => 'EUR',
+            'reporting_amount' => '23.00',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->savings()->create([
+            'goal' => 'EUR savings',
+            'amount' => '10.00',
+            'transaction_date' => $today,
+            'savings_month' => now()->format('Y-m'),
+            'base_currency' => 'EUR',
+            'reporting_amount' => '9.20',
+            'reporting_exchange_rate' => '0.9200000000',
+            'reporting_exchange_rate_date' => $today,
+            'reporting_exchange_rate_updated_at' => now(),
+            'reporting_exchange_rate_retrieved_at' => now(),
+            'reporting_exchange_rate_source' => 'Test snapshot',
+        ]);
+        $user->budgets()->create([
+            'category' => 'EUR budget',
+            'amount' => '80.00',
+            'budget_month' => now()->format('Y-m'),
+            'base_currency' => 'EUR',
+        ]);
+        $user->budgets()->create([
+            'category' => 'KES budget excluded',
+            'amount' => '700.00',
+            'budget_month' => now()->format('Y-m'),
+            'base_currency' => 'KES',
+        ]);
+
+        $this->actingAs($user)->post(route('assistant.ask'), [
+            'question' => 'Can you review my finances in my chosen currency?',
+            'include_financial_summary' => '1',
+        ])->assertRedirect()->assertSessionHas('assistant_answer');
+
+        Http::assertSentCount(1);
+
+        $request = Http::recorded()->first()[0];
+        $data = $request->data();
+        $payload = data_get($data, 'messages.1.content')
+            ?? data_get($data, 'contents.0.parts.0.text');
+
+        $summaryMarker = 'aggregate totals only, no individual transactions or account identifiers:';
+        $this->assertIsString($payload);
+        $summaryJson = trim(substr($payload, strpos($payload, $summaryMarker) + strlen($summaryMarker)));
+        $summary = json_decode($summaryJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('EUR', $summary['currency']);
+        $this->assertSame('92.00', $summary['income_total']);
+        $this->assertSame('23.00', $summary['expense_total']);
+        $this->assertSame('9.20', $summary['savings_total']);
+        $this->assertSame('59.80', $summary['net_after_savings']);
+        $this->assertSame('80.00', $summary['current_month_budget_limits']);
+        $this->assertStringNotContainsString('900.00', $summaryJson);
+        $this->assertStringNotContainsString('700.00', $summaryJson);
+    }
+
     public function test_provider_failure_is_graceful_and_does_not_change_finance_records(): void
     {
         Http::fake(['*' => Http::response(['error' => 'unavailable'], 503)]);
