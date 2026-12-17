@@ -10,7 +10,7 @@ class MpesaSmsParser
     /**
      * Parse one outgoing M-PESA message. Kept for the existing receipt-reading workflow.
      *
-     * @return array{amount: float, transaction_date: ?string, reference: ?string, merchant: ?string, category: string}|null
+     * @return array{amount: string, transaction_date: ?string, reference: ?string, merchant: ?string, category: string}|null
      */
     public function parse(string $message): ?array
     {
@@ -22,8 +22,8 @@ class MpesaSmsParser
             return null;
         }
 
-        $amount = (float) str_replace(',', '', $amountMatch[1]);
-        if ($amount <= 0 || $amount > 999999999999) {
+        $amountMinor = Money::toMinorUnits(str_replace(',', '', $amountMatch[1]));
+        if ($amountMinor <= 0 || $amountMinor > Money::toMinorUnits('999999999999.00')) {
             return null;
         }
 
@@ -40,7 +40,7 @@ class MpesaSmsParser
             : null;
 
         return [
-            'amount' => round($amount, 2),
+            'amount' => Money::fromMinorUnits($amountMinor),
             'transaction_date' => $date,
             'reference' => isset($referenceMatch[1]) ? strtoupper($referenceMatch[1]) : null,
             'merchant' => $merchant !== '' ? mb_substr($merchant, 0, 150) : null,
@@ -73,8 +73,8 @@ class MpesaSmsParser
             if (! preg_match('/\b(?:Ksh|KES)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i', $line, $amountMatch)) {
                 continue;
             }
-            $amount = (float) str_replace(',', '', $amountMatch[1]);
-            if ($amount <= 0 || $amount > 999999999999) {
+            $amountMinor = Money::toMinorUnits(str_replace(',', '', $amountMatch[1]));
+            if ($amountMinor <= 0 || $amountMinor > Money::toMinorUnits('999999999999.00')) {
                 continue;
             }
 
@@ -104,7 +104,7 @@ class MpesaSmsParser
                 'type' => $type,
                 'date' => $date,
                 'description' => $description,
-                'amount' => number_format($amount, 2, '.', ''),
+                'amount' => Money::fromMinorUnits($amountMinor),
                 'category' => $category,
                 'tag' => 'M-PESA '.$reference,
                 'submission_token' => $this->stableToken((string) $userId, $reference),
