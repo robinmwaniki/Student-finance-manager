@@ -108,7 +108,7 @@ class FinancialAssistantTest extends TestCase
             'choices' => [['message' => ['content' => 'Review the totals in your selected currency.']]],
         ])]);
         $user = $this->makeUser();
-        $user->update(['base_currency' => 'EUR']);
+        $user->forceFill(['base_currency' => 'EUR'])->save();
         $today = now()->toDateString();
 
         $user->income()->create([
