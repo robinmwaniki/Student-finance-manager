@@ -19,8 +19,9 @@ This guide defines a safe, repeatable k6 workload for the Student Finance Manage
 | `read-only` | Login once per VU, dashboard, then idle/think time | None |
 | `mixed` | Login, dashboard, and one randomly selected reports/wallets/budgets/savings/debts/recurring/notifications page per iteration | None |
 | `wallet-transfer` | Login and dashboard, then wallet page | One small transfer between two synthetic wallets per iteration |
+| `financial-writes` | Login, dashboard, then income and expense pages | One KES 0.01 income and one KES 0.01 expense per iteration using unique idempotency tokens |
 
-The wallet-transfer workload exercises the authenticated transfer endpoint and its transaction/locking path. It creates staging ledger entries; use a dedicated account and clean up only the test records after the run. It does not exercise income/expense creation, imports, exports, recurring schedule processing, or external providers. Those require separately designed test data and idempotency controls.
+The wallet-transfer workload exercises the authenticated transfer endpoint and its transaction/locking path. The financial-write workload exercises income and expense creation with unique per-VU/per-iteration idempotency tokens and verifies each synthetic row appears in the account history. Both create staging ledger entries; use a dedicated account and clean up only records created by the test account after the run. Neither mode exercises imports, exports, recurring schedule processing, or external providers.
 
 Each VU has its own k6 cookie jar and authenticates once, then reuses that session across iterations. It logs in again only after an authenticated request indicates that the session has expired or become invalid. This avoids accidentally turning every workload iteration into a new login storm. VUs represent active test clients, not necessarily one million simultaneously connected humans. Record achieved VUs, iterations, request rate, and in-flight requests separately.
 
@@ -42,7 +43,17 @@ export DURATION=2m
 k6 run tests/load/k6-capacity.js
 ```
 
-For read-mix mode set `MODE=mixed`. For wallet transfers:
+For read-mix mode set `MODE=mixed`. For income/expense write testing, create two dedicated synthetic KES wallets owned by the test account and supply their IDs. This workload creates two ledger rows per iteration and must only run on disposable staging data:
+
+```bash
+export MODE=financial-writes
+export ALLOW_SYNTHETIC_WRITES=true
+export INCOME_WALLET_ID="123"
+export EXPENSE_WALLET_ID="456"
+k6 run tests/load/k6-capacity.js
+```
+
+For wallet transfers:
 
 ```bash
 export MODE=wallet-transfer
@@ -67,7 +78,7 @@ $env:DURATION = '2m'
 k6 run tests/load/k6-capacity.js
 ```
 
-For write modes, explicitly set `$env:ALLOW_SYNTHETIC_WRITES = 'true'`. Never save credentials in the repository, shell history, test output, or screenshots.
+For financial-write mode, also set `$env:INCOME_WALLET_ID` and `$env:EXPENSE_WALLET_ID` to dedicated synthetic KES wallet IDs. For write modes, explicitly set `$env:ALLOW_SYNTHETIC_WRITES = 'true'`. Never save credentials in the repository, shell history, test output, or screenshots.
 
 ## Progressive execution
 
