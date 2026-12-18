@@ -9,10 +9,10 @@ The first reliable release should continue to support manual entry, CSV/XLSX sta
 
 | Provider / route | Publicly documented capability | What it does not establish | Cost and production status | Recommended treatment |
 | --- | --- | --- | --- | --- |
-| Safaricom Daraja 3.0 | Developer portal offers M-PESA APIs and sandbox application testing. Its published FAQ describes API products, production app approval, HTTPS callback URLs and sandbox credentials. | The reviewed public material does not establish a general consumer endpoint for reading a user's complete M-PESA statement/history. The FAQ says a C2C API is not currently available. | Sandbox credentials are for testing. Production requires the relevant product, approval and business setup; obtain current commercial terms directly from Safaricom. | Treat as a possible merchant/payment callback integration, not as personal-history access. Do not build a “sync M-PESA history” feature on this assumption. |
-| KCB BUNI | Developer portal lists payment collection/disbursement, interoperability and account-service capabilities. Public descriptions include forex, instant payment notifications, bill query and account/customer validation. | The reviewed catalogue does not establish a general personal current/savings-account transaction-history feed for this app. Payment notifications are not equivalent to historical statement access. | BUNI states sandbox development is free. Its FAQ says production may incur standard KCB tariff charges and requires a KCB or VOOMA account; production credentials are requested after sandbox testing. | Evaluate only a specific account-information API after KCB confirms scope, eligibility, customer consent model, production approval and fees in writing. |
-| Equity Bank developer portal | An official developer portal describes an API ecosystem and publishes example transaction API shapes. | Public landing-page claims do not by themselves establish a supported personal-account aggregation/statement product, its data scopes, onboarding or service-level terms. | Pricing, eligibility, production approval and access to customer account data were not verified from the public material reviewed. | Contact Equity's API/partnership team for a documented account-information product and production onboarding pack before implementation. |
-| Co-operative Bank | No public developer/API catalogue for consumer transaction-history access was verified in this research pass. | This is not proof that private partner APIs do not exist. | Pricing, eligibility and partner onboarding remain unverified. | Request written confirmation from the bank; do not scrape internet banking or collect bank passwords as a workaround. |
+| Safaricom Daraja 3.0 | Developer portal offers M-PESA APIs and sandbox application testing. Its published FAQ describes API products, production app approval, HTTPS callback URLs and sandbox credentials. | The FAQ says there is no C2C API currently available. Daraja payment initiation and merchant callbacks are not a general consumer M-PESA statement feed. | Sandbox credentials are for testing. Production requires the relevant product, approval and business setup; obtain current commercial terms directly from Safaricom. | Use only for documented merchant/payment use cases. Do not build personal M-PESA history sync on this assumption. |
+| KCB BUNI | The current BUNI portal lists Account Services and Transaction Services, including Account Details, Transaction Query, Transaction Statement, Transaction Status and instant notifications. This is a credible statement/transaction-data candidate. | Public catalogue labels do not establish whether statement endpoints are available to an individual consumer account, their historical lookback, consent/authorization model or exact data fields. Detailed API docs require portal access. | BUNI says sandbox development is free; production transaction fees may apply under KCB's tariff. Production requires a KCB or VOOMA account and a separate request for production credentials after sandbox testing. | Prioritize written confirmation of Transaction Statement/Query eligibility, consumer-account access, consent flow, statement period, fees and production onboarding. |
+| Equity Bank | Equity's official Host-to-Host & API Integration page describes institution/ERP and government-platform integrations for payments, collections and reporting, including real-time APIs. | The public page does not establish a general consumer account-history API or a personal-account aggregation product for this app. | Published requirements include an active Equity account, KYC, a signed integration request/agreement and technical documentation/test environment. Host-to-host installation is listed as free; transaction charges follow the prevailing tariff. | Treat as a corporate/institutional partnership route. Ask Equity whether an approved read-only account-statement/transaction API is available to this use case. |
+| Co-operative Bank / Co-op Connect | The bank's official Corporate & Institutional Banking page describes Co-op Connect as an API-based integration exposing core banking services. Its Account Services list includes balance enquiry, full bank statement, mini bank statement and instant transaction notification. | The page is positioned for corporate/institutional customers; it does not establish that an individual retail customer or this personal-finance app qualifies. Exact statement fields, lookback, consent model and notification contract require confirmation. | Account tariffs vary by account type. The public page does not publish Co-op Connect API pricing or consumer eligibility; the bank links a dedicated developer portal. | This is a strong statement-data candidate. Confirm retail-account eligibility, user authorization, statement history limits, fees, sandbox and production approval before implementation. |
 | User-provided CSV/XLSX/PDF statement | Works without a live provider partnership and can support multiple banks when formats are documented. | Format variation, duplicate rows and incomplete descriptions require user review; PDFs may need a separate parser. | No provider API fee; user obtains their own statement. | Keep this as the baseline import path. Parse locally where practical, show a preview, and only post after explicit confirmation. |
 
 ## Provider notes and evidence
@@ -21,7 +21,7 @@ The first reliable release should continue to support manual entry, CSV/XLSX sta
 
 - The Daraja developer portal describes a platform for Safaricom/M-PESA APIs and supports creating sandbox applications for simulation.
 - The official FAQ documents sandbox test credentials, API-product activation, production approval and HTTPS production callback requirements.
-- The same FAQ says there is no C2C API available at the time of review. That is a material limitation for a personal-finance application seeking to read arbitrary consumer-to-consumer transfers.
+- The same FAQ says there is no C2C API available at the time of review. This limits direct person-to-person payment API coverage; it does not rule out separate approved bank account-information services.
 - Daraja payment APIs should be evaluated only for their documented use cases (for example, merchant payment initiation or callbacks). A callback for a payment made to a business shortcode is not a user's complete M-PESA statement.
 
 Official references:
@@ -30,8 +30,8 @@ Official references:
 
 ### KCB BUNI
 
-- BUNI's public catalogue describes sending and receiving payments, interoperability and account services.
-- Its account-service examples include forex, instant payment notifications, bill query and account/customer validation. Confirm whether any currently published product exposes historical transaction data before designing an adapter.
+- The current BUNI portal groups APIs into Account Services and Transaction Services. The public portal lists Account Details, Transaction Statement, Transaction Query, Transaction Status and instant notifications.
+- These product names make BUNI a credible candidate for transaction retrieval. The detailed API contract requires portal access; confirm individual-account eligibility, read-only scope, consent/authorization, history window, pagination, fields and rate limits before implementation.
 - BUNI's FAQ says sandbox development is free, production transaction fees may apply under KCB's tariff, and production use requires a KCB or VOOMA account. It directs developers to request production credentials after sandbox testing.
 - Sandbox data is test data, not real customer data.
 
@@ -40,20 +40,33 @@ Official references:
 - https://buni.kcbgroup.com/discover-apis
 - https://buni.kcbgroup.com/faqs/
 - https://buni.kcbgroup.com/getting-started
+- https://sandbox.buni.kcbgroup.com/devportal/
 
 ### Equity Bank
 
-- Equity publishes an official developer portal describing its API ecosystem and examples.
-- Before treating it as an account-data source, obtain the current API catalogue and written answers on supported account types, read-only transaction scopes, customer consent/authorization, production eligibility, pricing, rate limits, audit requirements and incident support.
+- Equity's official Host-to-Host & API Integration page describes direct system integration between an institution's ERP or government platform and Equity for automated payments, collections and reporting. It lists real-time APIs for collections, validation and payments.
+- Published onboarding requirements include an active Equity account, KYC documents, a signed integration request/agreement, and technical documentation plus a test environment from the institution. Host-to-host installation is listed as free; transaction charges follow the prevailing tariff.
+- This is an institutional integration route, not proof of a general personal-account statement API. Ask Equity for written confirmation of any read-only account-information product and its eligibility for this use case.
 
 Official reference:
-- https://api-devops.developer.azure-api.net/
+- https://equitygroupholdings.com/ke/pay-send-money/corporate-institutional-banking/payment-services/host-to-host-api-integration/
 
 ### Co-operative Bank
 
-- This research pass did not verify a public consumer account-information API catalogue.
-- Ask the bank whether it offers a partner API, statement feed or secure consent-based account-information service, and request its onboarding, security, pricing and production documentation.
-- Do not infer non-availability from the absence of a public developer portal.
+- Co-op's official Corporate & Institutional Banking page describes Co-op Connect as an API-based integration that exposes core banking services. Its published Account Services list includes balance enquiry, full bank statement, mini bank statement and instant transaction notification.
+- The page is positioned for corporate/institutional customers. It does not establish retail-customer eligibility for this personal-finance app, the consent model, historical lookback or API charges. The bank links a dedicated developer portal from the same page.
+- Ask Co-op's API/relationship team for eligibility, authorization, data scope, statement limits, fees, sandbox and production onboarding.
+
+Official references:
+- https://www.co-opbank.co.ke/corporate/ict-infrastructure-construction/
+- https://developer.co-opbank.co.ke/devportal/
+
+## Recommended provider follow-up order
+
+1. **Co-operative Bank Co-op Connect:** request details for Full Bank Statement, Mini Bank Statement and Instant Transaction Notification. Confirm whether individual retail customers can authorize a third-party personal-finance application, or whether the offering is limited to corporate/institutional integrations.
+2. **KCB BUNI:** request the Transaction Statement and Transaction Query API contracts and confirm individual-account authorization, supported history window and production eligibility.
+3. **Equity Bank:** request a read-only account-information/statement capability under its Host-to-Host/API partnership route; do not treat payment/collection APIs as statement access.
+4. **Safaricom Daraja:** retain for documented merchant payment initiation and callbacks; do not assume it can retrieve an individual's M-PESA history.
 
 ## Required provider due diligence
 
