@@ -167,7 +167,7 @@ The currency-conversion experience now uses Frankfurter v2 reference rates, incl
 
 This remains a display/conversion capability only. Expenses continue to post normalized KES amounts with immutable original amount/currency and rate metadata. KES-only wallet creation and same-currency transfer guards remain enforced. No historical transaction is recalculated when a new reference rate arrives.
 
-Issue #178 remains the hand-off for immutable multi-currency transaction snapshots, explicit wallet/base currency semantics, conversion transfers, and any later non-KES wallet support. Do not remove the KES guards as part of the rate-provider work.
+Issue #178 is complete for supported foreign-currency transaction input, immutable original/reporting snapshots, user-selected reporting currency, currency-partitioned consumers, and safe KES-only wallet/transfer invariants. Non-KES wallet balances and explicit FX transfers remain intentionally disabled; treat those as a separate future feature with its own scoped issue and migration plan. Do not remove the KES guards as part of the rate-provider work.
 
 
 ## Immutable reporting snapshot contract (issue #287)
