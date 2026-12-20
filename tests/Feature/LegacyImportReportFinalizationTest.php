@@ -8,21 +8,27 @@ use Tests\TestCase;
 
 class LegacyImportReportFinalizationTest extends TestCase
 {
-    public function test_report_is_prepared_before_target_commit_and_finalized_after_commit(): void
+    public function test_report_destination_is_reserved_before_transaction_and_written_before_commit(): void
     {
         $source = file_get_contents(base_path('app/Console/Commands/ImportLegacyFinanceData.php'));
 
         $this->assertNotFalse($source);
-        $prepare = strpos($source, '$this->preparePrivateReport(');
+        $reserve = strpos($source, '$this->createPrivateReportDestination();');
+        $targetBegin = strpos($source, '$target->beginTransaction();');
+        $write = strpos($source, '$this->writePrivateReport(');
         $targetCommit = strpos($source, '$target->commit();');
         $sourceCommit = strpos($source, '$source->commit();');
         $finalize = strpos($source, '$this->finalizePrivateReport(');
 
-        $this->assertNotFalse($prepare);
+        $this->assertNotFalse($reserve);
+        $this->assertNotFalse($targetBegin);
+        $this->assertNotFalse($write);
         $this->assertNotFalse($targetCommit);
         $this->assertNotFalse($sourceCommit);
         $this->assertNotFalse($finalize);
-        $this->assertTrue($prepare < $targetCommit);
+        $this->assertTrue($reserve < $targetBegin);
+        $this->assertTrue($targetBegin < $write);
+        $this->assertTrue($write < $targetCommit);
         $this->assertTrue($targetCommit < $sourceCommit);
         $this->assertTrue($sourceCommit < $finalize);
         $this->assertStringContainsString('The PostgreSQL import committed, but report finalization did not complete.', $source);
