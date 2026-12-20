@@ -8,7 +8,6 @@ use Tests\TestCase;
 
 class LegacyImportReportFinalizationTest extends TestCase
 {
-
     public function test_report_is_prepared_before_target_commit_and_finalized_after_commit(): void
     {
         $source = file_get_contents(base_path('app/Console/Commands/ImportLegacyFinanceData.php'));
