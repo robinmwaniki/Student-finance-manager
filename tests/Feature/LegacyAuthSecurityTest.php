@@ -6,7 +6,6 @@ use Tests\TestCase;
 
 class LegacyAuthSecurityTest extends TestCase
 {
-
     public function test_legacy_auth_security_files_have_valid_php_syntax(): void
     {
         $files = [
@@ -143,7 +142,6 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertGreaterThan(strpos($profile, 'move_uploaded_file'), strpos($profile, 'unlink($oldAvatarPath)'));
     }
 
-
     public function test_legacy_finance_mutations_require_csrf_and_use_post(): void
     {
         $paths = [
@@ -188,7 +186,6 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('action="copy_budget.php"', $budget);
         $this->assertStringContainsString('name="csrf_token"', $budget);
     }
-
 
     public function test_account_deletion_uses_the_complete_csrf_protected_cleanup_endpoint(): void
     {
