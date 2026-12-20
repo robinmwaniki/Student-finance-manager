@@ -398,9 +398,12 @@ class HouseholdCollaborationTest extends TestCase
         ];
 
         $this->actingAs($firstEditor)->post(route('households.budgets.contribute', [$household, $budget]), $payload)
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->flushSession();
         $this->actingAs($secondEditor)->post(route('households.budgets.contribute', [$household, $budget]), $payload)
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('household_budget_contributions', 2);
         $this->assertDatabaseHas('household_budget_contributions', ['user_id' => $firstEditor->id, 'idempotency_key' => $key]);
