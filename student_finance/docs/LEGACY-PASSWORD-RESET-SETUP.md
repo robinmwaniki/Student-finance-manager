@@ -23,3 +23,13 @@ If either environment variable is missing or PHP mail delivery returns failure, 
 8. Disable mail delivery and confirm the reset token is cleared and no link is shown in the response.
 
 This change does not configure or send mail from the developer's machine and does not add SMTP secrets to the repository.
+
+## Authentication abuse limits
+
+The legacy login and password-reset endpoints use the persistent `auth_rate_limits` table. Bucket identifiers are SHA-256 hashes derived from the request scope, client IP, and normalized account identifier; raw IP addresses and email addresses are not stored in this table.
+
+- Login: 10 attempts per account/IP bucket and 40 attempts per IP bucket in a 15-minute window. A successful login clears that account/IP bucket.
+- Password reset: 3 requests per account/IP bucket and 10 requests per IP bucket in a 15-minute window. The response remains generic when a request is throttled.
+- If the rate-limit table is unavailable, authentication and reset requests fail closed.
+
+For an existing legacy database, apply `student_finance/schema/add-auth-rate-limits.sql` once before deploying the updated PHP files. Fresh local databases created from `student_finance/schema/legacy-finance-schema.sql` already include the table. The helper opportunistically removes expired hashed buckets; the table contains no raw account or network identifiers.
