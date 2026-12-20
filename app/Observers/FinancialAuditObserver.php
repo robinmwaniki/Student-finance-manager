@@ -13,6 +13,8 @@ class FinancialAuditObserver
         'category',
         'source',
         'transaction_date',
+        'contribution_date',
+        'repayment_date',
         'wallet_id',
         'from_wallet_id',
         'to_wallet_id',
@@ -20,8 +22,19 @@ class FinancialAuditObserver
         'currency',
         'original_currency',
         'goal_id',
+        'debt_id',
         'budget_month',
+        'limit_amount',
         'is_default',
+        'opening_balance',
+        'type',
+        'due_date',
+        'status',
+        'target_amount',
+        'current_amount',
+        'frequency',
+        'next_due',
+        'active',
     ];
 
     public function created(Model $model): void
