@@ -56,6 +56,9 @@ class LegacyImportSchemaPreflightTest extends TestCase
                 : ['id', 'fullname', 'email', 'password', 'points', 'avatar', 'user_id', 'category', 'source', 'date', 'tag', 'amount', 'limit_amount', 'budget_month', 'title', 'target_amount', 'current_amount', 'due_date', 'status', 'notes', 'goal', 'savings_month', 'description', 'type', 'unlocked_at', 'message', 'read_at', 'frequency', 'next_due', 'label', 'day_of_month', 'active', 'recurring_id', 'applied_month', 'applied_at']
         );
         $targetSchema->shouldReceive('hasTable')->once()->with('users')->andReturn(true);
+        // The importer verifies the corresponding target table before it
+        // validates the source columns, so both target tables must exist here.
+        $targetSchema->shouldReceive('hasTable')->once()->with('income')->andReturn(true);
 
         try {
             $this->artisan('finance:import-legacy')
