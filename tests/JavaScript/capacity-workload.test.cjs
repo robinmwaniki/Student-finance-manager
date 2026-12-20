@@ -30,9 +30,10 @@ test('capacity workload remains restricted to explicitly confirmed staging hosts
 
 test('capacity workload rejects invalid or excessive run durations before starting', () => {
     assert.match(workload, /function durationMilliseconds\(value\)/);
-    assert.match(workload, /MAX_DURATION_MS = 60 \* 60 \* 1000/);
+    assert.match(workload, /MAX_DURATION_MS = 59\.5 \* 60 \* 1000/);
+    assert.match(workload, /gracefulStop: '30s'/);
+    assert.match(workload, /DURATION must be a valid positive k6 duration no longer than 59m30s/);
     assert.match(workload, /durationMs <= 0 \|\| durationMs > MAX_DURATION_MS/);
-    assert.match(workload, /no longer than 1h per run/);
 });
 
 test('legacy workload requires an exact staging host and safe URL', () => {
