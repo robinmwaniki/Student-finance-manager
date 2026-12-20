@@ -155,12 +155,38 @@ if (isset($_POST['action']) && $_POST['action'] === 'delete_account') {
         $flashMsg  = 'Incorrect email or password. Account not deleted.';
         $flashType = 'error';
     } else {
-        $stmt = $conn->prepare("DELETE FROM users WHERE id=?");
-        $stmt->bind_param("i", $user_id);
-        $stmt->execute();
-        session_destroy();
-        header("Location: login.php");
-        exit();
+        try {
+            $conn->begin_transaction();
+            $stmt = $conn->prepare("DELETE FROM users WHERE id=?");
+            $stmt->bind_param("i", $user_id);
+            $stmt->execute();
+
+            if ($stmt->affected_rows !== 1) {
+                throw new RuntimeException('Account deletion did not complete.');
+            }
+
+            $conn->commit();
+        } catch (Throwable $exception) {
+            $conn->rollback();
+            $flashMsg = 'Account deletion could not be completed.';
+            $flashType = 'error';
+        }
+
+        if (empty($flashMsg)) {
+            $params = session_get_cookie_params();
+            session_unset();
+            session_destroy();
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => $params['path'] ?: '/',
+                'domain' => $params['domain'],
+                'secure' => $params['secure'],
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+            header("Location: login.php");
+            exit();
+        }
     }
 }
 
