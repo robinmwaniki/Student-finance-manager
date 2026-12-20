@@ -17,7 +17,13 @@ function finance_send_password_reset_email(string $email, string $fullName, stri
     $host = strtolower((string) ($parts['host'] ?? ''));
     $scheme = strtolower((string) ($parts['scheme'] ?? ''));
 
-    if ($scheme !== 'https' && ! in_array($host, ['localhost', '127.0.0.1'], true)) {
+    if (
+        ($scheme !== 'https' && ! in_array($host, ['localhost', '127.0.0.1'], true))
+        || isset($parts['user'])
+        || isset($parts['pass'])
+        || isset($parts['query'])
+        || isset($parts['fragment'])
+    ) {
         return false;
     }
 
