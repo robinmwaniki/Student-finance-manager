@@ -95,6 +95,31 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringNotContainsString('REMOTE_ADDR', $schema);
     }
 
+
+    public function test_rate_limit_bucket_keys_are_normalized_and_do_not_expose_identifiers(): void
+    {
+        require_once base_path('student_finance/auth/rate_limit.php');
+
+        $originalAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.25';
+
+        try {
+            $first = finance_rate_limit_key('login-account', 'Robin@Example.test');
+            $second = finance_rate_limit_key('login-account', 'robin@example.test');
+
+            $this->assertSame($first, $second);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $first);
+            $this->assertStringNotContainsString('203.0.113.25', $first);
+            $this->assertStringNotContainsString('robin@example.test', $first);
+        } finally {
+            if ($originalAddress === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $originalAddress;
+            }
+        }
+    }
+
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
     {
         $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
