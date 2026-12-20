@@ -112,7 +112,11 @@ final class SavingsLedgerService
             $update->execute();
 
             $oldGoalId = (int) ($oldEntry['savings_goal_id'] ?? 0);
-            foreach (array_unique(array_filter([$oldGoalId, $goalId])) as $affectedGoalId) {
+            if ($oldGoalId <= 0) {
+                throw new RuntimeException('This historical contribution has no unambiguous goal link and requires manual review.');
+            }
+
+            foreach (array_unique([$oldGoalId, $goalId]) as $affectedGoalId) {
                 $this->reconcileGoal((int) $affectedGoalId);
             }
         });
@@ -145,9 +149,11 @@ final class SavingsLedgerService
             }
 
             $goalId = (int) ($entry['savings_goal_id'] ?? 0);
-            if ($goalId > 0) {
-                $this->reconcileGoal($goalId);
+            if ($goalId <= 0) {
+                throw new RuntimeException('This historical contribution has no unambiguous goal link and requires manual review.');
             }
+
+            $this->reconcileGoal($goalId);
         });
     }
 
@@ -155,12 +161,16 @@ final class SavingsLedgerService
     {
         $userId = $this->userId;
         $findGoal = $this->connection->prepare(
-            'SELECT id FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
+            'SELECT target_amount, legacy_unlinked_amount
+             FROM savings_goals
+             WHERE id=? AND user_id=?
+             FOR UPDATE'
         );
         $findGoal->bind_param('ii', $goalId, $userId);
         $findGoal->execute();
+        $goal = $findGoal->get_result()->fetch_assoc();
 
-        if (! $findGoal->get_result()->fetch_assoc()) {
+        if (! $goal) {
             throw new RuntimeException('The savings goal is unavailable.');
         }
 
@@ -171,19 +181,42 @@ final class SavingsLedgerService
         );
         $sum->bind_param('ii', $goalId, $userId);
         $sum->execute();
-        $total = (string) ($sum->get_result()->fetch_assoc()['total'] ?? '0.00');
+        $linkedCents = $this->decimalToCents((string) ($sum->get_result()->fetch_assoc()['total'] ?? '0.00'));
+        $legacyCents = $this->decimalToCents((string) $goal['legacy_unlinked_amount']);
+        $totalCents = $linkedCents + $legacyCents;
+
+        if ($totalCents > 9999999999) {
+            throw new RuntimeException('The reconciled savings balance exceeds the supported database range.');
+        }
+
+        $total = $this->formatCents($totalCents);
+        $target = $goal['target_amount'];
+        $status = $target !== null && $this->decimalToCents((string) $target) > 0
+            && $totalCents >= $this->decimalToCents((string) $target)
+            ? 'completed'
+            : 'active';
 
         $update = $this->connection->prepare(
-            "UPDATE savings_goals
-             SET current_amount=?,
-                 status=CASE
-                     WHEN target_amount IS NOT NULL AND target_amount > 0 AND ? >= target_amount THEN 'completed'
-                     ELSE 'active'
-                 END
-             WHERE id=? AND user_id=?"
+            'UPDATE savings_goals SET current_amount=?, status=? WHERE id=? AND user_id=?'
         );
-        $update->bind_param('ssii', $total, $total, $goalId, $userId);
+        $update->bind_param('ssii', $total, $status, $goalId, $userId);
         $update->execute();
+    }
+
+    private function decimalToCents(string $amount): int
+    {
+        if (! preg_match('/^\\d{1,10}(?:\\.\\d{1,2})?$/D', $amount)) {
+            throw new RuntimeException('A stored savings amount is outside the supported decimal format.');
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '0');
+
+        return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
+    }
+
+    private function formatCents(int $cents): string
+    {
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
     private function assertValidAmountAndDate(string $amount, string $date): void
