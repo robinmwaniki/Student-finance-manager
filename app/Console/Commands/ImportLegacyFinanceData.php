@@ -141,7 +141,7 @@ class ImportLegacyFinanceData extends Command
             return collect($this->counts)->sum('rejected') > 0 ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
             if ($targetCommitted) {
-                $this->error('The PostgreSQL import committed, but report finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: 'no temporary report path is available').'. Error: '.$exception->getMessage());
+                $this->error('The PostgreSQL import committed, but report finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: ($finalReportPath ?: 'no temporary report path is available')).'. Error: '.$exception->getMessage());
             } else {
                 $this->error('Legacy import stopped safely before the target commit: '.$exception->getMessage());
             }
@@ -751,13 +751,16 @@ class ImportLegacyFinanceData extends Command
 
     private function finalizePrivateReport(string $temporaryPath, string $finalPath): void
     {
-        if (file_exists($finalPath)) {
-            throw new RuntimeException('The reconciliation report destination appeared before finalization; the temporary report was retained.');
+        // link() creates the final name atomically and fails if it already
+        // exists, unlike rename() which can replace a file in a race.
+        if (! @link($temporaryPath, $finalPath)) {
+            throw new RuntimeException('Could not atomically finalize the reconciliation report without overwriting an existing file; the temporary report was retained.');
         }
 
-        if (! @rename($temporaryPath, $finalPath)) {
-            throw new RuntimeException('Could not atomically finalize the reconciliation report; the temporary report was retained.');
-        }
+        // The final hard link now points at the fully written, permission-
+        // restricted report. Failure to remove the temporary alias does not
+        // invalidate the finalized report.
+        @unlink($temporaryPath);
     }
 
     private function financialTotalsByUser(Connection $source, Connection $target): array
