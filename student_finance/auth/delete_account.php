@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 include 'config.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         session_destroy();
 
         // STEP 5: Set flash message and redirect
-        session_start(); // start session again to store message
+        session_start(); // restart only after deleting the account
         $_SESSION['flash_message'] = "Account deleted successfully!";
         $_SESSION['flash_type'] = "success";
         header("Location: /student_finance/index.php");
