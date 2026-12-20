@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\FinancialAuditRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,7 +122,7 @@ class DebtController extends Controller
         return back()->with('success', 'Repayment recorded.');
     }
 
-    public function update(Request $request, int $debt): RedirectResponse
+    public function update(Request $request, int $debt, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -135,8 +136,16 @@ class DebtController extends Controller
         $paidCents = $this->toCents((string) $record->repayments()->sum('amount'));
         abort_if($record->status === 'paid', 422, 'A settled debt cannot be edited.');
         abort_if($this->toCents((string) $data['amount']) < $paidCents, 422, 'Debt amount cannot be lower than repayments already recorded.');
-        $updated = $user->debts()->whereKey($debt)->where('lock_version', (int) $data['lock_version'])
-            ->update([...$data, 'status' => $paidCents > 0 ? 'partially_paid' : 'pending', 'lock_version' => DB::raw('lock_version + 1')]);
+        $updated = DB::transaction(function () use ($user, $debt, $data, $paidCents, $audit): int {
+            $updated = $user->debts()->whereKey($debt)->where('lock_version', (int) $data['lock_version'])
+                ->update([...$data, 'status' => $paidCents > 0 ? 'partially_paid' : 'pending', 'lock_version' => DB::raw('lock_version + 1')]);
+
+            if ($updated === 1) {
+                $audit->record((int) $user->id, 'updated', 'Debt', (string) $debt, array_keys($data), (int) $user->id);
+            }
+
+            return $updated;
+        });
         abort_unless($updated === 1, 409, 'This debt record changed after you opened it. Refresh and try again.');
 
         return back()->with('success', 'Debt record updated.');
@@ -149,13 +158,21 @@ class DebtController extends Controller
         return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
     }
 
-    public function destroy(Request $request, int $debt): RedirectResponse
+    public function destroy(Request $request, int $debt, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
         $user = $request->user();
-        $record = $user->debts()->whereKey($debt)->lockForUpdate()->firstOrFail();
-        abort_if($record->repayments()->exists(), 422, 'A debt with repayment history cannot be deleted.');
-        $deleted = $user->debts()->whereKey($debt)->where('lock_version', (int) $data['lock_version'])->delete();
+        $deleted = DB::transaction(function () use ($user, $debt, $data, $audit): int {
+            $record = $user->debts()->whereKey($debt)->lockForUpdate()->firstOrFail();
+            abort_if($record->repayments()->exists(), 422, 'A debt with repayment history cannot be deleted.');
+            $deleted = $user->debts()->whereKey($debt)->where('lock_version', (int) $data['lock_version'])->delete();
+
+            if ($deleted === 1) {
+                $audit->record((int) $user->id, 'deleted', 'Debt', (string) $record->id, [], (int) $user->id);
+            }
+
+            return $deleted;
+        });
         abort_unless($deleted === 1, 409, 'This debt record changed after you opened it. Refresh before deleting it.');
 
         return back()->with('success', 'Debt record deleted.');
