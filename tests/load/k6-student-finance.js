@@ -2,16 +2,67 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 const BASE_URL = (__ENV.BASE_URL || '').replace(/\/$/, '');
+const CONFIRMED_HOST = (__ENV.STAGING_HOST || '').trim().toLowerCase();
 const EMAIL = __ENV.TEST_EMAIL || '';
 const PASSWORD = __ENV.TEST_PASSWORD || '';
 const MODE = __ENV.MODE || 'dashboard';
 const VUS = Number(__ENV.VUS || 10);
 const DURATION = __ENV.DURATION || '2m';
+const MAX_DURATION_MS = 60 * 60 * 1000;
 
-if (__ENV.CONFIRM_STAGING !== 'true') throw new Error('Refusing to run: set CONFIRM_STAGING=true only after verifying BASE_URL is an isolated staging deployment.');
-if (!BASE_URL) throw new Error('Set BASE_URL to an isolated staging environment.');
-if (!EMAIL || !PASSWORD) throw new Error('Set TEST_EMAIL and TEST_PASSWORD for a dedicated synthetic account.');
-if (!['dashboard', 'mixed'].includes(MODE)) throw new Error('MODE must be dashboard or mixed.');
+function durationMilliseconds(value) {
+    const tokens = String(value).match(/\d+(?:ms|s|m|h)/g) || [];
+    if (!tokens.length || tokens.join('') !== String(value)) return 0;
+    const units = { ms: 1, s: 1000, m: 60 * 1000, h: 60 * 60 * 1000 };
+    return tokens.reduce((total, token) => {
+        const match = token.match(/^(\d+)(ms|s|m|h)$/);
+        return total + Number(match[1]) * units[match[2]];
+    }, 0);
+}
+
+function assertSafeTarget() {
+    if (__ENV.CONFIRM_STAGING !== 'true') {
+        throw new Error('Refusing to run: set CONFIRM_STAGING=true only for an isolated staging deployment.');
+    }
+    if (!BASE_URL || !CONFIRMED_HOST) {
+        throw new Error('Set BASE_URL and STAGING_HOST to the exact isolated staging hostname.');
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(BASE_URL);
+    } catch {
+        throw new Error('BASE_URL must be a valid absolute URL.');
+    }
+
+    if (parsed.hostname.toLowerCase() !== CONFIRMED_HOST) {
+        throw new Error('BASE_URL hostname must exactly match STAGING_HOST.');
+    }
+    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+        throw new Error('Non-local staging targets must use HTTPS.');
+    }
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        throw new Error('BASE_URL must not contain credentials, query parameters or a fragment.');
+    }
+    if (!['dashboard', 'mixed'].includes(MODE)) {
+        throw new Error('MODE must be dashboard or mixed.');
+    }
+    if (!Number.isInteger(VUS) || VUS < 1 || VUS > 1000) {
+        throw new Error('VUS must be an integer from 1 to 1000 per generator.');
+    }
+    const durationMs = durationMilliseconds(DURATION);
+    if (durationMs <= 0 || durationMs > MAX_DURATION_MS) {
+        throw new Error('DURATION must be a valid positive k6 duration no longer than 1h per run.');
+    }
+    if (MODE === 'mixed' && __ENV.ALLOW_SYNTHETIC_WRITES !== 'true') {
+        throw new Error('Mixed mode creates synthetic financial records and requires ALLOW_SYNTHETIC_WRITES=true.');
+    }
+    if (!EMAIL || !PASSWORD) {
+        throw new Error('Set TEST_EMAIL and TEST_PASSWORD for a dedicated synthetic staging account.');
+    }
+}
+
+assertSafeTarget();
 
 export const options = {
     stages: [{ duration: '30s', target: VUS }, { duration: DURATION, target: VUS }, { duration: '30s', target: 0 }],
