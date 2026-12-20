@@ -68,25 +68,38 @@ if (empty($sourceBudgets)) {
     exit();
 }
 
-// Copy each entry
-$stmtInsert = $conn->prepare(
-    "INSERT INTO budget (user_id, category, amount, date, budget_month)
-     VALUES (?, ?, ?, ?, ?)"
-);
-
+// Copy all categories atomically so a failed insert cannot leave a partial budget.
 $copiedCount = 0;
 $firstDayOfToMonth = "$toMonth-01";
 
-foreach ($sourceBudgets as $b) {
-    $stmtInsert->bind_param("isdss",
-        $user_id,
-        $b['category'],
-        $b['amount'],
-        $firstDayOfToMonth,
-        $toMonth
+try {
+    $conn->begin_transaction();
+    $stmtInsert = $conn->prepare(
+        "INSERT INTO budget (user_id, category, amount, date, budget_month)
+         VALUES (?, ?, ?, ?, ?)"
     );
-    $stmtInsert->execute();
-    $copiedCount++;
+
+    foreach ($sourceBudgets as $b) {
+        $stmtInsert->bind_param("isdss",
+            $user_id,
+            $b['category'],
+            $b['amount'],
+            $firstDayOfToMonth,
+            $toMonth
+        );
+        $stmtInsert->execute();
+        $copiedCount++;
+    }
+
+    $conn->commit();
+} catch (Throwable $exception) {
+    $conn->rollback();
+    $_SESSION['flash'] = [
+        'msg' => 'Budget could not be copied. No partial changes were committed.',
+        'type' => 'error'
+    ];
+    header("Location: add_budget.php?month=$toMonth");
+    exit();
 }
 
 $fromLabel = date('F Y', strtotime("$fromMonth-01"));
