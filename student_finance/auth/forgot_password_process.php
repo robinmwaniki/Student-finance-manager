@@ -28,7 +28,7 @@ if ($ipAllowed && $accountAllowed && $accountIpAllowed && filter_var($email, FIL
         if ($user) {
             $token = bin2hex(random_bytes(32));
             $tokenHash = hash('sha256', $token);
-            $expiry = date('Y-m-d H:i:s', time() + 1800);
+            $expiry = gmdate('Y-m-d H:i:s', time() + 1800);
 
             $update = $conn->prepare('UPDATE users SET reset_token=?, token_expiry=? WHERE id=?');
             $update->bind_param('ssi', $tokenHash, $expiry, $user['id']);
