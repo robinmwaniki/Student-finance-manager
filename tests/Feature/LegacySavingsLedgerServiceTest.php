@@ -22,7 +22,7 @@ class LegacySavingsLedgerServiceTest extends TestCase
         $password = getenv('LEGACY_DB_PASSWORD');
         $port = (int) (getenv('LEGACY_DB_PORT') ?: 3306);
 
-        if (! $host || ! $database || ! $username) {
+        if (empty($host) || empty($database) || empty($username)) {
             $this->markTestSkipped('Legacy MariaDB test connection is not configured.');
         }
 
@@ -32,7 +32,8 @@ class LegacySavingsLedgerServiceTest extends TestCase
         $this->legacyDatabase->query('DROP TEMPORARY TABLE IF EXISTS savings');
         $this->legacyDatabase->query('DROP TEMPORARY TABLE IF EXISTS savings_goals');
         $this->legacyDatabase->query(
-            "CREATE TEMPORARY TABLE savings_goals (
+            <<<'SQL'
+            CREATE TEMPORARY TABLE savings_goals (
                 id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                 user_id INT NOT NULL,
                 title VARCHAR(100) NOT NULL,
@@ -40,10 +41,12 @@ class LegacySavingsLedgerServiceTest extends TestCase
                 current_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 legacy_unlinked_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 status ENUM('active', 'completed') NOT NULL DEFAULT 'active'
-            ) ENGINE=InnoDB"
+            ) ENGINE=InnoDB
+            SQL
         );
         $this->legacyDatabase->query(
-            "CREATE TEMPORARY TABLE savings (
+            <<<'SQL'
+            CREATE TEMPORARY TABLE savings (
                 id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                 user_id INT NOT NULL,
                 savings_goal_id INT UNSIGNED NULL,
@@ -52,7 +55,8 @@ class LegacySavingsLedgerServiceTest extends TestCase
                 date DATE NOT NULL,
                 savings_month VARCHAR(7) NOT NULL,
                 CHECK (amount > 0)
-            ) ENGINE=InnoDB"
+            ) ENGINE=InnoDB
+            SQL
         );
     }
 
