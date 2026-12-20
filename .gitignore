@@ -21,3 +21,11 @@
 Thumbs.db
 npm-debug.log
 yarn-error.log
+
+# Legacy PHP database exports and local backups; only the reviewed schema fixture is tracked.
+/student_finance/*.sql
+/student_finance/backups/
+/student_finance/exports/
+/student_finance/**/*.sql
+!/student_finance/schema/
+!/student_finance/schema/legacy-finance-schema.sql
