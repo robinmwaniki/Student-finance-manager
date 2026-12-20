@@ -58,15 +58,19 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
 
             if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
 
-            // Delete old avatar
-            if (!empty($user['avatar']) && file_exists($uploadDir . $user['avatar'])) {
-                unlink($uploadDir . $user['avatar']);
-            }
-
             if (move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
                 $stmt = $conn->prepare("UPDATE users SET avatar=? WHERE id=?");
                 $stmt->bind_param("si", $filename, $user_id);
                 $stmt->execute();
+
+                // Remove the previous file only after the new file is stored and referenced.
+                if (!empty($user['avatar'])) {
+                    $oldAvatarPath = $uploadDir . basename((string) $user['avatar']);
+                    if (is_file($oldAvatarPath) && $oldAvatarPath !== $uploadDir . $filename) {
+                        unlink($oldAvatarPath);
+                    }
+                }
+
                 $_SESSION['flash'] = ['msg' => 'Profile photo updated!', 'type' => 'success'];
                 header("Location: profile.php");
                 exit();
