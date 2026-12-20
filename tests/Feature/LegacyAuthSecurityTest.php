@@ -134,7 +134,7 @@ class LegacyAuthSecurityTest extends TestCase
             $this->markTestSkipped('The mysqli extension is required for the legacy authentication integration test.');
         }
 
-        $connection = new \\mysqli(
+        $connection = new \mysqli(
             (string) env('LEGACY_DB_HOST', '127.0.0.1'),
             (string) env('LEGACY_DB_USERNAME', 'legacy_finance'),
             (string) env('LEGACY_DB_PASSWORD', ''),
