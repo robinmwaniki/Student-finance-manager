@@ -1,6 +1,7 @@
 <?php
 session_start();
 include 'config.php';
+require_once __DIR__ . '/SavingsLedgerService.php';
 
 
 if (!isset($_SESSION['user_id'])) {
@@ -9,6 +10,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $user_id = $_SESSION['user_id'];
+$ledger = new SavingsLedgerService($conn, (int)$user_id);
 $userName = $_SESSION['fullname'] ?? '';
 
 include 'sidebar.php';
@@ -38,118 +40,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
     exit('This form expired. Reload the page and try again.');
 }
 
-$toCents = static function (string $amount): ?int {
-    $amount = trim($amount);
-    if (!preg_match('/^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,2})?$/D', $amount)) {
-        return null;
-    }
-
-    [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '0');
-
-    return ((int)$whole * 100) + (int)str_pad(substr($fraction, 0, 2), 2, '0');
-};
-
-$formatCents = static function (int $cents): string {
-    return intdiv($cents, 100).'.'.str_pad((string)($cents % 100), 2, '0', STR_PAD_LEFT);
-};
-
-$isValidDate = static function (string $date): bool {
-    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-
-    return $parsed instanceof DateTimeImmutable
-        && $parsed->format('Y-m-d') === $date
-        && $date <= date('Y-m-d');
-};
-
-$reconcileGoal = static function (int $goalId) use ($conn, $user_id): void {
-    $sum = $conn->prepare(
-        'SELECT COALESCE(SUM(amount), 0) AS total
-         FROM savings
-         WHERE savings_goal_id=? AND user_id=?'
-    );
-    $sum->bind_param('ii', $goalId, $user_id);
-    $sum->execute();
-    $total = (string)($sum->get_result()->fetch_assoc()['total'] ?? '0.00');
-
-    $update = $conn->prepare(
-        "UPDATE savings_goals
-         SET current_amount=?,
-             status=CASE
-                 WHEN target_amount IS NOT NULL AND target_amount > 0 AND ? >= target_amount THEN 'completed'
-                 ELSE 'active'
-             END
-         WHERE id=? AND user_id=?"
-    );
-    $update->bind_param('ssii', $total, $total, $goalId, $user_id);
-    $update->execute();
-};
-
 /* =========================
    ADD SAVINGS
 ========================= */
 if (isset($_POST['action']) && $_POST['action'] === 'add') {
     $goalId = (int)($_POST['goal_id'] ?? 0);
     $newGoal = trim((string)($_POST['new_goal'] ?? ''));
-    $amountCents = $toCents((string)($_POST['amount'] ?? ''));
+    $amount = trim((string)($_POST['amount'] ?? ''));
     $date = trim((string)($_POST['date'] ?? ''));
 
-    if ($amountCents === null || $amountCents <= 0 || !$isValidDate($date)) {
-        $flashMsg = 'Please enter a valid amount and date.';
+    try {
+        $ledger->addContribution($goalId > 0 ? $goalId : null, $newGoal, $amount, $date);
+        $savingsMonth = substr($date, 0, 7);
+        $_SESSION['flash'] = ['msg' => 'Savings recorded!', 'type' => 'success'];
+        header("Location: add_savings.php?month=$savingsMonth");
+        exit();
+    } catch (InvalidArgumentException $exception) {
+        $flashMsg = $exception->getMessage();
         $flashType = 'error';
-    } elseif ($newGoal === '' && $goalId <= 0) {
-        $flashMsg = 'Please select an existing goal or enter a new one.';
+    } catch (Throwable $exception) {
+        $flashMsg = 'Savings could not be saved. No changes were committed.';
         $flashType = 'error';
-    } elseif (mb_strlen($newGoal) > 100) {
-        $flashMsg = 'Goal names must be 100 characters or fewer.';
-        $flashType = 'error';
-    } else {
-        $amount = $formatCents($amountCents);
-        $savingsMonth = date('Y-m', strtotime($date));
-
-        try {
-            $conn->begin_transaction();
-
-            if ($newGoal !== '') {
-                $createGoal = $conn->prepare(
-                    'INSERT INTO savings_goals (user_id, title, current_amount) VALUES (?, ?, 0.00)'
-                );
-                $createGoal->bind_param('is', $user_id, $newGoal);
-                $createGoal->execute();
-                $goalId = (int)$conn->insert_id;
-                $goalTitle = $newGoal;
-            } else {
-                $findGoal = $conn->prepare(
-                    'SELECT id, title FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
-                );
-                $findGoal->bind_param('ii', $goalId, $user_id);
-                $findGoal->execute();
-                $goalRow = $findGoal->get_result()->fetch_assoc();
-
-                if (!$goalRow) {
-                    throw new RuntimeException('The selected savings goal is unavailable.');
-                }
-
-                $goalTitle = $goalRow['title'];
-            }
-
-            $insert = $conn->prepare(
-                'INSERT INTO savings (user_id, savings_goal_id, goal, amount, date, savings_month)
-                 VALUES (?, ?, ?, ?, ?, ?)'
-            );
-            $insert->bind_param('iissss', $user_id, $goalId, $goalTitle, $amount, $date, $savingsMonth);
-            $insert->execute();
-
-            $reconcileGoal($goalId);
-            $conn->commit();
-
-            $_SESSION['flash'] = ['msg' => 'Savings recorded!', 'type' => 'success'];
-            header("Location: add_savings.php?month=$savingsMonth");
-            exit();
-        } catch (Throwable $exception) {
-            $conn->rollback();
-            $flashMsg = 'Savings could not be saved. No changes were committed.';
-            $flashType = 'error';
-        }
     }
 }
 
@@ -159,102 +70,34 @@ if (isset($_POST['action']) && $_POST['action'] === 'add') {
 if (isset($_POST['action']) && $_POST['action'] === 'edit') {
     $id = (int)($_POST['edit_id'] ?? 0);
     $goalId = (int)($_POST['goal_id'] ?? 0);
-    $amountCents = $toCents((string)($_POST['amount'] ?? ''));
+    $amount = trim((string)($_POST['amount'] ?? ''));
     $date = trim((string)($_POST['date'] ?? ''));
 
-    if ($id <= 0 || $goalId <= 0 || $amountCents === null || $amountCents <= 0 || !$isValidDate($date)) {
-        $flashMsg = 'Please select a goal and enter a valid amount and date.';
+    try {
+        $ledger->updateContribution($id, $goalId, $amount, $date);
+        $savingsMonth = substr($date, 0, 7);
+        $_SESSION['flash'] = ['msg' => 'Savings updated!', 'type' => 'success'];
+        header("Location: add_savings.php?month=$savingsMonth");
+        exit();
+    } catch (InvalidArgumentException $exception) {
+        $flashMsg = $exception->getMessage();
         $flashType = 'error';
-    } else {
-        $amount = $formatCents($amountCents);
-        $savingsMonth = date('Y-m', strtotime($date));
-
-        try {
-            $conn->begin_transaction();
-
-            $findEntry = $conn->prepare(
-                'SELECT savings_goal_id FROM savings WHERE id=? AND user_id=? FOR UPDATE'
-            );
-            $findEntry->bind_param('ii', $id, $user_id);
-            $findEntry->execute();
-            $oldEntry = $findEntry->get_result()->fetch_assoc();
-
-            if (!$oldEntry) {
-                throw new RuntimeException('The savings entry is unavailable.');
-            }
-
-            $findGoal = $conn->prepare(
-                'SELECT id, title FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
-            );
-            $findGoal->bind_param('ii', $goalId, $user_id);
-            $findGoal->execute();
-            $goalRow = $findGoal->get_result()->fetch_assoc();
-
-            if (!$goalRow) {
-                throw new RuntimeException('The selected savings goal is unavailable.');
-            }
-
-            $goalTitle = $goalRow['title'];
-            $update = $conn->prepare(
-                'UPDATE savings
-                 SET savings_goal_id=?, goal=?, amount=?, date=?, savings_month=?
-                 WHERE id=? AND user_id=?'
-            );
-            $update->bind_param('issssii', $goalId, $goalTitle, $amount, $date, $savingsMonth, $id, $user_id);
-            $update->execute();
-
-            $oldGoalId = (int)($oldEntry['savings_goal_id'] ?? 0);
-            foreach (array_unique(array_filter([$oldGoalId, $goalId])) as $affectedGoalId) {
-                $reconcileGoal((int)$affectedGoalId);
-            }
-
-            $conn->commit();
-
-            $_SESSION['flash'] = ['msg' => 'Savings updated!', 'type' => 'success'];
-            header("Location: add_savings.php?month=$savingsMonth");
-            exit();
-        } catch (Throwable $exception) {
-            $conn->rollback();
-            $flashMsg = 'Savings could not be updated. No changes were committed.';
-            $flashType = 'error';
-        }
+    } catch (Throwable $exception) {
+        $flashMsg = 'Savings could not be updated. No changes were committed.';
+        $flashType = 'error';
     }
 }
 
 /* =========================
-   DELETE SAVINGS — also subtracts from goal total
+   DELETE SAVINGS — also reconciles the linked goal
 ========================= */
 if (isset($_POST['action']) && $_POST['action'] === 'delete') {
     $id = (int)($_POST['delete_id'] ?? 0);
 
     try {
-        $conn->begin_transaction();
-
-        $findEntry = $conn->prepare(
-            'SELECT savings_goal_id FROM savings WHERE id=? AND user_id=? FOR UPDATE'
-        );
-        $findEntry->bind_param('ii', $id, $user_id);
-        $findEntry->execute();
-        $entry = $findEntry->get_result()->fetch_assoc();
-
-        if (!$entry) {
-            throw new RuntimeException('The savings entry is unavailable.');
-        }
-
-        $delete = $conn->prepare('DELETE FROM savings WHERE id=? AND user_id=?');
-        $delete->bind_param('ii', $id, $user_id);
-        $delete->execute();
-
-        $goalId = (int)($entry['savings_goal_id'] ?? 0);
-        if ($goalId > 0) {
-            $reconcileGoal($goalId);
-        }
-
-        $conn->commit();
-
+        $ledger->deleteContribution($id);
         $_SESSION['flash'] = ['msg' => 'Savings entry deleted.', 'type' => 'success'];
     } catch (Throwable $exception) {
-        $conn->rollback();
         $_SESSION['flash'] = ['msg' => 'Savings entry could not be deleted. No changes were committed.', 'type' => 'error'];
     }
 
