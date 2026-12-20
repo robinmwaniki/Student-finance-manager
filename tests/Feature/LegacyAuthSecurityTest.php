@@ -134,6 +134,7 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString("'image/webp' => 'webp'", $profile);
         $this->assertStringContainsString('bin2hex(random_bytes(16))', $profile);
         $this->assertStringNotContainsString('PATHINFO_EXTENSION', $profile);
+        $this->assertGreaterThan(strpos($profile, 'move_uploaded_file'), strpos($profile, 'unlink($oldAvatarPath)'));
     }
 
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
