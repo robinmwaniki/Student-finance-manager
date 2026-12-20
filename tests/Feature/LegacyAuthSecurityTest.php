@@ -10,6 +10,13 @@ class LegacyAuthSecurityTest extends TestCase
     {
         $files = [
             'student_finance/auth/session_bootstrap.php',
+            'student_finance/auth/add_budget.php',
+            'student_finance/auth/add_expense.php',
+            'student_finance/auth/add_income.php',
+            'student_finance/auth/add_savings.php',
+            'student_finance/auth/copy_budget.php',
+            'student_finance/auth/recurring_transactions.php',
+            'student_finance/auth/savings_goals.php',
             'student_finance/auth/rate_limit.php',
             'student_finance/auth/csrf.php',
             'student_finance/auth/password_reset_mailer.php',
