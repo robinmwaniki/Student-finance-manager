@@ -6,7 +6,6 @@ use App\Models\AuditEvent;
 use App\Models\DebtRepayment;
 use App\Models\Expense;
 use App\Models\User;
-use App\Models\Wallet;
 use App\Models\WalletTransfer;
 use App\Services\FinancialAuditRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
