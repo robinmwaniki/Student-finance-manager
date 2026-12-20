@@ -28,8 +28,8 @@ This change does not configure or send mail from the developer's machine and doe
 
 The legacy login and password-reset endpoints use the persistent `auth_rate_limits` table. Bucket identifiers are SHA-256 hashes derived from the request scope, client IP, and normalized account identifier; raw IP addresses and email addresses are not stored in this table.
 
-- Login: 10 attempts per account/IP bucket and 40 attempts per IP bucket in a 15-minute window. A successful login clears that account/IP bucket.
-- Password reset: 3 requests per account/IP bucket and 10 requests per IP bucket in a 15-minute window. The response remains generic when a request is throttled.
+- Login: 10 attempts per account across IPs, 5 per account/IP pair, and 40 per IP in a 15-minute window. A successful login clears the account and account/IP buckets.
+- Password reset: 3 requests per account across IPs, 2 per account/IP pair, and 10 per IP in a 15-minute window. The response remains generic when a request is throttled.
 - If the rate-limit table is unavailable, authentication and reset requests fail closed.
 
 For an existing legacy database, apply `student_finance/schema/add-auth-rate-limits.sql` once before deploying the updated PHP files. Fresh local databases created from `student_finance/schema/legacy-finance-schema.sql` already include the table. The helper opportunistically removes expired hashed buckets; the table contains no raw account or network identifiers.
