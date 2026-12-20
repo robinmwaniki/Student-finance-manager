@@ -19,7 +19,7 @@ $userId = (int) $_SESSION['user_id'];
 $email = trim((string) ($_POST['email'] ?? ''));
 $password = (string) ($_POST['password'] ?? '');
 
-$stmt = $conn->prepare('SELECT email, password FROM users WHERE id=?');
+$stmt = $conn->prepare('SELECT email, password, avatar FROM users WHERE id=?');
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
@@ -37,19 +37,35 @@ $tables = [
     'expenses',
     'income',
     'notifications',
+    'recurring_log',
     'recurring_transactions',
     'savings',
     'savings_goals',
     'achievements',
+    'bill_reminders',
+    'financial_notes',
+    'quiz_attempts',
+    'quiz_streaks',
 ];
 
 try {
     $conn->begin_transaction();
 
     foreach ($tables as $table) {
-        $delete = $conn->prepare("DELETE FROM {$table} WHERE user_id=?");
-        $delete->bind_param('i', $userId);
-        $delete->execute();
+        // Legacy installations may not have every optional module table.
+        $columnCheck = $conn->prepare(
+            "SELECT 1 FROM information_schema.columns
+             WHERE table_schema=DATABASE() AND table_name=? AND column_name='user_id'
+             LIMIT 1"
+        );
+        $columnCheck->bind_param('s', $table);
+        $columnCheck->execute();
+
+        if ($columnCheck->get_result()->fetch_assoc()) {
+            $delete = $conn->prepare("DELETE FROM {$table} WHERE user_id=?");
+            $delete->bind_param('i', $userId);
+            $delete->execute();
+        }
     }
 
     $deleteUser = $conn->prepare('DELETE FROM users WHERE id=?');
@@ -80,6 +96,13 @@ setcookie(session_name(), '', [
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
+
+if (!empty($user['avatar'])) {
+    $avatarPath = __DIR__ . '/../assets/avatars/' . basename((string) $user['avatar']);
+    if (is_file($avatarPath)) {
+        unlink($avatarPath);
+    }
+}
 
 header('Location: ../index.php');
 exit();
