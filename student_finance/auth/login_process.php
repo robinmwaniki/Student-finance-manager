@@ -1,37 +1,33 @@
 <?php
-require_once __DIR__ . '/session_bootstrap.php';
+
+require_once __DIR__ . '/csrf.php';
 include 'config.php';
 
-if (isset($_POST['login'])) {
-    $email    = trim($_POST['email']);
-    $password = $_POST['password'];
+finance_require_csrf();
 
-    $stmt = $conn->prepare("SELECT id, fullname, password FROM users WHERE email = ?");
-    $stmt->bind_param("s", $email);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows === 0) {
-        $_SESSION['auth_error'] = "No account found with that email.";
-        header("Location: login.php");
-        exit();
-    }
-
-    $user = $result->fetch_assoc();
-
-    if (!password_verify($password, $user['password'])) {
-        $_SESSION['auth_error'] = "Incorrect password. Please try again.";
-        header("Location: login.php");
-        exit();
-    }
-
-    $_SESSION['user_id']  = $user['id'];
-    $_SESSION['fullname'] = $user['fullname'];
-    header("Location: dashboard.php");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! isset($_POST['login'])) {
+    header('Location: login.php');
     exit();
 }
 
-// If someone visits this file directly without POST, send them to login
-header("Location: login.php");
+$email = trim((string) ($_POST['email'] ?? ''));
+$password = (string) ($_POST['password'] ?? '');
+
+$stmt = $conn->prepare('SELECT id, fullname, password FROM users WHERE email = ? LIMIT 1');
+$stmt->bind_param('s', $email);
+$stmt->execute();
+$user = $stmt->get_result()->fetch_assoc();
+
+if (! $user || ! password_verify($password, $user['password'])) {
+    $_SESSION['auth_error'] = 'Invalid email or password.';
+    header('Location: login.php');
+    exit();
+}
+
+session_regenerate_id(true);
+$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+$_SESSION['user_id'] = $user['id'];
+$_SESSION['fullname'] = $user['fullname'];
+
+header('Location: dashboard.php');
 exit();
-?>
