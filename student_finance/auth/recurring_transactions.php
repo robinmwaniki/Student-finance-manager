@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 
 
@@ -44,8 +45,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'add') {
 /* =========================
    TOGGLE ACTIVE / PAUSE
 ========================= */
-if (isset($_GET['toggle'])) {
-    $id = (int)$_GET['toggle'];
+if (isset($_POST['action']) && $_POST['action'] === 'toggle') {
+    $id = (int)($_POST['id'] ?? 0);
     $stmt = $conn->prepare(
         "UPDATE recurring_transactions SET active = NOT active
          WHERE id=? AND user_id=?"
@@ -59,8 +60,8 @@ if (isset($_GET['toggle'])) {
 /* =========================
    DELETE RECURRING
 ========================= */
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $id = (int)($_POST['id'] ?? 0);
     $stmt = $conn->prepare("DELETE FROM recurring_transactions WHERE id=? AND user_id=?");
     $stmt->bind_param("ii", $id, $user_id);
     $stmt->execute();
@@ -72,8 +73,8 @@ if (isset($_GET['delete'])) {
 /* =========================
    APPLY THIS MONTH MANUALLY
 ========================= */
-if (isset($_GET['apply'])) {
-    $id = (int)$_GET['apply'];
+if (isset($_POST['action']) && $_POST['action'] === 'apply') {
+    $id = (int)($_POST['id'] ?? 0);
     $stmt = $conn->prepare(
         "SELECT * FROM recurring_transactions WHERE id=? AND user_id=? AND active=1"
     );
@@ -192,6 +193,7 @@ $recurringExpense = array_sum(array_column(array_filter($rows, fn($r) => $r['typ
 
     <!-- ADD FORM -->
     <form class="finance-form" method="POST">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <h3>➕ Add Recurring Transaction</h3>
         <input type="hidden" name="action" value="add">
         <div class="form-row">
@@ -249,16 +251,27 @@ $recurringExpense = array_sum(array_column(array_filter($rows, fn($r) => $r['typ
                         </td>
                         <td class="action-btns">
                             <?php if ($r['active'] && $r['last_applied'] !== $currentMonth): ?>
-                                <a href="?apply=<?= (int)$r['id'] ?>" class="btn-apply"
-                                   onclick="return confirm('Apply to <?= date('F Y') ?>?')">▶ Apply</a>
+                                <form method="POST" style="display:inline;" onsubmit="return confirm('Apply to <?= date('F Y') ?>?')">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="action" value="apply">
+                                    <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                    <button type="submit" class="btn-apply">▶ Apply</button>
+                                </form>
                             <?php elseif ($r['active']): ?>
                                 <span class="btn-applied">✔ Applied</span>
                             <?php endif; ?>
-                            <a href="?toggle=<?= (int)$r['id'] ?>" class="btn-edit">
-                                <?= $r['active'] ? '⏸ Pause' : '▶ Resume' ?>
-                            </a>
-                            <a href="?delete=<?= (int)$r['id'] ?>" class="btn-delete"
-                               onclick="return confirm('Delete this recurring transaction?')">🗑 Delete</a>
+                            <form method="POST" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="toggle">
+                                <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                <button type="submit" class="btn-edit"><?= $r['active'] ? '⏸ Pause' : '▶ Resume' ?></button>
+                            </form>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this recurring transaction?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                <button type="submit" class="btn-delete">🗑 Delete</button>
+                            </form>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -308,16 +321,27 @@ $recurringExpense = array_sum(array_column(array_filter($rows, fn($r) => $r['typ
                         </td>
                         <td class="action-btns">
                             <?php if ($r['active'] && $r['last_applied'] !== $currentMonth): ?>
-                                <a href="?apply=<?= (int)$r['id'] ?>" class="btn-apply"
-                                   onclick="return confirm('Apply to <?= date('F Y') ?>?')">▶ Apply</a>
+                                <form method="POST" style="display:inline;" onsubmit="return confirm('Apply to <?= date('F Y') ?>?')">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="action" value="apply">
+                                    <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                    <button type="submit" class="btn-apply">▶ Apply</button>
+                                </form>
                             <?php elseif ($r['active']): ?>
                                 <span class="btn-applied">✔ Applied</span>
                             <?php endif; ?>
-                            <a href="?toggle=<?= (int)$r['id'] ?>" class="btn-edit">
-                                <?= $r['active'] ? '⏸ Pause' : '▶ Resume' ?>
-                            </a>
-                            <a href="?delete=<?= (int)$r['id'] ?>" class="btn-delete"
-                               onclick="return confirm('Delete this recurring transaction?')">🗑 Delete</a>
+                            <form method="POST" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="toggle">
+                                <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                <button type="submit" class="btn-edit"><?= $r['active'] ? '⏸ Pause' : '▶ Resume' ?></button>
+                            </form>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this recurring transaction?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                <button type="submit" class="btn-delete">🗑 Delete</button>
+                            </form>
                         </td>
                     </tr>
                     <?php endforeach; ?>
