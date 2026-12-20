@@ -8,7 +8,8 @@ const CONFIRMED_HOST = (__ENV.STAGING_HOST || '').trim().toLowerCase();
 const MODE = (__ENV.MODE || 'read-only').toLowerCase();
 const VUS = Number(__ENV.VUS || 5);
 const DURATION = __ENV.DURATION || '2m';
-const MAX_DURATION_MS = 60 * 60 * 1000;
+// k6 can continue iterations for gracefulStop after the scenario duration.
+const MAX_DURATION_MS = 59.5 * 60 * 1000;
 const THINK_TIME = Number(__ENV.THINK_TIME_SECONDS || 1);
 const FROM_WALLET_ID = (__ENV.TRANSFER_FROM_WALLET_ID || '').trim();
 const TO_WALLET_ID = (__ENV.TRANSFER_TO_WALLET_ID || '').trim();
@@ -61,7 +62,7 @@ function assertSafeTarget() {
     }
     const durationMs = durationMilliseconds(DURATION);
     if (durationMs <= 0 || durationMs > MAX_DURATION_MS) {
-        throw new Error('DURATION must be a valid positive k6 duration no longer than 1h per run.');
+        throw new Error('DURATION must be a valid positive k6 duration no longer than 59m30s; the 30s graceful stop keeps the total run within 1h.');
     }
     if (!Number.isFinite(THINK_TIME) || THINK_TIME < 0) {
         throw new Error('THINK_TIME_SECONDS must be zero or greater.');
