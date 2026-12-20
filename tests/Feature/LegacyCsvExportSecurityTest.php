@@ -13,8 +13,8 @@ class LegacyCsvExportSecurityTest extends TestCase
         $this->assertNotFalse($source);
         token_get_all($source, TOKEN_PARSE);
         $this->assertStringContainsString('function safe_csv_cell', $source);
-        $this->assertStringContainsString("safe_csv_cell((string) $r['source'])", $source);
-        $this->assertStringContainsString("safe_csv_cell((string) $r['category'])", $source);
-        $this->assertStringContainsString("safe_csv_cell((string) $r['goal'])", $source);
+        $this->assertStringContainsString("safe_csv_cell((string) \$r['source'])", $source);
+        $this->assertStringContainsString("safe_csv_cell((string) \$r['category'])", $source);
+        $this->assertStringContainsString("safe_csv_cell((string) \$r['goal'])", $source);
     }
 }
