@@ -161,6 +161,14 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('deleteContribution', $savings);
         $this->assertStringContainsString('updateContribution', $savings);
 
+        $recurring = file_get_contents(base_path('student_finance/auth/recurring_transactions.php'));
+        $this->assertStringContainsString('$conn->begin_transaction()', $recurring);
+        $this->assertStringContainsString('FOR UPDATE', $recurring);
+        $this->assertStringContainsString('recurring_log', $recurring);
+        $this->assertStringContainsString('already been applied this month', $recurring);
+        $this->assertStringContainsString('$conn->commit()', $recurring);
+        $this->assertStringContainsString('$conn->rollback()', $recurring);
+
         $copy = file_get_contents(base_path('student_finance/auth/copy_budget.php'));
         $this->assertStringContainsString("\$_SERVER['REQUEST_METHOD'] !== 'POST'", $copy);
         $this->assertStringContainsString("\$_POST['force']", $copy);
