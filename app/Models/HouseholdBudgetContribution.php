@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HouseholdBudgetContribution extends Model
 {
-    protected $fillable = ['household_budget_id', 'user_id', 'amount', 'contribution_date', 'note'];
+    protected $fillable = ['household_budget_id', 'user_id', 'amount', 'contribution_date', 'note', 'idempotency_key'];
 
     protected function casts(): array
     {
