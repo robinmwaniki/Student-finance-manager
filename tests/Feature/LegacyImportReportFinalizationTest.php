@@ -29,7 +29,7 @@ class LegacyImportReportFinalizationTest extends TestCase
         $this->assertStringContainsString('Recovery report:', $source);
     }
 
-    public function test_report_finalization_uses_atomic_rename_and_preserves_temp_file_on_conflict(): void
+    public function test_report_finalization_uses_atomic_no_overwrite_link_and_preserves_temp_file_on_conflict(): void
     {
         $temporaryPath = sys_get_temp_dir().'/legacy-report-'.bin2hex(random_bytes(8)).'.tmp';
         $finalPath = sys_get_temp_dir().'/legacy-report-'.bin2hex(random_bytes(8)).'.json';
@@ -52,7 +52,7 @@ class LegacyImportReportFinalizationTest extends TestCase
             } catch (\ReflectionException $exception) {
                 throw $exception;
             } catch (RuntimeException $exception) {
-                $this->assertStringContainsString('destination appeared', $exception->getMessage());
+                $this->assertStringContainsString('without overwriting', $exception->getMessage());
             }
 
             $this->assertFileExists($temporaryPath);
