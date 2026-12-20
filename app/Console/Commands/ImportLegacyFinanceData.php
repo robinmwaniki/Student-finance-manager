@@ -69,6 +69,7 @@ class ImportLegacyFinanceData extends Command
         $targetName = $this->option('target') ?: config('legacy-import.target_connection');
         $execute = (bool) $this->option('execute');
         $targetCommitted = false;
+        $targetCommitAttempted = false;
         $temporaryReportPath = null;
         $finalReportPath = null;
 
@@ -110,6 +111,7 @@ class ImportLegacyFinanceData extends Command
                 );
 
                 if ($execute) {
+                    $targetCommitAttempted = true;
                     $target->commit();
                     $targetCommitted = true;
                 }
@@ -127,7 +129,7 @@ class ImportLegacyFinanceData extends Command
                 if ($source->transactionLevel() > 0) {
                     $source->rollBack();
                 }
-                if (! $targetCommitted && is_string($temporaryReportPath) && is_file($temporaryReportPath)) {
+                if (! $targetCommitAttempted && is_string($temporaryReportPath) && is_file($temporaryReportPath)) {
                     @unlink($temporaryReportPath);
                 }
 
@@ -141,7 +143,9 @@ class ImportLegacyFinanceData extends Command
             return collect($this->counts)->sum('rejected') > 0 ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
             if ($targetCommitted) {
-                $this->error('The PostgreSQL import committed, but report finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: ($finalReportPath ?: 'no temporary report path is available')).'. Error: '.$exception->getMessage());
+                $this->error('The PostgreSQL import committed, but report/source finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: ($finalReportPath ?: 'no temporary report path is available')).'. Error: '.$exception->getMessage());
+            } elseif ($targetCommitAttempted) {
+                $this->error('The PostgreSQL commit outcome is uncertain. Stop and reconcile the staging target before any retry. Preserve the recovery report: '.($temporaryReportPath ?: 'no temporary report path is available').'. Error: '.$exception->getMessage());
             } else {
                 $this->error('Legacy import stopped safely before the target commit: '.$exception->getMessage());
             }
