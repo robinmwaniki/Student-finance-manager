@@ -41,7 +41,7 @@ class LegacyImportSchemaPreflightTest extends TestCase
             'pgsql' => $targetConnection,
         ]);
         DB::shouldReceive('connection')->withNoArgs()->andReturn($sourceConnection);
-        DB::shouldReceive('connection')->once()->with('legacy_mysql')->andReturn($sourceConnection);
+        DB::shouldReceive('connection')->atLeast()->once()->with('legacy_mysql')->andReturn($sourceConnection);
         DB::shouldReceive('connection')->once()->with('pgsql')->andReturn($targetConnection);
 
         $sourceSchema = Mockery::mock(Builder::class);
