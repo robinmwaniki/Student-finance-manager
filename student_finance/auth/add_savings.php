@@ -144,7 +144,7 @@ $goals = $goalsResult->fetch_all(MYSQLI_ASSOC);
    FETCH MONTHLY SAVINGS
 ========================= */
 $stmt = $conn->prepare(
-    "SELECT id, goal, amount, date
+    "SELECT id, savings_goal_id, goal, amount, date
      FROM savings
      WHERE user_id=? AND savings_month=?
      ORDER BY date DESC"
@@ -280,13 +280,17 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
                         <td><?= number_format($row['amount'], 2) ?></td>
                         <td><?= date('d M Y', strtotime($row['date'])) ?></td>
                         <td class="action-btns">
-                            <a href="?month=<?= $selectedMonth ?>&edit=<?= (int)$row['id'] ?>" class="btn-edit">✏️ Edit</a>
-                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this savings entry?')">
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                                <input type="hidden" name="delete_id" value="<?= (int)$row['id'] ?>">
-                                <button type="submit" class="btn-delete">🗑 Delete</button>
-                            </form>
+                            <?php if (!empty($row['savings_goal_id'])): ?>
+                                <a href="?month=<?= $selectedMonth ?>&edit=<?= (int)$row['id'] ?>" class="btn-edit">✏️ Edit</a>
+                                <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this savings entry?')">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="delete_id" value="<?= (int)$row['id'] ?>">
+                                    <button type="submit" class="btn-delete">🗑 Delete</button>
+                                </form>
+                            <?php else: ?>
+                                <span class="text-muted">Historical entry — manual goal review required</span>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endwhile; ?>
