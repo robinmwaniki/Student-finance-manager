@@ -154,53 +154,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'change_password') {
 /* =========================
    DELETE ACCOUNT
 ========================= */
-if (isset($_POST['action']) && $_POST['action'] === 'delete_account') {
-    $email    = trim($_POST['email']);
-    $password = $_POST['password'];
-
-    $stmtCheck = $conn->prepare("SELECT password, email FROM users WHERE id=?");
-    $stmtCheck->bind_param("i", $user_id);
-    $stmtCheck->execute();
-    $checkRow = $stmtCheck->get_result()->fetch_assoc();
-
-    if ($checkRow['email'] !== $email || !password_verify($password, $checkRow['password'])) {
-        $flashMsg  = 'Incorrect email or password. Account not deleted.';
-        $flashType = 'error';
-    } else {
-        try {
-            $conn->begin_transaction();
-            $stmt = $conn->prepare("DELETE FROM users WHERE id=?");
-            $stmt->bind_param("i", $user_id);
-            $stmt->execute();
-
-            if ($stmt->affected_rows !== 1) {
-                throw new RuntimeException('Account deletion did not complete.');
-            }
-
-            $conn->commit();
-        } catch (Throwable $exception) {
-            $conn->rollback();
-            $flashMsg = 'Account deletion could not be completed.';
-            $flashType = 'error';
-        }
-
-        if (empty($flashMsg)) {
-            $params = session_get_cookie_params();
-            session_unset();
-            session_destroy();
-            setcookie(session_name(), '', [
-                'expires' => time() - 42000,
-                'path' => $params['path'] ?: '/',
-                'domain' => $params['domain'],
-                'secure' => $params['secure'],
-                'httponly' => true,
-                'samesite' => 'Lax',
-            ]);
-            header("Location: login.php");
-            exit();
-        }
-    }
-}
 
 /* =========================
    FLASH MESSAGE
@@ -396,10 +349,9 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             <div class="settings-card danger-zone" style="margin-top:20px;">
                 <h3>⚠️ Delete Account</h3>
                 <p class="desc">This is <strong>permanent and cannot be undone</strong>. All your data will be erased.</p>
-                <form method="POST" class="finance-form"
+                <form method="POST" action="delete_account.php" class="finance-form"
                       onsubmit="return confirm('Are you absolutely sure? This cannot be undone.')">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="delete_account">
                     <div class="form-col">
                         <input type="email"    name="email"    placeholder="Confirm your email"    required>
                         <input type="password" name="password" placeholder="Confirm your password" required>
