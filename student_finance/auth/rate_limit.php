@@ -14,7 +14,7 @@ function finance_rate_limit_key(string $scope, string $identifier = ''): string
         throw new RuntimeException('A valid client address is required for authentication rate limiting.');
     }
 
-    return hash('sha256', "finance-auth-v1\0".$scope."\0".$ip."\0".mb_strtolower(trim($identifier)));
+    return hash('sha256', "finance-auth-v1\0".$scope."\0".$ip."\0".strtolower(trim($identifier)));
 }
 
 function finance_rate_limit_allow(
