@@ -1,6 +1,8 @@
 <?php
-require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/csrf.php';
 include 'config.php';
+finance_require_csrf();
+$csrfToken = finance_csrf_token();
 include 'sidebar.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -71,7 +73,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
 /* =========================
    REMOVE AVATAR
 ========================= */
-if (isset($_GET['remove_avatar'])) {
+if (isset($_POST['action']) && $_POST['action'] === 'remove_avatar') {
     if (!empty($user['avatar']) && file_exists('../assets/avatars/' . $user['avatar'])) {
         unlink('../assets/avatars/' . $user['avatar']);
     }
@@ -118,17 +120,19 @@ if (isset($_POST['action']) && $_POST['action'] === 'change_password') {
     if (!password_verify($currentPass, $passRow['password'])) {
         $flashMsg  = 'Current password is incorrect.';
         $flashType = 'error';
-    } elseif (strlen($newPass) < 6) {
-        $flashMsg  = 'New password must be at least 6 characters.';
+    } elseif (strlen($newPass) < 12) {
+        $flashMsg  = 'New password must be at least 12 characters.';
         $flashType = 'error';
     } elseif ($newPass !== $confirmPass) {
         $flashMsg  = 'New passwords do not match.';
         $flashType = 'error';
     } else {
         $hash = password_hash($newPass, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("UPDATE users SET password=? WHERE id=?");
+        $stmt = $conn->prepare("UPDATE users SET password=?, reset_token=NULL, token_expiry=NULL WHERE id=?");
         $stmt->bind_param("si", $hash, $user_id);
         $stmt->execute();
+        session_regenerate_id(true);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['flash'] = ['msg' => 'Password changed successfully!', 'type' => 'success'];
         header("Location: profile.php");
         exit();
@@ -249,6 +253,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
 
             <!-- Hidden upload form — auto submits on file select -->
             <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="upload_avatar">
                 <input type="file" id="avatarInput" name="avatar"
                        accept="image/jpeg,image/png,image/gif,image/webp"
@@ -257,9 +262,11 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             </form>
 
             <?php if ($avatarUrl): ?>
-                <a href="?remove_avatar=1"
-                   onclick="return confirm('Remove profile photo?')"
-                   class="btn-remove-avatar">🗑 Remove Photo</a>
+                <form method="POST" onsubmit="return confirm('Remove profile photo?')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="remove_avatar">
+                    <button type="submit" class="btn-remove-avatar">🗑 Remove Photo</button>
+                </form>
             <?php endif; ?>
 
             <p class="avatar-hint">JPG, PNG, GIF or WEBP · Max 2MB<br>Click photo to change</p>
@@ -310,6 +317,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <h3>👤 Update Name</h3>
                 <p class="desc">Change how your name appears across the app.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="update_name">
                     <div class="form-row">
                         <input type="text" name="fullname" placeholder="Full Name" required
@@ -322,12 +330,13 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             <!-- CHANGE PASSWORD -->
             <div class="settings-card" style="margin-top:20px;">
                 <h3>🔒 Change Password</h3>
-                <p class="desc">Use a strong password with at least 6 characters.</p>
+                <p class="desc">Use a strong password with at least 12 characters.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="change_password">
                     <div class="form-col">
                         <input type="password" name="current_password" placeholder="Current Password" required>
-                        <input type="password" name="new_password"     placeholder="New Password (min 6 chars)" required>
+                        <input type="password" name="new_password"     placeholder="New Password (min 12 chars)" required>
                         <input type="password" name="confirm_password" placeholder="Confirm New Password" required>
                         <button type="submit" style="align-self:flex-start;">🔐 Update Password</button>
                     </div>
@@ -351,6 +360,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <p class="desc">This is <strong>permanent and cannot be undone</strong>. All your data will be erased.</p>
                 <form method="POST" class="finance-form"
                       onsubmit="return confirm('Are you absolutely sure? This cannot be undone.')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="delete_account">
                     <div class="form-col">
                         <input type="email"    name="email"    placeholder="Confirm your email"    required>
