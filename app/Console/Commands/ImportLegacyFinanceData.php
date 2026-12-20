@@ -68,6 +68,9 @@ class ImportLegacyFinanceData extends Command
         $sourceName = $this->option('source') ?: config('legacy-import.source_connection');
         $targetName = $this->option('target') ?: config('legacy-import.target_connection');
         $execute = (bool) $this->option('execute');
+        $targetCommitted = false;
+        $temporaryReportPath = null;
+        $finalReportPath = null;
 
         try {
             $sourceConfig = config("database.connections.{$sourceName}");
@@ -94,28 +97,54 @@ class ImportLegacyFinanceData extends Command
 
                 if ($execute) {
                     $this->resetIdentitySequences($target);
-                    $target->commit();
                 }
+
+                // Build the report while both snapshots are still available.
+                // A report-write failure therefore occurs before any target commit.
+                [$temporaryReportPath, $finalReportPath] = $this->preparePrivateReport(
+                    $sourceName,
+                    $targetName,
+                    $execute,
+                    $source,
+                    $target
+                );
+
+                if ($execute) {
+                    $target->commit();
+                    $targetCommitted = true;
+                }
+
                 $source->commit();
+
+                // Same-directory rename is atomic. The report was already
+                // written and permission-restricted before the target commit.
+                $this->finalizePrivateReport($temporaryReportPath, $finalReportPath);
+                $temporaryReportPath = null;
             } catch (Throwable $exception) {
-                if ($execute && $target->transactionLevel() > 0) {
+                if ($execute && ! $targetCommitted && $target->transactionLevel() > 0) {
                     $target->rollBack();
                 }
                 if ($source->transactionLevel() > 0) {
                     $source->rollBack();
                 }
+                if (! $targetCommitted && is_string($temporaryReportPath) && is_file($temporaryReportPath)) {
+                    @unlink($temporaryReportPath);
+                }
 
                 throw $exception;
             }
 
-            $reportPath = $this->writePrivateReport($sourceName, $targetName, $execute, $source, $target);
             $this->tableSummary();
             $this->info(($execute ? 'Import transaction committed.' : 'Dry run completed; no target rows were written.'));
-            $this->line('Private reconciliation report: '.$reportPath);
+            $this->line('Private reconciliation report: '.$finalReportPath);
 
             return collect($this->counts)->sum('rejected') > 0 ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
-            $this->error('Legacy import stopped safely: '.$exception->getMessage());
+            if ($targetCommitted) {
+                $this->error('The PostgreSQL import committed, but report finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: 'no temporary report path is available').'. Error: '.$exception->getMessage());
+            } else {
+                $this->error('Legacy import stopped safely before the target commit: '.$exception->getMessage());
+            }
 
             return self::FAILURE;
         }
@@ -673,7 +702,7 @@ class ImportLegacyFinanceData extends Command
         }
     }
 
-    private function writePrivateReport(string $sourceName, string $targetName, bool $execute, Connection $source, Connection $target): string
+    private function preparePrivateReport(string $sourceName, string $targetName, bool $execute, Connection $source, Connection $target): array
     {
         $directory = storage_path('app/private/legacy-import');
         File::ensureDirectoryExists($directory, 0700, true);
@@ -684,7 +713,12 @@ class ImportLegacyFinanceData extends Command
             $filename .= '.json';
         }
 
-        $path = $directory.DIRECTORY_SEPARATOR.$filename;
+        $finalPath = $directory.DIRECTORY_SEPARATOR.$filename;
+        if (file_exists($finalPath)) {
+            throw new InvalidArgumentException('The requested reconciliation report already exists; choose a new report filename.');
+        }
+
+        $temporaryPath = $finalPath.'.tmp-'.bin2hex(random_bytes(8));
         $payload = [
             'generated_at' => now()->toIso8601String(),
             'mode' => $execute ? 'execute' : 'dry-run',
@@ -703,10 +737,27 @@ class ImportLegacyFinanceData extends Command
             'note' => 'Contains row IDs and financial reconciliation metadata. Keep this report private; it contains no names, emails, passwords or raw row payloads.',
         ];
 
-        File::put($path, json_encode($payload, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
-        @chmod($path, 0600);
+        $written = File::put($temporaryPath, json_encode($payload, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+        if ($written === false || ! is_file($temporaryPath)) {
+            throw new RuntimeException('Could not write the private reconciliation report before commit.');
+        }
+        if (! @chmod($temporaryPath, 0600)) {
+            @unlink($temporaryPath);
+            throw new RuntimeException('Could not restrict permissions on the private reconciliation report.');
+        }
 
-        return $path;
+        return [$temporaryPath, $finalPath];
+    }
+
+    private function finalizePrivateReport(string $temporaryPath, string $finalPath): void
+    {
+        if (file_exists($finalPath)) {
+            throw new RuntimeException('The reconciliation report destination appeared before finalization; the temporary report was retained.');
+        }
+
+        if (! @rename($temporaryPath, $finalPath)) {
+            throw new RuntimeException('Could not atomically finalize the reconciliation report; the temporary report was retained.');
+        }
     }
 
     private function financialTotalsByUser(Connection $source, Connection $target): array
