@@ -312,7 +312,6 @@ class HouseholdCollaborationTest extends TestCase
         ]);
     }
 
-
     public function test_replayed_shared_contribution_submission_does_not_create_a_duplicate(): void
     {
         $owner = $this->makeUser();
