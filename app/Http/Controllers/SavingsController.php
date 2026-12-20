@@ -79,10 +79,10 @@ class SavingsController extends Controller
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
         $user = $request->user();
-        $user->savingsGoals()->whereKey($goal)->firstOrFail();
         DB::transaction(function () use ($user, $goal, $data): void {
-            $deleted = $user->savingsGoals()->whereKey($goal)->where('lock_version', (int) $data['lock_version'])->delete();
-            abort_unless($deleted === 1, 409, 'This savings goal changed after you opened it. Refresh before deleting it.');
+            $record = $user->savingsGoals()->whereKey($goal)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $record->lock_version === (int) $data['lock_version'], 409, 'This savings goal changed after you opened it. Refresh before deleting it.');
+            $record->delete();
             // Contributions survive goal deletion; the nullable foreign key is set to null.
         });
 
@@ -278,10 +278,13 @@ class SavingsController extends Controller
         $user = $request->user();
         $record = $user->savings()->whereKey($saving)->firstOrFail();
         DB::transaction(function () use ($user, $record, $data): void {
-            $deleted = $user->savings()->whereKey($record->id)->where('lock_version', (int) $data['lock_version'])->delete();
-            abort_unless($deleted === 1, 409, 'This contribution changed after you opened it. Refresh before deleting it.');
-            if ($record->goal_id) {
-                $goal = $user->savingsGoals()->whereKey($record->goal_id)->first();
+            $lockedRecord = $user->savings()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $lockedRecord->lock_version === (int) $data['lock_version'], 409, 'This contribution changed after you opened it. Refresh before deleting it.');
+            $goalId = $lockedRecord->goal_id;
+            $lockedRecord->delete();
+
+            if ($goalId) {
+                $goal = $user->savingsGoals()->whereKey($goalId)->first();
                 if ($goal) {
                     $this->syncGoal($goal);
                 }
