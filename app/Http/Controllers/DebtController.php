@@ -141,7 +141,7 @@ class DebtController extends Controller
                 ->update([...$data, 'status' => $paidCents > 0 ? 'partially_paid' : 'pending', 'lock_version' => DB::raw('lock_version + 1')]);
 
             if ($updated === 1) {
-                $audit->record((int) $user->id, 'updated', 'Debt', (string) $debt, array_keys($data), (int) $user->id);
+                $audit->record((int) $user->id, 'updated', 'Debt', (string) $debt, [...array_keys($data), 'status'], (int) $user->id);
             }
 
             return $updated;
