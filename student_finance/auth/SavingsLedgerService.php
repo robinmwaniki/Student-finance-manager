@@ -29,11 +29,13 @@ final class SavingsLedgerService
         }
 
         return $this->transaction(function () use ($goalId, $newGoal, $amount, $date): int {
+            $userId = $this->userId;
+
             if ($newGoal !== '') {
                 $createGoal = $this->connection->prepare(
                     'INSERT INTO savings_goals (user_id, title, current_amount) VALUES (?, ?, 0.00)'
                 );
-                $createGoal->bind_param('is', $this->userId, $newGoal);
+                $createGoal->bind_param('is', $userId, $newGoal);
                 $createGoal->execute();
                 $goalId = (int) $this->connection->insert_id;
                 $goalTitle = $newGoal;
@@ -41,7 +43,7 @@ final class SavingsLedgerService
                 $findGoal = $this->connection->prepare(
                     'SELECT id, title FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
                 );
-                $findGoal->bind_param('ii', $goalId, $this->userId);
+                $findGoal->bind_param('ii', $goalId, $userId);
                 $findGoal->execute();
                 $goal = $findGoal->get_result()->fetch_assoc();
 
@@ -57,7 +59,7 @@ final class SavingsLedgerService
                 'INSERT INTO savings (user_id, savings_goal_id, goal, amount, date, savings_month)
                  VALUES (?, ?, ?, ?, ?, ?)'
             );
-            $insert->bind_param('iissss', $this->userId, $goalId, $goalTitle, $amount, $date, $savingsMonth);
+            $insert->bind_param('iissss', $userId, $goalId, $goalTitle, $amount, $date, $savingsMonth);
             $insert->execute();
 
             $this->reconcileGoal($goalId);
@@ -75,10 +77,11 @@ final class SavingsLedgerService
         }
 
         $this->transaction(function () use ($entryId, $goalId, $amount, $date): void {
+            $userId = $this->userId;
             $findEntry = $this->connection->prepare(
                 'SELECT savings_goal_id FROM savings WHERE id=? AND user_id=? FOR UPDATE'
             );
-            $findEntry->bind_param('ii', $entryId, $this->userId);
+            $findEntry->bind_param('ii', $entryId, $userId);
             $findEntry->execute();
             $oldEntry = $findEntry->get_result()->fetch_assoc();
 
@@ -89,7 +92,7 @@ final class SavingsLedgerService
             $findGoal = $this->connection->prepare(
                 'SELECT id, title FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
             );
-            $findGoal->bind_param('ii', $goalId, $this->userId);
+            $findGoal->bind_param('ii', $goalId, $userId);
             $findGoal->execute();
             $goal = $findGoal->get_result()->fetch_assoc();
 
@@ -104,7 +107,7 @@ final class SavingsLedgerService
                  SET savings_goal_id=?, goal=?, amount=?, date=?, savings_month=?
                  WHERE id=? AND user_id=?'
             );
-            $update->bind_param('issssii', $goalId, $goalTitle, $amount, $date, $savingsMonth, $entryId, $this->userId);
+            $update->bind_param('issssii', $goalId, $goalTitle, $amount, $date, $savingsMonth, $entryId, $userId);
             $update->execute();
 
             $oldGoalId = (int) ($oldEntry['savings_goal_id'] ?? 0);
@@ -121,10 +124,11 @@ final class SavingsLedgerService
         }
 
         $this->transaction(function () use ($entryId): void {
+            $userId = $this->userId;
             $findEntry = $this->connection->prepare(
                 'SELECT savings_goal_id FROM savings WHERE id=? AND user_id=? FOR UPDATE'
             );
-            $findEntry->bind_param('ii', $entryId, $this->userId);
+            $findEntry->bind_param('ii', $entryId, $userId);
             $findEntry->execute();
             $entry = $findEntry->get_result()->fetch_assoc();
 
@@ -133,7 +137,7 @@ final class SavingsLedgerService
             }
 
             $delete = $this->connection->prepare('DELETE FROM savings WHERE id=? AND user_id=?');
-            $delete->bind_param('ii', $entryId, $this->userId);
+            $delete->bind_param('ii', $entryId, $userId);
             $delete->execute();
 
             $goalId = (int) ($entry['savings_goal_id'] ?? 0);
@@ -150,7 +154,8 @@ final class SavingsLedgerService
              FROM savings
              WHERE savings_goal_id=? AND user_id=?'
         );
-        $sum->bind_param('ii', $goalId, $this->userId);
+        $userId = $this->userId;
+        $sum->bind_param('ii', $goalId, $userId);
         $sum->execute();
         $total = (string) ($sum->get_result()->fetch_assoc()['total'] ?? '0.00');
 
@@ -163,7 +168,7 @@ final class SavingsLedgerService
                  END
              WHERE id=? AND user_id=?"
         );
-        $update->bind_param('ssii', $total, $total, $goalId, $this->userId);
+        $update->bind_param('ssii', $total, $total, $goalId, $userId);
         $update->execute();
 
         if ($update->affected_rows !== 1) {
