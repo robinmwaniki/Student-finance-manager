@@ -1,4 +1,7 @@
-<?php require_once __DIR__ . '/session_bootstrap.php'; ?>
+<?php require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/csrf.php';
+$csrfToken = finance_csrf_token();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,6 +24,7 @@
             <?php unset($_SESSION['auth_error']); ?>
         <?php endif; ?>
 
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <div class="input-group">
             <span class="input-icon">👤</span>
             <input type="text" name="fullname" placeholder="Full Name" required autocomplete="name">
@@ -31,7 +35,7 @@
         </div>
         <div class="input-group">
             <span class="input-icon">🔒</span>
-            <input type="password" id="password" name="password" placeholder="Password (min 6 chars)" required>
+            <input type="password" id="password" name="password" placeholder="Password (min 12 chars)" required>
             <span class="toggle-password" onclick="togglePassword('password')">👁️</span>
         </div>
         <div class="strength-bar-wrap">
@@ -64,7 +68,7 @@ const matchMessage    = document.getElementById('matchMessage');
 password.addEventListener('input', function () {
     const val = password.value;
     let s = 0;
-    if (val.length >= 6)            s++;
+    if (val.length >= 12)            s++;
     if (val.match(/[A-Z]/))         s++;
     if (val.match(/[0-9]/))         s++;
     if (val.match(/[^A-Za-z0-9]/)) s++;
