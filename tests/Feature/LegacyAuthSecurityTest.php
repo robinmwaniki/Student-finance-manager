@@ -172,6 +172,9 @@ class LegacyAuthSecurityTest extends TestCase
 
             $this->assertTrue(finance_rate_limit_allow($connection, 'login-ip', '', 1, 15));
             $this->assertFalse(finance_rate_limit_allow($connection, 'login-ip', '', 1, 15));
+
+            $connection->query('DROP TEMPORARY TABLE auth_rate_limits');
+            $this->assertFalse(finance_rate_limit_allow($connection, 'login-ip', '', 1, 15), 'Authentication must fail closed when the rate-limit table is unavailable.');
         } finally {
             if ($originalAddress === null) {
                 unset($_SERVER['REMOTE_ADDR']);
