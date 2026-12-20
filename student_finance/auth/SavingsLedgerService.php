@@ -149,12 +149,22 @@ final class SavingsLedgerService
 
     private function reconcileGoal(int $goalId): void
     {
+        $userId = $this->userId;
+        $findGoal = $this->connection->prepare(
+            'SELECT id FROM savings_goals WHERE id=? AND user_id=? FOR UPDATE'
+        );
+        $findGoal->bind_param('ii', $goalId, $userId);
+        $findGoal->execute();
+
+        if (! $findGoal->get_result()->fetch_assoc()) {
+            throw new RuntimeException('The savings goal is unavailable.');
+        }
+
         $sum = $this->connection->prepare(
             'SELECT COALESCE(SUM(amount), 0) AS total
              FROM savings
              WHERE savings_goal_id=? AND user_id=?'
         );
-        $userId = $this->userId;
         $sum->bind_param('ii', $goalId, $userId);
         $sum->execute();
         $total = (string) ($sum->get_result()->fetch_assoc()['total'] ?? '0.00');
@@ -171,9 +181,6 @@ final class SavingsLedgerService
         $update->bind_param('ssii', $total, $total, $goalId, $userId);
         $update->execute();
 
-        if ($update->affected_rows !== 1) {
-            throw new RuntimeException('The savings goal could not be reconciled.');
-        }
     }
 
     private function assertValidAmountAndDate(string $amount, string $date): void
