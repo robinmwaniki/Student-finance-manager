@@ -128,6 +128,60 @@ class LegacyAuthSecurityTest extends TestCase
         }
     }
 
+    public function test_persistent_rate_limiter_enforces_windows_and_normalizes_account_buckets(): void
+    {
+        if (! extension_loaded('mysqli')) {
+            $this->markTestSkipped('The mysqli extension is required for the legacy authentication integration test.');
+        }
+
+        $connection = new \\mysqli(
+            (string) env('LEGACY_DB_HOST', '127.0.0.1'),
+            (string) env('LEGACY_DB_USERNAME', 'legacy_finance'),
+            (string) env('LEGACY_DB_PASSWORD', ''),
+            (string) env('LEGACY_DB_DATABASE', 'legacy_finance_test'),
+            (int) env('LEGACY_DB_PORT', 3306),
+        );
+
+        $connection->query(
+            'CREATE TEMPORARY TABLE auth_rate_limits (
+                bucket_key CHAR(64) PRIMARY KEY,
+                attempts INT UNSIGNED NOT NULL,
+                window_started_at DATETIME NOT NULL
+            ) ENGINE=InnoDB'
+        );
+
+        require_once base_path('student_finance/auth/rate_limit.php');
+
+        $originalAddress = $_SERVER['REMOTE_ADDR'] ?? null;
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.25';
+
+        try {
+            $this->assertTrue(finance_rate_limit_allow($connection, 'login-account', 'Robin@Example.test', 2, 15, false));
+            $this->assertTrue(finance_rate_limit_allow($connection, 'login-account', 'robin@example.test', 2, 15, false));
+            $this->assertFalse(finance_rate_limit_allow($connection, 'login-account', 'ROBIN@example.test', 2, 15, false));
+
+            $row = $connection->query('SELECT bucket_key, attempts FROM auth_rate_limits LIMIT 1')->fetch_assoc();
+            $this->assertSame(3, (int) $row['attempts']);
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $row['bucket_key']);
+            $this->assertStringNotContainsString('robin@example.test', $row['bucket_key']);
+
+            $connection->query('UPDATE auth_rate_limits SET window_started_at = DATE_SUB(NOW(), INTERVAL 16 MINUTE)');
+            $this->assertTrue(finance_rate_limit_allow($connection, 'login-account', 'robin@example.test', 2, 15, false));
+            $reset = $connection->query('SELECT attempts FROM auth_rate_limits LIMIT 1')->fetch_assoc();
+            $this->assertSame(1, (int) $reset['attempts']);
+
+            $this->assertTrue(finance_rate_limit_allow($connection, 'login-ip', '', 1, 15));
+            $this->assertFalse(finance_rate_limit_allow($connection, 'login-ip', '', 1, 15));
+        } finally {
+            if ($originalAddress === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $originalAddress;
+            }
+            $connection->close();
+        }
+    }
+
     public function test_avatar_upload_uses_detected_mime_and_server_generated_extension(): void
     {
         $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
