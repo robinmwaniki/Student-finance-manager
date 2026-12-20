@@ -38,6 +38,7 @@ class LegacySavingsLedgerServiceTest extends TestCase
                 title VARCHAR(100) NOT NULL,
                 target_amount DECIMAL(10,2) NULL,
                 current_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                legacy_unlinked_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 status ENUM('active', 'completed') NOT NULL DEFAULT 'active'
             ) ENGINE=InnoDB"
         );
@@ -138,6 +139,63 @@ class LegacySavingsLedgerServiceTest extends TestCase
         $this->assertSame('300.00', $entry['amount']);
         $this->assertSame('300.00', $this->goalBalance($goal));
         $this->assertSame('0.00', $this->goalBalance($foreignGoal));
+    }
+
+
+    public function test_reconciliation_preserves_legacy_unlinked_balance(): void
+    {
+        $userId = 4501;
+        $goalId = $this->createGoal($userId, 'Old goal', '1000.00');
+        $update = $this->legacyDatabase->prepare(
+            'UPDATE savings_goals SET current_amount=?, legacy_unlinked_amount=? WHERE id=?'
+        );
+        $current = '500.00';
+        $legacy = '300.00';
+        $update->bind_param('ssi', $current, $legacy, $goalId);
+        $update->execute();
+
+        $linkedAmount = '200.00';
+        $date = '2026-12-18';
+        $month = '2026-12';
+        $title = 'Old goal';
+        $insert = $this->legacyDatabase->prepare(
+            'INSERT INTO savings (user_id, savings_goal_id, goal, amount, date, savings_month) VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        $insert->bind_param('iissss', $userId, $goalId, $title, $linkedAmount, $date, $month);
+        $insert->execute();
+
+        $ledger = new \SavingsLedgerService($this->legacyDatabase, $userId);
+        $ledger->addContribution($goalId, '', '50.00', '2026-12-19');
+
+        $this->assertSame('550.00', $this->goalBalance($goalId));
+    }
+
+    public function test_ambiguous_unlinked_legacy_entries_cannot_be_edited_or_deleted_by_guessing(): void
+    {
+        $userId = 4601;
+        $goalId = $this->createGoal($userId, 'Duplicate title', '500.00');
+        $amount = '75.00';
+        $title = 'Duplicate title';
+        $date = '2026-12-18';
+        $month = '2026-12';
+        $insert = $this->legacyDatabase->prepare(
+            'INSERT INTO savings (user_id, savings_goal_id, goal, amount, date, savings_month) VALUES (?, NULL, ?, ?, ?, ?)'
+        );
+        $insert->bind_param('issss', $userId, $title, $amount, $date, $month);
+        $insert->execute();
+        $entryId = (int) $this->legacyDatabase->insert_id;
+
+        $ledger = new \SavingsLedgerService($this->legacyDatabase, $userId);
+
+        try {
+            $ledger->deleteContribution($entryId);
+            $this->fail('An ambiguous historical contribution must not be deleted by guessing its goal.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('manual review', $exception->getMessage());
+        }
+
+        $this->assertSame(1, $this->countSavings($userId));
+        $this->assertSame('0.00', $this->goalBalance($goalId));
     }
 
     private function createGoal(int $userId, string $title, string $target): int
