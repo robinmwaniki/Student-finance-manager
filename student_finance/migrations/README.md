@@ -17,6 +17,8 @@ The PHP/MySQL application needs the additive migration in
 - The linked goal and contribution have the same `user_id`.
 - For goals with linked ledger rows, `current_amount` equals the sum of those rows.
 - Historical rows with ambiguous duplicate titles remain present with a null goal ID; they are not assigned to an arbitrary goal.
+- Their existing balance contribution is preserved in `savings_goals.legacy_unlinked_amount` so later ledger reconciliation does not silently erase historical balances.
+- Ambiguous unlinked rows are read-only until manually reconciled; the UI must not edit or delete them by guessing a goal.
 - Add, edit, and delete operations are atomic and use the stable goal ID.
 - Deleting a contribution uses POST plus a session CSRF token.
 
