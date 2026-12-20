@@ -178,6 +178,18 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
         <?php endif; ?>
     </div>
 
+    <form class="finance-form" method="POST" action="copy_budget.php">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <h3>Copy budget between months</h3>
+        <div class="form-row">
+            <label for="copy-from-month">Copy from</label>
+            <input id="copy-from-month" type="month" name="from" value="<?= htmlspecialchars($prevMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <label for="copy-to-month">Copy to</label>
+            <input id="copy-to-month" type="month" name="to" value="<?= htmlspecialchars($selectedMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <button type="submit" class="btn-primary">Copy budget</button>
+        </div>
+    </form>
+
     <!-- ADD / EDIT FORM -->
     <form class="finance-form" method="POST">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
