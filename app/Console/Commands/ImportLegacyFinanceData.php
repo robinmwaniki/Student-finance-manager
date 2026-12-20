@@ -214,19 +214,45 @@ class ImportLegacyFinanceData extends Command
 
     private function assertSchemasExist(string $sourceName, string $targetName): void
     {
+        $sourceSchema = Schema::connection($sourceName);
+        $targetSchema = Schema::connection($targetName);
+
+        // Validate every source field the mapper reads before opening either
+        // transaction. A stale/partial legacy schema must fail as a whole,
+        // rather than turning every affected record into a rejected row.
+        $requiredSourceColumns = [
+            'users' => ['id', 'fullname', 'email', 'password', 'points', 'avatar'],
+            'income' => ['id', 'user_id', 'amount', 'source', 'date', 'tag'],
+            'expenses' => ['id', 'user_id', 'category', 'amount', 'date', 'tag'],
+            'budget' => ['id', 'user_id', 'category', 'amount', 'limit_amount', 'budget_month', 'date'],
+            'savings_goals' => ['id', 'user_id', 'title', 'target_amount', 'current_amount', 'due_date', 'status', 'notes'],
+            'savings' => ['id', 'user_id', 'goal', 'amount', 'date', 'savings_month'],
+            'debts' => ['id', 'user_id', 'description', 'amount', 'type', 'due_date', 'status'],
+            'achievements' => ['id', 'user_id', 'title', 'description', 'points', 'unlocked_at'],
+            'notifications' => ['id', 'user_id', 'message', 'status', 'type', 'read_at'],
+            'recurring_transactions' => ['id', 'user_id', 'category', 'amount', 'type', 'frequency', 'next_due', 'status', 'label', 'day_of_month', 'active'],
+            'recurring_log' => ['id', 'recurring_id', 'user_id', 'applied_month', 'applied_at'],
+        ];
+
         foreach (self::TABLES as $sourceTable => $targetTable) {
-            if (! Schema::connection($sourceName)->hasTable($sourceTable)) {
+            if (! $sourceSchema->hasTable($sourceTable)) {
                 throw new InvalidArgumentException("Required legacy source table is missing: {$sourceTable}.");
             }
-            if (! Schema::connection($targetName)->hasTable($targetTable)) {
+            if (! $targetSchema->hasTable($targetTable)) {
                 throw new InvalidArgumentException("Required PostgreSQL target table is missing: {$targetTable}.");
+            }
+
+            $availableColumns = $sourceSchema->getColumnListing($sourceTable);
+            $missingColumns = array_values(array_diff($requiredSourceColumns[$sourceTable], $availableColumns));
+            if ($missingColumns !== []) {
+                throw new InvalidArgumentException(
+                    "Legacy source table {$sourceTable} is missing required columns: ".implode(', ', $missingColumns).'.'
+                );
             }
         }
 
-        foreach (['wallets'] as $requiredTargetTable) {
-            if (! Schema::connection($targetName)->hasTable($requiredTargetTable)) {
-                throw new InvalidArgumentException("Required PostgreSQL target table is missing: {$requiredTargetTable}.");
-            }
+        if (! $targetSchema->hasTable('wallets')) {
+            throw new InvalidArgumentException('Required PostgreSQL target table is missing: wallets.');
         }
     }
 
