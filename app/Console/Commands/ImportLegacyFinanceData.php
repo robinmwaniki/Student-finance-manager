@@ -82,6 +82,9 @@ class ImportLegacyFinanceData extends Command
             $target = DB::connection($targetName);
             $this->assertSchemasExist($sourceName, $targetName);
 
+            // Validate and reserve a private destination before opening either transaction.
+            [$temporaryReportPath, $finalReportPath] = $this->createPrivateReportDestination();
+
             if ($execute) {
                 $target->beginTransaction();
             }
@@ -102,13 +105,7 @@ class ImportLegacyFinanceData extends Command
 
                 // Build the report while both snapshots are still available.
                 // A report-write failure therefore occurs before any target commit.
-                [$temporaryReportPath, $finalReportPath] = $this->preparePrivateReport(
-                    $sourceName,
-                    $targetName,
-                    $execute,
-                    $source,
-                    $target
-                );
+                $this->writePrivateReport($temporaryReportPath, $sourceName, $targetName, $execute, $source, $target);
 
                 if ($execute) {
                     $targetCommitAttempted = true;
@@ -142,6 +139,10 @@ class ImportLegacyFinanceData extends Command
 
             return collect($this->counts)->sum('rejected') > 0 ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
+            if (! $targetCommitAttempted && is_string($temporaryReportPath) && is_file($temporaryReportPath)) {
+                @unlink($temporaryReportPath);
+            }
+
             if ($targetCommitted) {
                 $this->error('The PostgreSQL import committed, but report/source finalization did not complete. Do not rerun blindly. Recovery report: '.($temporaryReportPath ?: ($finalReportPath ?: 'no temporary report path is available')).'. Error: '.$exception->getMessage());
             } elseif ($targetCommitAttempted) {
@@ -706,7 +707,7 @@ class ImportLegacyFinanceData extends Command
         }
     }
 
-    private function preparePrivateReport(string $sourceName, string $targetName, bool $execute, Connection $source, Connection $target): array
+    private function createPrivateReportDestination(): array
     {
         $directory = storage_path('app/private/legacy-import');
         File::ensureDirectoryExists($directory, 0700, true);
@@ -726,6 +727,22 @@ class ImportLegacyFinanceData extends Command
         }
 
         $temporaryPath = $finalPath.'.tmp-'.bin2hex(random_bytes(8));
+        $handle = @fopen($temporaryPath, 'x');
+        if ($handle === false) {
+            throw new RuntimeException('Could not reserve a private temporary reconciliation report file.');
+        }
+        fclose($handle);
+
+        if (! @chmod($temporaryPath, 0600)) {
+            @unlink($temporaryPath);
+            throw new RuntimeException('Could not restrict permissions on the temporary reconciliation report.');
+        }
+
+        return [$temporaryPath, $finalPath];
+    }
+
+    private function writePrivateReport(string $temporaryPath, string $sourceName, string $targetName, bool $execute, Connection $source, Connection $target): void
+    {
         $payload = [
             'generated_at' => now()->toIso8601String(),
             'mode' => $execute ? 'execute' : 'dry-run',
@@ -749,11 +766,8 @@ class ImportLegacyFinanceData extends Command
             throw new RuntimeException('Could not write the private reconciliation report before commit.');
         }
         if (! @chmod($temporaryPath, 0600)) {
-            @unlink($temporaryPath);
             throw new RuntimeException('Could not restrict permissions on the private reconciliation report.');
         }
-
-        return [$temporaryPath, $finalPath];
     }
 
     private function finalizePrivateReport(string $temporaryPath, string $finalPath): void
