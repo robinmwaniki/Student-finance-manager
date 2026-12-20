@@ -6,15 +6,19 @@
  * Only a SHA-256 bucket key is stored; raw IP addresses and email addresses
  * are not persisted in the rate-limit table.
  */
-function finance_rate_limit_key(string $scope, string $identifier = ''): string
+function finance_rate_limit_key(string $scope, string $identifier = '', bool $includeIp = true): string
 {
-    $ip = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
+    $ip = 'account-global';
 
-    if ($ip === false) {
-        throw new RuntimeException('A valid client address is required for authentication rate limiting.');
+    if ($includeIp) {
+        $ip = filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP);
+
+        if ($ip === false) {
+            throw new RuntimeException('A valid client address is required for authentication rate limiting.');
+        }
     }
 
-    return hash('sha256', "finance-auth-v1\0".$scope."\0".$ip."\0".strtolower(trim($identifier)));
+    return hash('sha256', "finance-auth-v1\\0".$scope."\\0".$ip."\\0".strtolower(trim($identifier)));
 }
 
 function finance_rate_limit_allow(
