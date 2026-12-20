@@ -47,7 +47,7 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('hash(\'sha256\', $token)', $resetHandler);
         $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
-        $this->assertStringContainsString('token_expiry>=NOW()', $resetHandler);
+        $this->assertStringContainsString('token_expiry>=UTC_TIMESTAMP()', $resetHandler);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $resetHandler);
         $this->assertStringContainsString('gmdate(\'Y-m-d H:i:s\', time() + 1800)', $requestHandler);
         $this->assertStringContainsString('UTC_TIMESTAMP()', $resetHandler);
@@ -96,7 +96,6 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringNotContainsString('REMOTE_ADDR', $schema);
     }
 
-
     public function test_rate_limit_bucket_keys_are_normalized_and_do_not_expose_identifiers(): void
     {
         require_once base_path('student_finance/auth/rate_limit.php');
@@ -121,7 +120,6 @@ class LegacyAuthSecurityTest extends TestCase
             }
         }
     }
-
 
     public function test_avatar_upload_uses_detected_mime_and_server_generated_extension(): void
     {
