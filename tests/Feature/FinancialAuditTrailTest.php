@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\Debt;
 use App\Models\DebtRepayment;
 use App\Models\Expense;
 use App\Models\User;
