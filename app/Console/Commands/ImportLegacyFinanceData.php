@@ -139,6 +139,12 @@ class ImportLegacyFinanceData extends Command
 
             return collect($this->counts)->sum('rejected') > 0 ? self::FAILURE : self::SUCCESS;
         } catch (Throwable $exception) {
+            if (isset($target) && $target instanceof Connection && $target->transactionLevel() > 0) {
+                $target->rollBack();
+            }
+            if (isset($source) && $source instanceof Connection && $source->transactionLevel() > 0) {
+                $source->rollBack();
+            }
             if (! $targetCommitAttempted && is_string($temporaryReportPath) && is_file($temporaryReportPath)) {
                 @unlink($temporaryReportPath);
             }
