@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\AuditEvent;
+use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -45,6 +46,12 @@ class FinancialAuditObserver
 
     public function created(Model $model): void
     {
+        // User registration provisions a default wallet automatically. It is a
+        // system bootstrap record, not a user-initiated financial action.
+        if ($model instanceof Wallet && $model->is_default && Auth::id() === null) {
+            return;
+        }
+
         $this->record($model, 'created', array_keys($model->getAttributes()));
     }
 
