@@ -10,6 +10,7 @@ class LegacyAuthSecurityTest extends TestCase
     {
         $files = [
             'student_finance/auth/session_bootstrap.php',
+            'student_finance/auth/rate_limit.php',
             'student_finance/auth/csrf.php',
             'student_finance/auth/password_reset_mailer.php',
             'student_finance/auth/forgot_password.php',
@@ -74,6 +75,24 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringNotContainsString('$_GET[\'remove_avatar\']', $profile);
         $this->assertStringContainsString('action="logout.php"', $sidebar);
         $this->assertStringContainsString('action="mark_read.php"', $dashboard);
+    }
+
+    public function test_login_and_password_reset_use_persistent_rate_limits(): void
+    {
+        $rateLimiter = file_get_contents(base_path('student_finance/auth/rate_limit.php'));
+        $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
+        $forgot = file_get_contents(base_path('student_finance/auth/forgot_password_process.php'));
+        $schema = file_get_contents(base_path('student_finance/schema/legacy-finance-schema.sql'));
+        $upgrade = file_get_contents(base_path('student_finance/schema/add-auth-rate-limits.sql'));
+
+        $this->assertStringContainsString('INSERT INTO auth_rate_limits', $rateLimiter);
+        $this->assertStringContainsString('ON DUPLICATE KEY UPDATE', $rateLimiter);
+        $this->assertStringContainsString("hash('sha256'", $rateLimiter);
+        $this->assertStringContainsString('finance_rate_limit_allow', $login);
+        $this->assertStringContainsString('finance_rate_limit_allow', $forgot);
+        $this->assertStringContainsString('auth_rate_limits', $schema);
+        $this->assertStringContainsString('CREATE TABLE IF NOT EXISTS', $upgrade);
+        $this->assertStringNotContainsString('REMOTE_ADDR', $schema);
     }
 
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
