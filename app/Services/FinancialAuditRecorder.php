@@ -7,9 +7,9 @@ use App\Models\AuditEvent;
 class FinancialAuditRecorder
 {
     private const SAFE_FIELDS = [
-        'amount', 'category', 'source', 'transaction_date', 'contribution_date',
+        'amount', 'category', 'category_id', 'title', 'description', 'label', 'name', 'source', 'transaction_date', 'contribution_date',
         'repayment_date', 'wallet_id', 'from_wallet_id', 'to_wallet_id',
-        'transfer_date', 'currency', 'original_currency', 'goal_id', 'debt_id',
+        'transfer_date', 'currency', 'base_currency', 'original_currency', 'goal_id', 'debt_id',
         'budget_month', 'limit_amount', 'is_default', 'opening_balance', 'type',
         'due_date', 'status', 'target_amount', 'current_amount', 'frequency',
         'next_due', 'active',
