@@ -36,16 +36,24 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
         $finfo    = finfo_open(FILEINFO_MIME_TYPE);
         $mimeType = finfo_file($finfo, $file['tmp_name']);
         finfo_close($finfo);
+        $extensionByMime = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+        $extension = $extensionByMime[$mimeType] ?? null;
+        $imageInfo = @getimagesize($file['tmp_name']);
 
         if ($file['size'] > $maxSize) {
             $flashMsg  = 'Image must be under 2MB.';
             $flashType = 'error';
-        } elseif (!in_array($mimeType, $allowed)) {
-            $flashMsg  = 'Only JPG, PNG, GIF and WEBP images are allowed.';
+        } elseif (!in_array($mimeType, $allowed, true) || $extension === null || $imageInfo === false || ($imageInfo['mime'] ?? null) !== $mimeType) {
+            $flashMsg  = 'Only valid JPG, PNG, GIF and WEBP images are allowed.';
             $flashType = 'error';
         } else {
-            $ext       = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $filename  = 'avatar_' . $user_id . '_' . time() . '.' . $ext;
+            // Never trust the client-supplied filename or extension.
+            $filename  = 'avatar_' . $user_id . '_' . bin2hex(random_bytes(16)) . '.' . $extension;
             $uploadDir = '../assets/avatars/';
 
             if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
