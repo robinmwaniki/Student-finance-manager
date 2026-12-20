@@ -6,6 +6,7 @@ use Tests\TestCase;
 
 class LegacyAuthSecurityTest extends TestCase
 {
+
     public function test_legacy_auth_security_files_have_valid_php_syntax(): void
     {
         $files = [
