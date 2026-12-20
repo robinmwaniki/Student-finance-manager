@@ -42,8 +42,8 @@ class LegacyAuthSecurityTest extends TestCase
         $resetHandler = file_get_contents(base_path('student_finance/auth/reset_password.php'));
         $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
 
-        $this->assertStringContainsString("hash('sha256', $token)", $requestHandler);
-        $this->assertStringContainsString("hash('sha256', $token)", $resetHandler);
+        $this->assertStringContainsString("hash('sha256', \$token)", $requestHandler);
+        $this->assertStringContainsString("hash('sha256', \$token)", $resetHandler);
         $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
         $this->assertStringContainsString('token_expiry>=NOW()', $resetHandler);
@@ -70,8 +70,8 @@ class LegacyAuthSecurityTest extends TestCase
         $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
         $sidebar = file_get_contents(base_path('student_finance/auth/sidebar.php'));
         $dashboard = file_get_contents(base_path('student_finance/auth/dashboard.php'));
-        $this->assertStringContainsString("$_POST['action'] === 'remove_avatar'", $profile);
-        $this->assertStringNotContainsString("$_GET['remove_avatar']", $profile);
+        $this->assertStringContainsString("\$_POST['action'] === 'remove_avatar'", $profile);
+        $this->assertStringNotContainsString("\$_GET['remove_avatar']", $profile);
         $this->assertStringContainsString('action="logout.php"', $sidebar);
         $this->assertStringContainsString('action="mark_read.php"', $dashboard);
     }
