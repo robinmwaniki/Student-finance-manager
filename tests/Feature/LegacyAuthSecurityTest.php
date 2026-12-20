@@ -151,9 +151,9 @@ class LegacyAuthSecurityTest extends TestCase
         foreach ($paths as $name) {
             $source = file_get_contents(base_path('student_finance/auth/'.$name));
             $this->assertStringContainsString('finance_require_csrf()', $source, "{$name} must validate CSRF.");
-            $this->assertStringNotContainsString("$_GET['delete']", $source, "{$name} must not delete via GET.");
-            $this->assertStringNotContainsString("$_GET['toggle']", $source, "{$name} must not toggle via GET.");
-            $this->assertStringNotContainsString("$_GET['apply']", $source, "{$name} must not apply recurring entries via GET.");
+            $this->assertStringNotContainsString("\$_GET['delete']", $source, "{$name} must not delete via GET.");
+            $this->assertStringNotContainsString("\$_GET['toggle']", $source, "{$name} must not toggle via GET.");
+            $this->assertStringNotContainsString("\$_GET['apply']", $source, "{$name} must not apply recurring entries via GET.");
         }
 
         $savings = file_get_contents(base_path('student_finance/auth/add_savings.php'));
@@ -162,8 +162,8 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('updateContribution', $savings);
 
         $copy = file_get_contents(base_path('student_finance/auth/copy_budget.php'));
-        $this->assertStringContainsString("$_SERVER['REQUEST_METHOD'] !== 'POST'", $copy);
-        $this->assertStringContainsString("$_POST['force']", $copy);
+        $this->assertStringContainsString("\$_SERVER['REQUEST_METHOD'] !== 'POST'", $copy);
+        $this->assertStringContainsString("\$_POST['force']", $copy);
     }
 
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
