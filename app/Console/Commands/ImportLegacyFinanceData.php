@@ -706,6 +706,9 @@ class ImportLegacyFinanceData extends Command
     {
         $directory = storage_path('app/private/legacy-import');
         File::ensureDirectoryExists($directory, 0700, true);
+        if (! @chmod($directory, 0700)) {
+            throw new RuntimeException('Could not restrict permissions on the private reconciliation report directory.');
+        }
 
         $filename = $this->option('report') ?: 'legacy-import-'.now()->format('Ymd-His').'.json';
         $filename = basename($filename);
