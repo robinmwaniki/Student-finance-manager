@@ -124,15 +124,16 @@ class FinancialAuditTrailTest extends TestCase
     public function test_observers_cover_the_main_financial_models_without_storing_money_values(): void
     {
         $user = $this->makeUser();
+        $this->actingAs($user);
         $walletA = $user->wallets()->create([
-            'name' => 'Main wallet',
+            'name' => 'Audit cash wallet',
             'type' => 'cash',
             'currency' => 'KES',
             'opening_balance' => '0.00',
             'is_default' => true,
         ]);
         $walletB = $user->wallets()->create([
-            'name' => 'Savings wallet',
+            'name' => 'Audit savings wallet',
             'type' => 'cash',
             'currency' => 'KES',
             'opening_balance' => '0.00',
