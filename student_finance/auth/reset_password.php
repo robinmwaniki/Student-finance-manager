@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->begin_transaction();
 
             $lookup = $conn->prepare(
-                'SELECT id FROM users WHERE reset_token=? AND token_expiry>=NOW() FOR UPDATE'
+                'SELECT id FROM users WHERE reset_token=? AND token_expiry>=UTC_TIMESTAMP() FOR UPDATE'
             );
             $lookup->bind_param('s', $tokenHash);
             $lookup->execute();
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $update = $conn->prepare(
                 'UPDATE users
                  SET password=?, reset_token=NULL, token_expiry=NULL
-                 WHERE id=? AND reset_token=? AND token_expiry>=NOW()'
+                 WHERE id=? AND reset_token=? AND token_expiry>=UTC_TIMESTAMP()'
             );
             $update->bind_param('sis', $hashed, $user['id'], $tokenHash);
             $update->execute();
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (! $success && $tokenHash !== '') {
-    $check = $conn->prepare('SELECT id FROM users WHERE reset_token=? AND token_expiry>=NOW() LIMIT 1');
+    $check = $conn->prepare('SELECT id FROM users WHERE reset_token=? AND token_expiry>=UTC_TIMESTAMP() LIMIT 1');
     $check->bind_param('s', $tokenHash);
     $check->execute();
     $validToken = (bool) $check->get_result()->fetch_assoc();
