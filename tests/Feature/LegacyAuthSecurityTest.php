@@ -1,0 +1,91 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class LegacyAuthSecurityTest extends TestCase
+{
+    public function test_legacy_auth_security_files_have_valid_php_syntax(): void
+    {
+        $files = [
+            'student_finance/auth/session_bootstrap.php',
+            'student_finance/auth/csrf.php',
+            'student_finance/auth/password_reset_mailer.php',
+            'student_finance/auth/forgot_password.php',
+            'student_finance/auth/forgot_password_process.php',
+            'student_finance/auth/reset_password.php',
+            'student_finance/auth/login.php',
+            'student_finance/auth/login_process.php',
+            'student_finance/auth/signup.php',
+            'student_finance/auth/signup_process.php',
+            'student_finance/auth/profile.php',
+            'student_finance/auth/logout.php',
+            'student_finance/auth/mark_read.php',
+            'student_finance/auth/delete_account.php',
+            'student_finance/auth/sidebar.php',
+            'student_finance/auth/dashboard.php',
+            'student_finance/index.php',
+        ];
+
+        foreach ($files as $path) {
+            $source = file_get_contents(base_path($path));
+
+            $this->assertNotFalse($source, "Could not read {$path}.");
+            token_get_all($source, TOKEN_PARSE);
+        }
+    }
+
+    public function test_password_reset_flow_hashes_tokens_and_never_displays_the_link(): void
+    {
+        $requestHandler = file_get_contents(base_path('student_finance/auth/forgot_password_process.php'));
+        $resetHandler = file_get_contents(base_path('student_finance/auth/reset_password.php'));
+        $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
+
+        $this->assertStringContainsString("hash('sha256', $token)", $requestHandler);
+        $this->assertStringContainsString("hash('sha256', $token)", $resetHandler);
+        $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
+        $this->assertStringNotContainsString('$resetLink', $requestHandler);
+        $this->assertStringContainsString('token_expiry>=NOW()', $resetHandler);
+        $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $resetHandler);
+        $this->assertStringContainsString('time() + 1800', $requestHandler);
+        $this->assertStringContainsString('FINANCE_APP_URL', $mailer);
+        $this->assertStringContainsString('FINANCE_MAIL_FROM', $mailer);
+    }
+
+    public function test_legacy_state_changing_auth_endpoints_require_csrf_and_post(): void
+    {
+        foreach ([
+            'forgot_password_process.php',
+            'login_process.php',
+            'signup_process.php',
+            'logout.php',
+            'mark_read.php',
+            'delete_account.php',
+        ] as $name) {
+            $source = file_get_contents(base_path('student_finance/auth/'.$name));
+            $this->assertStringContainsString('finance_require_csrf()', $source, "{$name} must validate CSRF.");
+        }
+
+        $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
+        $sidebar = file_get_contents(base_path('student_finance/auth/sidebar.php'));
+        $dashboard = file_get_contents(base_path('student_finance/auth/dashboard.php'));
+        $this->assertStringContainsString("$_POST['action'] === 'remove_avatar'", $profile);
+        $this->assertStringNotContainsString("$_GET['remove_avatar']", $profile);
+        $this->assertStringContainsString('action="logout.php"', $sidebar);
+        $this->assertStringContainsString('action="mark_read.php"', $dashboard);
+    }
+
+    public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
+    {
+        $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
+        $session = file_get_contents(base_path('student_finance/auth/session_bootstrap.php'));
+        $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
+
+        $this->assertStringContainsString('session_regenerate_id(true)', $login);
+        $this->assertStringContainsString("'httponly' => true", $session);
+        $this->assertStringContainsString("'samesite' => 'Lax'", $session);
+        $this->assertStringContainsString("'secure' => $isHttps", $session);
+        $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $profile);
+    }
+}
