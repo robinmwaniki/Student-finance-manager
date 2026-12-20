@@ -86,6 +86,7 @@
                 @if(in_array($membership->role, ['owner', 'editor'], true))
                     <form method="POST" action="{{ route('households.budgets.contribute', [$household, $budget]) }}" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
                         @csrf
+                        <input type="hidden" name="idempotency_key" value="{{ (string) \\Illuminate\\Support\\Str::uuid() }}">
                         <input aria-label="Contribution amount" name="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required style="width:100px">
                         <input aria-label="Contribution date" name="contribution_date" type="date" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required style="width:130px">
                         <input aria-label="Contribution note" name="note" maxlength="120" placeholder="Optional note" style="width:130px">
