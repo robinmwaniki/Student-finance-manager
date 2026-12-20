@@ -1,63 +1,47 @@
 <?php
-require_once __DIR__ . '/session_bootstrap.php';
+
+require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/password_reset_mailer.php';
 include 'config.php';
 
-if (!isset($_POST['email'])) {
-    header("Location: forgot_password.php");
+finance_require_csrf();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: forgot_password.php');
     exit();
 }
 
-$email = trim($_POST['email']);
+$email = trim((string) ($_POST['email'] ?? ''));
 
-$stmt = $conn->prepare("SELECT id, fullname FROM users WHERE email = ?");
-$stmt->bind_param("s", $email);
-$stmt->execute();
-$result = $stmt->get_result();
+if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    try {
+        $stmt = $conn->prepare('SELECT id, fullname, email FROM users WHERE email = ? LIMIT 1');
+        $stmt->bind_param('s', $email);
+        $stmt->execute();
+        $user = $stmt->get_result()->fetch_assoc();
 
-if ($result->num_rows === 0) {
-    $_SESSION['auth_success'] = "If that email exists, a reset link has been generated.";
-    header("Location: forgot_password.php");
-    exit();
+        if ($user) {
+            $token = bin2hex(random_bytes(32));
+            $tokenHash = hash('sha256', $token);
+            $expiry = date('Y-m-d H:i:s', time() + 1800);
+
+            $update = $conn->prepare('UPDATE users SET reset_token=?, token_expiry=? WHERE id=?');
+            $update->bind_param('ssi', $tokenHash, $expiry, $user['id']);
+            $update->execute();
+
+            if (! finance_send_password_reset_email($user['email'], $user['fullname'], $token)) {
+                $clear = $conn->prepare(
+                    'UPDATE users SET reset_token=NULL, token_expiry=NULL WHERE id=? AND reset_token=?'
+                );
+                $clear->bind_param('is', $user['id'], $tokenHash);
+                $clear->execute();
+            }
+        }
+    } catch (Throwable $exception) {
+        // Keep the response identical for existing and non-existing accounts.
+    }
 }
 
-$user   = $result->fetch_assoc();
-$token  = bin2hex(random_bytes(50));
-$expiry = date("Y-m-d H:i:s", strtotime("+1 hour"));
-
-$update = $conn->prepare("UPDATE users SET reset_token=?, token_expiry=? WHERE email=?");
-$update->bind_param("sss", $token, $expiry, $email);
-$update->execute();
-
-$resetLink = (isset($_SERVER['HTTPS']) ? 'https' : 'http') .
-             '://' . $_SERVER['HTTP_HOST'] .
-             dirname($_SERVER['PHP_SELF']) . '/reset_password.php?token=' . $token;
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reset Link - Finance Manager</title>
-    <link rel="stylesheet" href="../assets/css/auth.css">
-</head>
-<body>
-<div class="auth-container">
-    <div class="overlay"></div>
-    <div class="auth-card">
-        <div class="auth-logo">📧</div>
-        <h2>Reset Link Ready</h2>
-        <p class="auth-sub">
-            Hi <strong style="color:#a5b4fc;"><?= htmlspecialchars($user['fullname']) ?></strong>,
-            click below to reset your password.
-            This link expires in <strong>1 hour</strong>.
-        </p>
-
-        <a href="<?= htmlspecialchars($resetLink) ?>" class="reset-link-btn">
-            🔐 Reset My Password
-        </a>
-
-        <p style="margin-top:20px;"><a href="login.php">← Back to Login</a></p>
-    </div>
-</div>
-</body>
-</html>
+$_SESSION['auth_success'] = 'If an account matches that address, a reset email will be sent. The link expires after 30 minutes.';
+header('Location: forgot_password.php');
+exit();
