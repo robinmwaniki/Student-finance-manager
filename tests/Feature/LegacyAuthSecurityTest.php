@@ -135,6 +135,37 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertGreaterThan(strpos($profile, 'move_uploaded_file'), strpos($profile, 'unlink($oldAvatarPath)'));
     }
 
+
+    public function test_legacy_finance_mutations_require_csrf_and_use_post(): void
+    {
+        $paths = [
+            'add_budget.php',
+            'add_expense.php',
+            'add_income.php',
+            'add_savings.php',
+            'savings_goals.php',
+            'recurring_transactions.php',
+            'copy_budget.php',
+        ];
+
+        foreach ($paths as $name) {
+            $source = file_get_contents(base_path('student_finance/auth/'.$name));
+            $this->assertStringContainsString('finance_require_csrf()', $source, "{$name} must validate CSRF.");
+            $this->assertStringNotContainsString("$_GET['delete']", $source, "{$name} must not delete via GET.");
+            $this->assertStringNotContainsString("$_GET['toggle']", $source, "{$name} must not toggle via GET.");
+            $this->assertStringNotContainsString("$_GET['apply']", $source, "{$name} must not apply recurring entries via GET.");
+        }
+
+        $savings = file_get_contents(base_path('student_finance/auth/add_savings.php'));
+        $this->assertStringContainsString('SavingsLedgerService', $savings);
+        $this->assertStringContainsString('deleteContribution', $savings);
+        $this->assertStringContainsString('updateContribution', $savings);
+
+        $copy = file_get_contents(base_path('student_finance/auth/copy_budget.php'));
+        $this->assertStringContainsString("$_SERVER['REQUEST_METHOD'] !== 'POST'", $copy);
+        $this->assertStringContainsString("$_POST['force']", $copy);
+    }
+
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
     {
         $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
