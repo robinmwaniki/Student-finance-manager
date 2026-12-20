@@ -75,16 +75,36 @@ if (isset($_POST['action']) && $_POST['action'] === 'delete') {
 ========================= */
 if (isset($_POST['action']) && $_POST['action'] === 'apply') {
     $id = (int)($_POST['id'] ?? 0);
-    $stmt = $conn->prepare(
-        "SELECT * FROM recurring_transactions WHERE id=? AND user_id=? AND active=1"
-    );
-    $stmt->bind_param("ii", $id, $user_id);
-    $stmt->execute();
-    $rec = $stmt->get_result()->fetch_assoc();
+    $currentMonth = date('Y-m');
 
-    if ($rec) {
-        $currentMonth = date('Y-m');
-        $date         = date('Y-m-') . str_pad($rec['day_of_month'], 2, '0', STR_PAD_LEFT);
+    try {
+        $conn->begin_transaction();
+
+        $stmt = $conn->prepare(
+            "SELECT * FROM recurring_transactions WHERE id=? AND user_id=? FOR UPDATE"
+        );
+        $stmt->bind_param("ii", $id, $user_id);
+        $stmt->execute();
+        $rec = $stmt->get_result()->fetch_assoc();
+
+        if (!$rec || !(bool)$rec['active']) {
+            throw new RuntimeException('This recurring transaction is unavailable.');
+        }
+
+        $existingLog = $conn->prepare(
+            "SELECT id FROM recurring_log WHERE recurring_id=? AND user_id=? AND applied_month=? LIMIT 1 FOR UPDATE"
+        );
+        $existingLog->bind_param("iis", $id, $user_id, $currentMonth);
+        $existingLog->execute();
+
+        if ($existingLog->get_result()->fetch_assoc()) {
+            $conn->commit();
+            $_SESSION['flash'] = ['msg' => 'This recurring transaction has already been applied this month.', 'type' => 'warning'];
+            header("Location: recurring_transactions.php");
+            exit();
+        }
+
+        $date = $currentMonth . '-' . str_pad((string)$rec['day_of_month'], 2, '0', STR_PAD_LEFT);
 
         if ($rec['type'] === 'income') {
             $ins = $conn->prepare(
@@ -102,7 +122,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'apply') {
             $ins->execute();
         }
 
-        /* Log it */
         $logStmt = $conn->prepare(
             "INSERT INTO recurring_log (recurring_id, user_id, applied_month)
              VALUES (?, ?, ?)"
@@ -110,8 +129,13 @@ if (isset($_POST['action']) && $_POST['action'] === 'apply') {
         $logStmt->bind_param("iis", $id, $user_id, $currentMonth);
         $logStmt->execute();
 
+        $conn->commit();
         $_SESSION['flash'] = ['msg' => "Applied \"{$rec['label']}\" to " . date('F Y') . "!", 'type' => 'success'];
+    } catch (Throwable $exception) {
+        $conn->rollback();
+        $_SESSION['flash'] = ['msg' => 'The recurring transaction could not be applied. No changes were committed.', 'type' => 'error'];
     }
+
     header("Location: recurring_transactions.php");
     exit();
 }
