@@ -12,7 +12,7 @@ $user_id = $_SESSION['user_id'];
 /** Neutralize spreadsheet formulas in user-controlled CSV text cells. */
 function safe_csv_cell(string $value): string
 {
-    return preg_match('/^[\\s\\x00-\\x1F]*[=+@\\-]/u', $value) === 1 ? "'" . $value : $value;
+    return preg_match('/^[\\s\\x00-\\x20\\x{FEFF}]*[=+@\\-]/u', $value) === 1 ? "'" . $value : $value;
 }
 
 
@@ -63,7 +63,7 @@ switch ($type) {
         $stmt->bind_param("is", $user_id, $month);
         $stmt->execute();
         foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
-            fputcsv($out, [$r['category'], number_format($r['amount'], 2), date('d M Y', strtotime($r['date']))]);
+            fputcsv($out, [safe_csv_cell((string) $r['category']), number_format($r['amount'], 2), date('d M Y', strtotime($r['date']))]);
         }
         break;
 
