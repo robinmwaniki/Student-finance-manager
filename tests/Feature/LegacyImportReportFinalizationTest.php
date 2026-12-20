@@ -27,6 +27,8 @@ class LegacyImportReportFinalizationTest extends TestCase
         $this->assertTrue($sourceCommit < $finalize);
         $this->assertStringContainsString('The PostgreSQL import committed, but report finalization did not complete.', $source);
         $this->assertStringContainsString('Recovery report:', $source);
+        $this->assertStringContainsString('The PostgreSQL commit outcome is uncertain.', $source);
+        $this->assertStringContainsString('$targetCommitAttempted = true;', $source);
     }
 
     public function test_report_finalization_uses_atomic_no_overwrite_link_and_preserves_temp_file_on_conflict(): void
