@@ -152,6 +152,7 @@ class HouseholdCollaborationTest extends TestCase
             'amount' => '250.00',
             'contribution_date' => now()->toDateString(),
             'note' => 'Shared groceries',
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertRedirect();
 
         $this->get(route('households.index'))
@@ -264,6 +265,7 @@ class HouseholdCollaborationTest extends TestCase
         $this->actingAs($editor)->post(route('households.budgets.contribute', [$household, $budget]), [
             'amount' => '100.00',
             'contribution_date' => now()->toDateString(),
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertForbidden();
 
         $this->assertDatabaseCount('household_budget_contributions', 0);
@@ -308,6 +310,101 @@ class HouseholdCollaborationTest extends TestCase
             'household_id' => $household->id,
             'created_by' => null,
         ]);
+    }
+
+
+    public function test_replayed_shared_contribution_submission_does_not_create_a_duplicate(): void
+    {
+        $owner = $this->makeUser();
+        $editor = $this->makeUser();
+        $household = $this->createHousehold($owner);
+        $household->memberships()->create(['user_id' => $editor->id, 'role' => 'editor']);
+        $budget = $household->budgets()->create([
+            'created_by' => $owner->id,
+            'category' => 'Transport',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '3000.00',
+        ]);
+        $payload = [
+            'amount' => '125.50',
+            'contribution_date' => now()->toDateString(),
+            'note' => 'Matatu fare',
+            'idempotency_key' => (string) Str::uuid(),
+        ];
+
+        $this->actingAs($editor)->post(route('households.budgets.contribute', [$household, $budget]), $payload)
+            ->assertRedirect();
+        $this->post(route('households.budgets.contribute', [$household, $budget]), $payload)
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('household_budget_contributions', 1);
+        $this->assertDatabaseHas('household_budget_contributions', [
+            'household_budget_id' => $budget->id,
+            'user_id' => $editor->id,
+            'amount' => '125.50',
+            'idempotency_key' => $payload['idempotency_key'],
+        ]);
+    }
+
+    public function test_reusing_contribution_token_with_a_different_payload_is_rejected(): void
+    {
+        $owner = $this->makeUser();
+        $editor = $this->makeUser();
+        $household = $this->createHousehold($owner);
+        $household->memberships()->create(['user_id' => $editor->id, 'role' => 'editor']);
+        $budget = $household->budgets()->create([
+            'created_by' => $owner->id,
+            'category' => 'Food',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '4000.00',
+        ]);
+        $key = (string) Str::uuid();
+
+        $this->actingAs($editor)->post(route('households.budgets.contribute', [$household, $budget]), [
+            'amount' => '200.00',
+            'contribution_date' => now()->toDateString(),
+            'idempotency_key' => $key,
+        ])->assertRedirect();
+
+        $this->post(route('households.budgets.contribute', [$household, $budget]), [
+            'amount' => '300.00',
+            'contribution_date' => now()->toDateString(),
+            'idempotency_key' => $key,
+        ])->assertStatus(409);
+
+        $this->assertDatabaseCount('household_budget_contributions', 1);
+        $this->assertDatabaseHas('household_budget_contributions', ['amount' => '200.00', 'idempotency_key' => $key]);
+    }
+
+    public function test_same_contribution_token_is_scoped_to_each_user(): void
+    {
+        $owner = $this->makeUser();
+        $firstEditor = $this->makeUser();
+        $secondEditor = $this->makeUser();
+        $household = $this->createHousehold($owner);
+        $household->memberships()->create(['user_id' => $firstEditor->id, 'role' => 'editor']);
+        $household->memberships()->create(['user_id' => $secondEditor->id, 'role' => 'editor']);
+        $budget = $household->budgets()->create([
+            'created_by' => $owner->id,
+            'category' => 'Utilities',
+            'budget_month' => now()->format('Y-m'),
+            'limit_amount' => '5000.00',
+        ]);
+        $key = (string) Str::uuid();
+        $payload = [
+            'amount' => '75.00',
+            'contribution_date' => now()->toDateString(),
+            'idempotency_key' => $key,
+        ];
+
+        $this->actingAs($firstEditor)->post(route('households.budgets.contribute', [$household, $budget]), $payload)
+            ->assertRedirect();
+        $this->actingAs($secondEditor)->post(route('households.budgets.contribute', [$household, $budget]), $payload)
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('household_budget_contributions', 2);
+        $this->assertDatabaseHas('household_budget_contributions', ['user_id' => $firstEditor->id, 'idempotency_key' => $key]);
+        $this->assertDatabaseHas('household_budget_contributions', ['user_id' => $secondEditor->id, 'idempotency_key' => $key]);
     }
 
     private function createHousehold(User $owner): Household
