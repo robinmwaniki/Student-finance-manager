@@ -44,7 +44,8 @@ test('legacy workload requires an exact staging host and safe URL', () => {
 
 test('legacy workload bounds VUs and duration before running', () => {
     assert.match(legacyWorkload, /VUS > 1000/);
-    assert.match(legacyWorkload, /MAX_DURATION_MS = 60 \* 60 \* 1000/);
+    assert.match(legacyWorkload, /MAX_DURATION_MS = 59 \* 60 \* 1000/);
+    assert.match(legacyWorkload, /staged ramp-up and ramp-down add another minute/);
     assert.match(legacyWorkload, /durationMs <= 0 \|\| durationMs > MAX_DURATION_MS/);
 });
 
