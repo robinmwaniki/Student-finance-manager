@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/password_reset_mailer.php';
+require_once __DIR__ . '/rate_limit.php';
 include 'config.php';
 
 finance_require_csrf();
@@ -13,7 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $email = trim((string) ($_POST['email'] ?? ''));
 
-if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+$ipAllowed = finance_rate_limit_allow($conn, 'password-reset-ip', '', 10, 15);
+$accountAllowed = finance_rate_limit_allow($conn, 'password-reset-account', $email, 3, 15);
+
+if ($ipAllowed && $accountAllowed && filter_var($email, FILTER_VALIDATE_EMAIL)) {
     try {
         $stmt = $conn->prepare('SELECT id, fullname, email FROM users WHERE email = ? LIMIT 1');
         $stmt->bind_param('s', $email);
