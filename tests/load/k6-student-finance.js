@@ -8,7 +8,8 @@ const PASSWORD = __ENV.TEST_PASSWORD || '';
 const MODE = __ENV.MODE || 'dashboard';
 const VUS = Number(__ENV.VUS || 10);
 const DURATION = __ENV.DURATION || '2m';
-const MAX_DURATION_MS = 60 * 60 * 1000;
+// The staged profile adds a 30s ramp-up and 30s ramp-down around DURATION.
+const MAX_DURATION_MS = 59 * 60 * 1000;
 
 function durationMilliseconds(value) {
     const tokens = String(value).match(/\d+(?:ms|s|m|h)/g) || [];
@@ -52,7 +53,7 @@ function assertSafeTarget() {
     }
     const durationMs = durationMilliseconds(DURATION);
     if (durationMs <= 0 || durationMs > MAX_DURATION_MS) {
-        throw new Error('DURATION must be a valid positive k6 duration no longer than 1h per run.');
+        throw new Error('DURATION must be a valid positive k6 duration no longer than 59m; staged ramp-up and ramp-down add another minute.');
     }
     if (MODE === 'mixed' && __ENV.ALLOW_SYNTHETIC_WRITES !== 'true') {
         throw new Error('Mixed mode creates synthetic financial records and requires ALLOW_SYNTHETIC_WRITES=true.');
