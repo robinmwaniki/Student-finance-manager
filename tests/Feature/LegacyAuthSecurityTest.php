@@ -49,7 +49,8 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
         $this->assertStringContainsString('token_expiry>=NOW()', $resetHandler);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $resetHandler);
-        $this->assertStringContainsString('time() + 1800', $requestHandler);
+        $this->assertStringContainsString('gmdate(\'Y-m-d H:i:s\', time() + 1800)', $requestHandler);
+        $this->assertStringContainsString('UTC_TIMESTAMP()', $resetHandler);
         $this->assertStringContainsString('FINANCE_APP_URL', $mailer);
         $this->assertStringContainsString('FINANCE_MAIL_FROM', $mailer);
     }
