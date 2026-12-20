@@ -30,8 +30,16 @@ class LegacyImportSchemaPreflightTest extends TestCase
             ],
         ]);
 
+        // DB::shouldReceive swaps the facade's DatabaseManager in the container.
+        // Preserve and restore the real manager so later tests do not inherit it.
+        $databaseManager = $this->app->make('db');
+
         $sourceConnection = Mockery::mock(Connection::class);
         $targetConnection = Mockery::mock(Connection::class);
+        DB::shouldReceive('getConnections')->andReturn([
+            'legacy_mysql' => $sourceConnection,
+            'pgsql' => $targetConnection,
+        ]);
         DB::shouldReceive('connection')->withNoArgs()->andReturn($sourceConnection);
         DB::shouldReceive('connection')->once()->with('legacy_mysql')->andReturn($sourceConnection);
         DB::shouldReceive('connection')->once()->with('pgsql')->andReturn($targetConnection);
@@ -48,8 +56,13 @@ class LegacyImportSchemaPreflightTest extends TestCase
         );
         $targetSchema->shouldReceive('hasTable')->times(12)->andReturn(true);
 
-        $this->artisan('finance:import-legacy')
-            ->expectsOutputToContain('Legacy source table income is missing required columns: source.')
-            ->assertExitCode(1);
+        try {
+            $this->artisan('finance:import-legacy')
+                ->expectsOutputToContain('Legacy source table income is missing required columns: source.')
+                ->assertExitCode(1);
+        } finally {
+            $this->app->instance('db', $databaseManager);
+            DB::clearResolvedInstance('db');
+        }
     }
 }
