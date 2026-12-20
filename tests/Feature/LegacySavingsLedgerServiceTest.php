@@ -141,7 +141,6 @@ class LegacySavingsLedgerServiceTest extends TestCase
         $this->assertSame('0.00', $this->goalBalance($foreignGoal));
     }
 
-
     public function test_reconciliation_preserves_legacy_unlinked_balance(): void
     {
         $userId = 4501;
