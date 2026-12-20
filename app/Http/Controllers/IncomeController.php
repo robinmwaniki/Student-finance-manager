@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
+use App\Services\FinancialAuditRecorder;
 use App\Services\ReportingCurrencySnapshotService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
@@ -146,7 +147,7 @@ class IncomeController extends Controller
             : ($record->wasRecentlyCreated ? back()->with('success', $message)->with('sound_event', 'income_saved') : back()->with('success', 'Income record was already saved.'));
     }
 
-    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
+    public function update(Request $request, int $income, TransactionTaxonomyService $taxonomy, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -187,18 +188,34 @@ class IncomeController extends Controller
             unset($data['amount']);
         }
 
-        $updated = $request->user()->income()->whereKey($income)->where('lock_version', $expectedVersion)
-            ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+        $updated = DB::transaction(function () use ($request, $income, $expectedVersion, $data, $audit): int {
+            $updated = $request->user()->income()->whereKey($income)->where('lock_version', $expectedVersion)
+                ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+
+            if ($updated === 1) {
+                $audit->record((int) $request->user()->id, 'updated', 'Income', (string) $income, array_keys($data), (int) $request->user()->id);
+            }
+
+            return $updated;
+        });
         abort_unless($updated === 1, 409, 'This income record changed after you opened it. Refresh the page and apply your changes again.');
 
         return back()->with('success', 'Income record updated.');
     }
 
-    public function destroy(Request $request, int $income): RedirectResponse
+    public function destroy(Request $request, int $income, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
-        $request->user()->income()->whereKey($income)->firstOrFail();
-        $deleted = $request->user()->income()->whereKey($income)->where('lock_version', (int) $data['lock_version'])->delete();
+        $record = $request->user()->income()->whereKey($income)->firstOrFail();
+        $deleted = DB::transaction(function () use ($request, $income, $data, $record, $audit): int {
+            $deleted = $request->user()->income()->whereKey($income)->where('lock_version', (int) $data['lock_version'])->delete();
+
+            if ($deleted === 1) {
+                $audit->record((int) $record->user_id, 'deleted', 'Income', (string) $record->id, [], (int) $request->user()->id);
+            }
+
+            return $deleted;
+        });
         abort_unless($deleted === 1, 409, 'This income record changed after you opened it. Refresh the page before deleting it.');
 
         return back()->with('success', 'Income record deleted.');

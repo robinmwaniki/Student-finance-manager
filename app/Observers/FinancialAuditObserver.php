@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\AuditEvent;
+use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -11,21 +12,46 @@ class FinancialAuditObserver
     private const TRACKED_FIELDS = [
         'amount',
         'category',
+        'category_id',
+        'title',
+        'description',
+        'label',
+        'name',
         'source',
         'transaction_date',
+        'contribution_date',
+        'repayment_date',
         'wallet_id',
         'from_wallet_id',
         'to_wallet_id',
         'transfer_date',
         'currency',
+        'base_currency',
         'original_currency',
         'goal_id',
+        'debt_id',
         'budget_month',
+        'limit_amount',
         'is_default',
+        'opening_balance',
+        'type',
+        'due_date',
+        'status',
+        'target_amount',
+        'current_amount',
+        'frequency',
+        'next_due',
+        'active',
     ];
 
     public function created(Model $model): void
     {
+        // User registration provisions a default wallet automatically. It is a
+        // system bootstrap record, not a user-initiated financial action.
+        if ($model instanceof Wallet && $model->is_default && Auth::id() === null) {
+            return;
+        }
+
         $this->record($model, 'created', array_keys($model->getAttributes()));
     }
 

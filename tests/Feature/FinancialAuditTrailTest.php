@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
+use App\Models\DebtRepayment;
 use App\Models\Expense;
 use App\Models\User;
+use App\Models\WalletTransfer;
+use App\Services\FinancialAuditRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -109,6 +112,126 @@ class FinancialAuditTrailTest extends TestCase
         $expense->update(['tag' => 'another private note']);
 
         $this->assertDatabaseCount('audit_events', 1);
+    }
+
+    public function test_observers_cover_the_main_financial_models_without_storing_money_values(): void
+    {
+        $user = $this->makeUser();
+        $this->actingAs($user);
+        $walletA = $user->wallets()->create([
+            'name' => 'Audit cash wallet',
+            'type' => 'cash',
+            'currency' => 'KES',
+            'opening_balance' => '0.00',
+            'is_default' => true,
+        ]);
+        $walletB = $user->wallets()->create([
+            'name' => 'Audit savings wallet',
+            'type' => 'cash',
+            'currency' => 'KES',
+            'opening_balance' => '0.00',
+            'is_default' => false,
+        ]);
+        $budget = $user->budgets()->create([
+            'category' => 'Groceries',
+            'amount' => '1500.00',
+            'limit_amount' => '1500.00',
+            'budget_month' => now()->format('Y-m'),
+            'date' => now()->startOfMonth()->toDateString(),
+        ]);
+        $debt = $user->debts()->create([
+            'description' => 'Personal loan',
+            'amount' => '2000.00',
+            'type' => 'borrowed',
+            'due_date' => now()->addMonth()->toDateString(),
+            'status' => 'pending',
+        ]);
+        $repayment = DebtRepayment::query()->create([
+            'debt_id' => $debt->id,
+            'user_id' => $user->id,
+            'amount' => '250.00',
+            'repayment_date' => now()->toDateString(),
+            'notes' => 'private repayment note',
+            'submission_token' => (string) Str::uuid(),
+        ]);
+        $goal = $user->savingsGoals()->create([
+            'title' => 'Emergency fund',
+            'target_amount' => '5000.00',
+            'current_amount' => '0.00',
+            'status' => 'active',
+        ]);
+        $saving = $user->savings()->create([
+            'goal_id' => $goal->id,
+            'goal' => $goal->title,
+            'amount' => '100.00',
+            'transaction_date' => now()->toDateString(),
+            'savings_month' => now()->format('Y-m'),
+        ]);
+        $recurring = $user->recurringTransactions()->create([
+            'category' => 'Rent',
+            'amount' => '8000.00',
+            'type' => 'expense',
+            'frequency' => 'monthly',
+            'next_due' => now()->addMonth()->toDateString(),
+            'status' => 'active',
+            'active' => true,
+            'base_currency' => 'KES',
+        ]);
+        $transfer = WalletTransfer::query()->create([
+            'user_id' => $user->id,
+            'from_wallet_id' => $walletA->id,
+            'to_wallet_id' => $walletB->id,
+            'amount' => '50.00',
+            'transfer_date' => now()->toDateString(),
+            'submission_token' => (string) Str::uuid(),
+        ]);
+
+        foreach ([
+            'Wallet' => $walletA->id,
+            'Budget' => $budget->id,
+            'Debt' => $debt->id,
+            'DebtRepayment' => $repayment->id,
+            'SavingsGoal' => $goal->id,
+            'Saving' => $saving->id,
+            'RecurringTransaction' => $recurring->id,
+            'WalletTransfer' => $transfer->id,
+        ] as $type => $id) {
+            $this->assertDatabaseHas('audit_events', [
+                'user_id' => $user->id,
+                'subject_type' => $type,
+                'subject_id' => (string) $id,
+                'action' => 'created',
+            ]);
+        }
+
+        $events = AuditEvent::query()->where('user_id', $user->id)->get();
+        $payload = $events->map(fn (AuditEvent $event): array => [
+            'changed_fields' => $event->changed_fields,
+            'metadata' => $event->metadata,
+        ])->toJson();
+
+        foreach (['1500.00', '2000.00', '250.00', '5000.00', '100.00', '8000.00', '50.00', 'private repayment note'] as $privateValue) {
+            $this->assertStringNotContainsString($privateValue, $payload);
+        }
+    }
+
+    public function test_bulk_audit_events_store_a_bounded_count_and_no_financial_values(): void
+    {
+        $user = $this->makeUser();
+
+        app(FinancialAuditRecorder::class)->recordBulkDeletion(
+            (int) $user->id,
+            'Budget',
+            'budget_month:'.now()->format('Y-m'),
+            12,
+            (int) $user->id,
+            ['budget_month'],
+        );
+
+        $event = AuditEvent::query()->where('action', 'bulk_deleted')->firstOrFail();
+        $this->assertSame(['budget_month'], $event->changed_fields);
+        $this->assertSame(['record_count' => 12], $event->metadata);
+        $this->assertSame('budget_month:'.now()->format('Y-m'), $event->subject_id);
     }
 
     private function makeUser(): User

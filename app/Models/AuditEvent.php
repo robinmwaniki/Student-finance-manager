@@ -17,11 +17,12 @@ class AuditEvent extends Model
         'subject_id',
         'changed_fields',
         'request_id',
+        'metadata',
     ];
 
     protected function casts(): array
     {
-        return ['changed_fields' => 'array'];
+        return ['changed_fields' => 'array', 'metadata' => 'array'];
     }
 
     public function user(): BelongsTo

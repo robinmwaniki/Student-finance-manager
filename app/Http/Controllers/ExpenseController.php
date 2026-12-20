@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\BudgetThresholdAlertService;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
+use App\Services\FinancialAuditRecorder;
 use App\Services\ReportingCurrencySnapshotService;
 use App\Services\TransactionTaxonomyService;
 use Illuminate\Http\JsonResponse;
@@ -117,7 +118,7 @@ class ExpenseController extends Controller
             return back()->withErrors(['currency' => 'An exchange rate is not available. Choose KES or try again later.'])->withInput();
         }
         $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
-        if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
+        if ($quote['stale'] && $request->boolean('accept_stale_rate') === false) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The provider is unavailable. Review and explicitly accept the cached rate before saving.'], 422);
             }
@@ -171,7 +172,7 @@ class ExpenseController extends Controller
         return $record->wasRecentlyCreated ? $response->with('sound_event', 'expense_saved') : $response;
     }
 
-    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots, DecimalMathService $decimal): RedirectResponse
+    public function update(Request $request, int $expense, BudgetThresholdAlertService $alerts, TransactionTaxonomyService $taxonomy, ReportingCurrencySnapshotService $reportingSnapshots, DecimalMathService $decimal, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -222,10 +223,18 @@ class ExpenseController extends Controller
             unset($data['amount']);
         }
 
-        $updated = $request->user()->expenses()
-            ->whereKey($expense)
-            ->where('lock_version', $expectedVersion)
-            ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+        $updated = DB::transaction(function () use ($request, $expense, $expectedVersion, $data, $audit): int {
+            $updated = $request->user()->expenses()
+                ->whereKey($expense)
+                ->where('lock_version', $expectedVersion)
+                ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+
+            if ($updated === 1) {
+                $audit->record((int) $request->user()->id, 'updated', 'Expense', (string) $expense, array_keys($data), (int) $request->user()->id);
+            }
+
+            return $updated;
+        });
 
         abort_unless($updated === 1, 409, 'This expense record changed after you opened it. Refresh the page and apply your changes again.');
         $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));
@@ -234,15 +243,23 @@ class ExpenseController extends Controller
         return back()->with('success', 'Expense record updated.');
     }
 
-    public function destroy(Request $request, int $expense, BudgetThresholdAlertService $alerts): RedirectResponse
+    public function destroy(Request $request, int $expense, BudgetThresholdAlertService $alerts, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
         $record = $request->user()->expenses()->whereKey($expense)->firstOrFail();
 
-        $deleted = $request->user()->expenses()
-            ->whereKey($expense)
-            ->where('lock_version', (int) $data['lock_version'])
-            ->delete();
+        $deleted = DB::transaction(function () use ($request, $expense, $data, $record, $audit): int {
+            $deleted = $request->user()->expenses()
+                ->whereKey($expense)
+                ->where('lock_version', (int) $data['lock_version'])
+                ->delete();
+
+            if ($deleted === 1) {
+                $audit->record((int) $record->user_id, 'deleted', 'Expense', (string) $record->id, [], (int) $request->user()->id);
+            }
+
+            return $deleted;
+        });
 
         abort_unless($deleted === 1, 409, 'This expense record changed after you opened it. Refresh the page before deleting it.');
         $alerts->reconcileCategory((int) $record->user_id, $record->category, $record->transaction_date->format('Y-m'));

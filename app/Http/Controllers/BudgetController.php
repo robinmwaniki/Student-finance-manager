@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\BudgetThresholdAlertService;
+use App\Services\FinancialAuditRecorder;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -117,7 +118,7 @@ class BudgetController extends Controller
         return redirect()->route('budgets.index', ['month' => $data['budget_month']])->with('success', 'Monthly budget saved.');
     }
 
-    public function update(Request $request, int $budget, BudgetThresholdAlertService $alerts): RedirectResponse
+    public function update(Request $request, int $budget, BudgetThresholdAlertService $alerts, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $this->validatedBudget($request, $budget);
         $version = (int) $data['lock_version'];
@@ -128,8 +129,16 @@ class BudgetController extends Controller
         $record = $user->budgets()->whereKey($budget)->firstOrFail();
 
         try {
-            $updated = $user->budgets()->whereKey($budget)->where('lock_version', $version)
-                ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+            $updated = DB::transaction(function () use ($user, $budget, $version, $data, $audit): int {
+                $updated = $user->budgets()->whereKey($budget)->where('lock_version', $version)
+                    ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
+
+                if ($updated === 1) {
+                    $audit->record((int) $user->id, 'updated', 'Budget', (string) $budget, array_keys($data), (int) $user->id);
+                }
+
+                return $updated;
+            });
         } catch (QueryException $exception) {
             if (! $this->isUniqueViolation($exception)) {
                 throw $exception;
@@ -144,12 +153,20 @@ class BudgetController extends Controller
         return redirect()->route('budgets.index', ['month' => $data['budget_month']])->with('success', 'Monthly budget updated.');
     }
 
-    public function destroy(Request $request, int $budget, BudgetThresholdAlertService $alerts): RedirectResponse
+    public function destroy(Request $request, int $budget, BudgetThresholdAlertService $alerts, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0']]);
         $user = $request->user();
         $record = $user->budgets()->whereKey($budget)->firstOrFail();
-        $deleted = $user->budgets()->whereKey($budget)->where('lock_version', (int) $data['lock_version'])->delete();
+        $deleted = DB::transaction(function () use ($user, $budget, $data, $audit): int {
+            $deleted = $user->budgets()->whereKey($budget)->where('lock_version', (int) $data['lock_version'])->delete();
+
+            if ($deleted === 1) {
+                $audit->record((int) $user->id, 'deleted', 'Budget', (string) $budget, [], (int) $user->id);
+            }
+
+            return $deleted;
+        });
 
         abort_unless($deleted === 1, 409, 'This budget changed after you opened it. Refresh before deleting it.');
         $alerts->removeForBudget($record->id, (int) $user->id);
@@ -157,7 +174,7 @@ class BudgetController extends Controller
         return redirect()->route('budgets.index', ['month' => $record->budget_month])->with('success', 'Budget deleted.');
     }
 
-    public function copy(Request $request, BudgetThresholdAlertService $alerts): RedirectResponse
+    public function copy(Request $request, BudgetThresholdAlertService $alerts, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'from_month' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
@@ -186,11 +203,19 @@ class BudgetController extends Controller
         }
 
         try {
-            $copyResult = DB::transaction(function () use ($user, $source, $target, $data): array {
+            $copyResult = DB::transaction(function () use ($user, $source, $target, $data, $audit): array {
                 $removedIds = [];
                 if ($data['strategy'] === 'replace') {
                     $removedIds = $user->budgets()->where('budget_month', $data['to_month'])->pluck('id')->all();
                     $user->budgets()->where('budget_month', $data['to_month'])->delete();
+                    $audit->recordBulkDeletion(
+                        (int) $user->id,
+                        'Budget',
+                        'budget_month:'.$data['to_month'],
+                        count($removedIds),
+                        (int) $user->id,
+                        ['budget_month'],
+                    );
                 }
 
                 $count = 0;
