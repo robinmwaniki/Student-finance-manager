@@ -36,7 +36,7 @@ class HouseholdBudgetController extends Controller
     public function contribute(Request $request, int $household, int $budget): RedirectResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'amount' => ['required', 'numeric', 'regex:/^\\d{1,12}(?:\\.\\d{1,2})?$/', 'gt:0', 'max:999999999999.99'],
             'contribution_date' => ['required', 'date', 'before_or_equal:today'],
             'note' => ['nullable', 'string', 'max:120'],
             'idempotency_key' => ['required', 'uuid'],
@@ -56,12 +56,12 @@ class HouseholdBudgetController extends Controller
                 ->first();
 
             $record = $membership->household->budgets()->whereKey($budget)->lockForUpdate()->firstOrFail();
-            $amount = number_format((float) $data['amount'], 2, '.', '');
+            $amount = $this->normalizeAmount((string) $data['amount']);
             $note = $data['note'] ?? null;
 
             if ($existing) {
                 $samePayload = (int) $existing->household_budget_id === (int) $record->id
-                    && number_format((float) $existing->amount, 2, '.', '') === $amount
+                    && $this->normalizeAmount((string) $existing->amount) === $amount
                     && $existing->contribution_date->toDateString() === $data['contribution_date']
                     && $existing->note === $note;
 
@@ -91,6 +91,14 @@ class HouseholdBudgetController extends Controller
         });
 
         return back()->with('success', 'Shared budget removed.');
+    }
+
+    private function normalizeAmount(string $amount): string
+    {
+        [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '');
+        $whole = ltrim($whole, '0') ?: '0';
+
+        return $whole.'.'.str_pad($fraction, 2, '0');
     }
 
     private function lockedMembership(Request $request, int $household): HouseholdMembership
