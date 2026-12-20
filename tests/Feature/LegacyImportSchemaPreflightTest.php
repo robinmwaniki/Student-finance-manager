@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Tests\TestCase;
 
@@ -39,6 +38,8 @@ class LegacyImportSchemaPreflightTest extends TestCase
 
         $sourceSchema = Mockery::mock(Builder::class);
         $targetSchema = Mockery::mock(Builder::class);
+        $sourceConnection->shouldReceive('getSchemaBuilder')->atLeast()->once()->andReturn($sourceSchema);
+        $targetConnection->shouldReceive('getSchemaBuilder')->atLeast()->once()->andReturn($targetSchema);
         $sourceSchema->shouldReceive('hasTable')->times(11)->andReturn(true);
         $sourceSchema->shouldReceive('getColumnListing')->andReturnUsing(
             fn (string $table): array => $table === 'income'
@@ -46,8 +47,6 @@ class LegacyImportSchemaPreflightTest extends TestCase
                 : ['id', 'fullname', 'email', 'password', 'points', 'avatar', 'user_id', 'category', 'source', 'date', 'tag', 'amount', 'limit_amount', 'budget_month', 'title', 'target_amount', 'current_amount', 'due_date', 'status', 'notes', 'goal', 'savings_month', 'description', 'type', 'unlocked_at', 'message', 'read_at', 'frequency', 'next_due', 'label', 'day_of_month', 'active', 'recurring_id', 'applied_month', 'applied_at']
         );
         $targetSchema->shouldReceive('hasTable')->times(12)->andReturn(true);
-        Schema::shouldReceive('connection')->with('legacy_mysql')->andReturn($sourceSchema);
-        Schema::shouldReceive('connection')->with('pgsql')->andReturn($targetSchema);
 
         $this->artisan('finance:import-legacy')
             ->expectsOutputToContain('Legacy source table income is missing required columns: source.')
