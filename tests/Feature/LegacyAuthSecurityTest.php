@@ -85,7 +85,8 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('session_regenerate_id(true)', $login);
         $this->assertStringContainsString("'httponly' => true", $session);
         $this->assertStringContainsString("'samesite' => 'Lax'", $session);
-        $this->assertStringContainsString("'secure' => $isHttps", $session);
+        $this->assertStringContainsString("'secure' => \$isHttps", $session);
+        $this->assertStringContainsString("session.use_strict_mode", $session);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $profile);
     }
 }
