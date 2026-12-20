@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -9,11 +10,16 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: add_budget.php');
+    exit();
+}
+
 /* =========================
-   COPY BUDGET — called via GET
+   COPY BUDGET — POST + CSRF only
 ========================= */
-$fromMonth = $_GET['from'] ?? date('Y-m', strtotime('-1 month'));
-$toMonth   = $_GET['to']   ?? date('Y-m');
+$fromMonth = $_POST['from'] ?? date('Y-m', strtotime('-1 month'));
+$toMonth   = $_POST['to'] ?? date('Y-m');
 
 // Validate formats
 if (!preg_match('/^\d{4}-\d{2}$/', $fromMonth)) $fromMonth = date('Y-m', strtotime('-1 month'));
@@ -34,14 +40,14 @@ $stmtCheck->bind_param("is", $user_id, $toMonth);
 $stmtCheck->execute();
 $existingCount = (int)$stmtCheck->get_result()->fetch_assoc()['cnt'];
 
-if ($existingCount > 0 && !isset($_GET['force'])) {
+if ($existingCount > 0 && (($_POST['force'] ?? '') !== '1')) {
     // Redirect to budget page with a confirmation prompt
     $_SESSION['flash'] = [
         'msg'  => "⚠️ " . date('F Y', strtotime("$toMonth-01")) . " already has $existingCount budget entries. " .
-                  "<a href='copy_budget.php?from=$fromMonth&to=$toMonth&force=1' style='color:#2563eb;font-weight:600;'>Click here to copy anyway (will add on top)</a>",
+                  "Use the confirmation form below to copy these categories on top of the existing budget.",
         'type' => 'warning'
     ];
-    header("Location: add_budget.php?month=$toMonth");
+    header("Location: add_budget.php?month=$toMonth&confirm_copy=1&from=" . rawurlencode($fromMonth) . "&to=" . rawurlencode($toMonth));
     exit();
 }
 
