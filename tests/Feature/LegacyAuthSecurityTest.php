@@ -43,7 +43,7 @@ class LegacyAuthSecurityTest extends TestCase
         $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
 
         $this->assertStringContainsString('hash(\'sha256\', $token)', $requestHandler);
-        $this->assertStringContainsString("hash('sha256', \$token)", $resetHandler);
+        $this->assertStringContainsString('hash(\'sha256\', $token)', $resetHandler);
         $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
         $this->assertStringContainsString('token_expiry>=NOW()', $resetHandler);
@@ -86,7 +86,7 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('\'httponly\' => true', $session);
         $this->assertStringContainsString('\'samesite\' => \'Lax\'', $session);
         $this->assertStringContainsString('\'secure\' => $isHttps', $session);
-        $this->assertStringContainsString("session.use_strict_mode", $session);
+        $this->assertStringContainsString('session.use_strict_mode', $session);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $profile);
     }
 }
