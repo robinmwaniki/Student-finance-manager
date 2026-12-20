@@ -118,7 +118,7 @@ class ExpenseController extends Controller
             return back()->withErrors(['currency' => 'An exchange rate is not available. Choose KES or try again later.'])->withInput();
         }
         $quote['rate_display_6'] = $decimal->formatThousands($quote['rate'], 6);
-        if ($quote['stale'] && ! $request->boolean('accept_stale_rate')) {
+        if ($quote['stale'] && !$request->boolean('accept_stale_rate')) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'The provider is unavailable. Review and explicitly accept the cached rate before saving.'], 422);
             }
