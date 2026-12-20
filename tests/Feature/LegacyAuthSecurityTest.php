@@ -42,7 +42,7 @@ class LegacyAuthSecurityTest extends TestCase
         $resetHandler = file_get_contents(base_path('student_finance/auth/reset_password.php'));
         $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
 
-        $this->assertStringContainsString("hash('sha256', \$token)", $requestHandler);
+        $this->assertStringContainsString('hash(\'sha256\', $token)', $requestHandler);
         $this->assertStringContainsString("hash('sha256', \$token)", $resetHandler);
         $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
@@ -70,8 +70,8 @@ class LegacyAuthSecurityTest extends TestCase
         $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
         $sidebar = file_get_contents(base_path('student_finance/auth/sidebar.php'));
         $dashboard = file_get_contents(base_path('student_finance/auth/dashboard.php'));
-        $this->assertStringContainsString("\$_POST['action'] === 'remove_avatar'", $profile);
-        $this->assertStringNotContainsString("\$_GET['remove_avatar']", $profile);
+        $this->assertStringContainsString('$_POST[\'action\'] === \'remove_avatar\'', $profile);
+        $this->assertStringNotContainsString('$_GET[\'remove_avatar\']', $profile);
         $this->assertStringContainsString('action="logout.php"', $sidebar);
         $this->assertStringContainsString('action="mark_read.php"', $dashboard);
     }
@@ -83,9 +83,9 @@ class LegacyAuthSecurityTest extends TestCase
         $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
 
         $this->assertStringContainsString('session_regenerate_id(true)', $login);
-        $this->assertStringContainsString("'httponly' => true", $session);
-        $this->assertStringContainsString("'samesite' => 'Lax'", $session);
-        $this->assertStringContainsString("'secure' => \$isHttps", $session);
+        $this->assertStringContainsString('\'httponly\' => true', $session);
+        $this->assertStringContainsString('\'samesite\' => \'Lax\'', $session);
+        $this->assertStringContainsString('\'secure\' => $isHttps', $session);
         $this->assertStringContainsString("session.use_strict_mode", $session);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $profile);
     }
