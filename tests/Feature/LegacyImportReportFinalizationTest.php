@@ -1,0 +1,65 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Console\Commands\ImportLegacyFinanceData;
+use RuntimeException;
+use Tests\TestCase;
+
+class LegacyImportReportFinalizationTest extends TestCase
+{
+    public function test_report_is_prepared_before_target_commit_and_finalized_after_commit(): void
+    {
+        $source = file_get_contents(base_path('app/Console/Commands/ImportLegacyFinanceData.php'));
+
+        $this->assertNotFalse($source);
+        $prepare = strpos($source, '$this->preparePrivateReport(');
+        $targetCommit = strpos($source, '$target->commit();');
+        $sourceCommit = strpos($source, '$source->commit();');
+        $finalize = strpos($source, '$this->finalizePrivateReport(');
+
+        $this->assertNotFalse($prepare);
+        $this->assertNotFalse($targetCommit);
+        $this->assertNotFalse($sourceCommit);
+        $this->assertNotFalse($finalize);
+        $this->assertTrue($prepare < $targetCommit);
+        $this->assertTrue($targetCommit < $sourceCommit);
+        $this->assertTrue($sourceCommit < $finalize);
+        $this->assertStringContainsString('The PostgreSQL import committed, but report finalization did not complete.', $source);
+        $this->assertStringContainsString('Recovery report:', $source);
+    }
+
+    public function test_report_finalization_uses_atomic_rename_and_preserves_temp_file_on_conflict(): void
+    {
+        $temporaryPath = sys_get_temp_dir().'/legacy-report-'.bin2hex(random_bytes(8)).'.tmp';
+        $finalPath = sys_get_temp_dir().'/legacy-report-'.bin2hex(random_bytes(8)).'.json';
+        file_put_contents($temporaryPath, '{"safe":true}');
+
+        try {
+            $command = new ImportLegacyFinanceData();
+            $method = new \ReflectionMethod($command, 'finalizePrivateReport');
+            $method->invoke($command, $temporaryPath, $finalPath);
+
+            $this->assertFileExists($finalPath);
+            $this->assertFileDoesNotExist($temporaryPath);
+            $this->assertSame('{"safe":true}', file_get_contents($finalPath));
+
+            file_put_contents($temporaryPath, '{"recovery":true}');
+
+            try {
+                $method->invoke($command, $temporaryPath, $finalPath);
+                $this->fail('An existing report must never be overwritten.');
+            } catch (\ReflectionException $exception) {
+                throw $exception;
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('destination appeared', $exception->getMessage());
+            }
+
+            $this->assertFileExists($temporaryPath);
+            $this->assertSame('{"safe":true}', file_get_contents($finalPath));
+        } finally {
+            @unlink($temporaryPath);
+            @unlink($finalPath);
+        }
+    }
+}
