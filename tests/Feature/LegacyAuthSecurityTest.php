@@ -108,6 +108,7 @@ class LegacyAuthSecurityTest extends TestCase
             $second = finance_rate_limit_key('login-account', 'robin@example.test');
 
             $this->assertSame($first, $second);
+            $this->assertNotSame($first, finance_rate_limit_key('login-account', 'Robin@Example.test', false));
             $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $first);
             $this->assertStringNotContainsString('203.0.113.25', $first);
             $this->assertStringNotContainsString('robin@example.test', $first);
