@@ -3,13 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\Budget;
 use App\Models\Debt;
 use App\Models\DebtRepayment;
 use App\Models\Expense;
-use App\Models\RecurringTransaction;
-use App\Models\Saving;
-use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransfer;
