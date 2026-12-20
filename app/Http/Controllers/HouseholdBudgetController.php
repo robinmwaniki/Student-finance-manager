@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Household;
+use App\Models\HouseholdBudgetContribution;
 use App\Models\HouseholdMembership;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,19 +39,47 @@ class HouseholdBudgetController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'contribution_date' => ['required', 'date', 'before_or_equal:today'],
             'note' => ['nullable', 'string', 'max:120'],
+            'idempotency_key' => ['required', 'uuid'],
         ]);
 
         DB::transaction(function () use ($request, $household, $budget, $data): void {
             $membership = $this->lockedMembership($request, $household);
             abort_unless(in_array($membership->role, ['owner', 'editor'], true), 403);
+
+            // Serialize this user's submissions so a retry using the same key cannot race
+            // another request for a different budget.
+            $request->user()->newQuery()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+
+            $existing = HouseholdBudgetContribution::query()
+                ->where('user_id', $request->user()->id)
+                ->where('idempotency_key', $data['idempotency_key'])
+                ->first();
+
             $record = $membership->household->budgets()->whereKey($budget)->lockForUpdate()->firstOrFail();
+            $amount = number_format((float) $data['amount'], 2, '.', '');
+            $note = $data['note'] ?? null;
+
+            if ($existing) {
+                $samePayload = (int) $existing->household_budget_id === (int) $record->id
+                    && number_format((float) $existing->amount, 2, '.', '') === $amount
+                    && $existing->contribution_date->toDateString() === $data['contribution_date']
+                    && $existing->note === $note;
+
+                abort_unless($samePayload, 409, 'This submission token has already been used for a different contribution.');
+
+                return;
+            }
+
             $record->contributions()->create([
-                ...$data,
                 'user_id' => $request->user()->id,
+                'amount' => $amount,
+                'contribution_date' => $data['contribution_date'],
+                'note' => $note,
+                'idempotency_key' => $data['idempotency_key'],
             ]);
         });
 
-        return back()->with('success', 'Shared contribution recorded.');
+        return back()->with('success', 'Shared contribution recorded. Repeated submissions will not create duplicates.');
     }
 
     public function destroy(Request $request, int $household, int $budget): RedirectResponse
