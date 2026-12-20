@@ -120,7 +120,6 @@ class FinancialAuditTrailTest extends TestCase
         $this->assertDatabaseCount('audit_events', 1);
     }
 
-
     public function test_observers_cover_the_main_financial_models_without_storing_money_values(): void
     {
         $user = $this->makeUser();
