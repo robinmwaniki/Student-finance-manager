@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -79,8 +80,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'edit') {
 /* =========================
    DELETE INCOME
 ========================= */
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $id = (int)($_POST['delete_id'] ?? 0);
     $stmt = $conn->prepare("DELETE FROM income WHERE id=? AND user_id=?");
     $stmt->bind_param("ii", $id, $user_id);
     $stmt->execute();
@@ -210,6 +211,7 @@ foreach ($filteredRows as $r) $filteredTotal += (float)$r['amount'];
 
     <!-- ADD / EDIT FORM -->
     <form class="finance-form" method="POST">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <h3><?= $editRow ? '✏️ Edit Income' : '➕ Add Income' ?></h3>
         <input type="hidden" name="action" value="<?= $editRow ? 'edit' : 'add' ?>">
         <?php if ($editRow): ?>
@@ -312,9 +314,12 @@ foreach ($filteredRows as $r) $filteredTotal += (float)$r['amount'];
                         <td><?= date('d M Y', strtotime($row['date'])) ?></td>
                         <td class="action-btns">
                             <a href="?month=<?= $selectedMonth ?>&edit=<?= (int)$row['id'] ?>" class="btn-edit">✏️ Edit</a>
-                            <a href="?month=<?= $selectedMonth ?>&delete=<?= (int)$row['id'] ?>"
-                               class="btn-delete"
-                               onclick="return confirm('Delete this income entry?')">🗑 Delete</a>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this income entry?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="delete_id" value="<?= (int)$row['id'] ?>">
+                                <button type="submit" class="btn-delete">🗑 Delete</button>
+                            </form>
                         </td>
                     </tr>
                 <?php endforeach; ?>
