@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SavingsGoal;
 use App\Services\CurrencyRateService;
 use App\Services\DecimalMathService;
+use App\Services\FinancialAuditRecorder;
 use App\Services\ReportingCurrencySnapshotService;
 use App\Services\SavingsGoalPlanningService;
 use Illuminate\Http\RedirectResponse;
@@ -52,7 +53,7 @@ class SavingsController extends Controller
         return back()->with('success', 'Savings goal created.');
     }
 
-    public function updateGoal(Request $request, int $goal): RedirectResponse
+    public function updateGoal(Request $request, int $goal, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -65,10 +66,11 @@ class SavingsController extends Controller
         $user->savingsGoals()->whereKey($goal)->firstOrFail();
         $version = (int) $data['lock_version'];
         unset($data['lock_version']);
-        DB::transaction(function () use ($user, $goal, $version, $data): void {
+        DB::transaction(function () use ($user, $goal, $version, $data, $audit): void {
             $updated = $user->savingsGoals()->whereKey($goal)->where('lock_version', $version)
                 ->update([...$data, 'lock_version' => DB::raw('lock_version + 1')]);
             abort_unless($updated === 1, 409, 'This savings goal changed after you opened it. Refresh and try again.');
+            $audit->record((int) $user->id, 'updated', 'SavingsGoal', (string) $goal, array_keys($data), (int) $user->id);
             $this->syncGoal($user->savingsGoals()->whereKey($goal)->firstOrFail());
         });
 
@@ -196,7 +198,7 @@ class SavingsController extends Controller
             : $response->with('sound_event', 'savings_saved');
     }
 
-    public function update(Request $request, int $saving, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots): RedirectResponse
+    public function update(Request $request, int $saving, DecimalMathService $decimal, ReportingCurrencySnapshotService $reportingSnapshots, FinancialAuditRecorder $audit): RedirectResponse
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -236,7 +238,7 @@ class SavingsController extends Controller
 
         unset($data['accept_stale_rate']);
 
-        DB::transaction(function () use ($user, $record, $goal, $data, $oldGoalId): void {
+        DB::transaction(function () use ($user, $record, $goal, $data, $oldGoalId, $audit): void {
             $updated = $user->savings()->whereKey($record->id)->where('lock_version', (int) $data['lock_version'])->update([
                 'goal_id' => $goal?->id,
                 'goal' => $goal?->title ?? $data['goal'],
@@ -261,6 +263,7 @@ class SavingsController extends Controller
                 'lock_version' => DB::raw('lock_version + 1'),
             ]);
             abort_unless($updated === 1, 409, 'This contribution changed after you opened it. Refresh and try again.');
+            $audit->record((int) $user->id, 'updated', 'Saving', (string) $record->id, array_keys($data), (int) $user->id);
             foreach (array_unique(array_filter([$oldGoalId, $goal?->id])) as $goalId) {
                 $ownedGoal = $user->savingsGoals()->whereKey($goalId)->first();
                 if ($ownedGoal) {
