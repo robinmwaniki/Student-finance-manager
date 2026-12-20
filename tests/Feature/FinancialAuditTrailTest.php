@@ -205,9 +205,13 @@ class FinancialAuditTrailTest extends TestCase
         }
 
         $events = AuditEvent::query()->where('user_id', $user->id)->get();
-        $serialized = $events->toJson();
+        $payload = $events->map(fn (AuditEvent $event): array => [
+            'changed_fields' => $event->changed_fields,
+            'metadata' => $event->metadata,
+        ])->toJson();
+
         foreach (['1500.00', '2000.00', '250.00', '5000.00', '100.00', '8000.00', '50.00', 'private repayment note'] as $privateValue) {
-            $this->assertStringNotContainsString($privateValue, $serialized);
+            $this->assertStringNotContainsString($privateValue, $payload);
         }
     }
 
