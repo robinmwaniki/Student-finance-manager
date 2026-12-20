@@ -3,6 +3,9 @@
 require_once __DIR__ . '/csrf.php';
 include 'config.php';
 
+header('Cache-Control: no-store, max-age=0');
+header('Referrer-Policy: no-referrer');
+
 $token = (string) ($_POST['token'] ?? $_GET['token'] ?? '');
 $tokenHash = preg_match('/^[a-f0-9]{64}$/i', $token) ? hash('sha256', $token) : '';
 $error = '';
