@@ -61,10 +61,11 @@ final class SavingsLedgerService
             );
             $insert->bind_param('iissss', $userId, $goalId, $goalTitle, $amount, $date, $savingsMonth);
             $insert->execute();
+            $entryId = (int) $this->connection->insert_id;
 
             $this->reconcileGoal($goalId);
 
-            return (int) $this->connection->insert_id;
+            return $entryId;
         });
     }
 
@@ -139,6 +140,9 @@ final class SavingsLedgerService
             $delete = $this->connection->prepare('DELETE FROM savings WHERE id=? AND user_id=?');
             $delete->bind_param('ii', $entryId, $userId);
             $delete->execute();
+            if ($delete->affected_rows !== 1) {
+                throw new RuntimeException('The savings entry could not be deleted.');
+            }
 
             $goalId = (int) ($entry['savings_goal_id'] ?? 0);
             if ($goalId > 0) {
@@ -180,7 +184,6 @@ final class SavingsLedgerService
         );
         $update->bind_param('ssii', $total, $total, $goalId, $userId);
         $update->execute();
-
     }
 
     private function assertValidAmountAndDate(string $amount, string $date): void
