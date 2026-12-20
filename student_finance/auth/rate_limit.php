@@ -23,13 +23,14 @@ function finance_rate_limit_allow(
     string $identifier,
     int $maxAttempts,
     int $windowMinutes = 15,
+    bool $includeIp = true,
 ): bool {
     if ($maxAttempts < 1 || $windowMinutes < 1 || $windowMinutes > 60) {
         return false;
     }
 
     try {
-        $bucketKey = finance_rate_limit_key($scope, $identifier);
+        $bucketKey = finance_rate_limit_key($scope, $identifier, $includeIp);
         $sql = 'INSERT INTO auth_rate_limits (bucket_key, attempts, window_started_at)
                 VALUES (?, 1, NOW())
                 ON DUPLICATE KEY UPDATE
@@ -57,10 +58,10 @@ function finance_rate_limit_allow(
     }
 }
 
-function finance_rate_limit_clear(mysqli $conn, string $scope, string $identifier): void
+function finance_rate_limit_clear(mysqli $conn, string $scope, string $identifier, bool $includeIp = true): void
 {
     try {
-        $bucketKey = finance_rate_limit_key($scope, $identifier);
+        $bucketKey = finance_rate_limit_key($scope, $identifier, $includeIp);
         $delete = $conn->prepare('DELETE FROM auth_rate_limits WHERE bucket_key = ?');
         $delete->bind_param('s', $bucketKey);
         $delete->execute();
