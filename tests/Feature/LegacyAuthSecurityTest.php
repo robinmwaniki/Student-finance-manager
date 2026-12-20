@@ -188,6 +188,22 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('name="csrf_token"', $budget);
     }
 
+
+    public function test_account_deletion_uses_the_complete_csrf_protected_cleanup_endpoint(): void
+    {
+        $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
+        $delete = file_get_contents(base_path('student_finance/auth/delete_account.php'));
+
+        $this->assertStringContainsString('action="delete_account.php"', $profile);
+        $this->assertStringNotContainsString("\$_POST['action'] === 'delete_account'", $profile);
+        $this->assertStringContainsString('finance_require_csrf()', $delete);
+        $this->assertStringContainsString('information_schema.columns', $delete);
+        $this->assertStringContainsString("'recurring_log'", $delete);
+        $this->assertStringContainsString("'financial_notes'", $delete);
+        $this->assertStringContainsString("'quiz_streaks'", $delete);
+        $this->assertStringContainsString('basename((string) $user[\'avatar\'])', $delete);
+    }
+
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
     {
         $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
