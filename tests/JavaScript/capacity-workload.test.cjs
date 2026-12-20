@@ -7,6 +7,10 @@ const workload = fs.readFileSync(
     path.resolve(__dirname, '../load/k6-capacity.js'),
     'utf8',
 );
+const legacyWorkload = fs.readFileSync(
+    path.resolve(__dirname, '../load/k6-student-finance.js'),
+    'utf8',
+);
 
 test('capacity workload reuses one authenticated session per virtual user', () => {
     assert.match(workload, /let authenticated = false;/);
@@ -29,4 +33,21 @@ test('capacity workload rejects invalid or excessive run durations before starti
     assert.match(workload, /MAX_DURATION_MS = 60 \* 60 \* 1000/);
     assert.match(workload, /durationMs <= 0 \|\| durationMs > MAX_DURATION_MS/);
     assert.match(workload, /no longer than 1h per run/);
+});
+
+test('legacy workload requires an exact staging host and safe URL', () => {
+    assert.match(legacyWorkload, /__ENV\.CONFIRM_STAGING !== 'true'/);
+    assert.match(legacyWorkload, /parsed\.hostname\.toLowerCase\(\) !== CONFIRMED_HOST/);
+    assert.match(legacyWorkload, /parsed\.protocol !== 'https:'/);
+    assert.match(legacyWorkload, /parsed\.username \|\| parsed\.password \|\| parsed\.search \|\| parsed\.hash/);
+});
+
+test('legacy workload bounds VUs and duration before running', () => {
+    assert.match(legacyWorkload, /VUS > 1000/);
+    assert.match(legacyWorkload, /MAX_DURATION_MS = 60 \* 60 \* 1000/);
+    assert.match(legacyWorkload, /durationMs <= 0 \|\| durationMs > MAX_DURATION_MS/);
+});
+
+test('legacy mixed workload cannot write without explicit synthetic-write approval', () => {
+    assert.match(legacyWorkload, /MODE === 'mixed' && __ENV\.ALLOW_SYNTHETIC_WRITES !== 'true'/);
 });
