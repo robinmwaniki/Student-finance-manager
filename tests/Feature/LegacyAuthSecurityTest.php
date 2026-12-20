@@ -122,6 +122,20 @@ class LegacyAuthSecurityTest extends TestCase
         }
     }
 
+
+    public function test_avatar_upload_uses_detected_mime_and_server_generated_extension(): void
+    {
+        $profile = file_get_contents(base_path('student_finance/auth/profile.php'));
+
+        $this->assertStringContainsString('getimagesize($file[\'tmp_name\'])', $profile);
+        $this->assertStringContainsString("'image/jpeg' => 'jpg'", $profile);
+        $this->assertStringContainsString("'image/png' => 'png'", $profile);
+        $this->assertStringContainsString("'image/gif' => 'gif'", $profile);
+        $this->assertStringContainsString("'image/webp' => 'webp'", $profile);
+        $this->assertStringContainsString('bin2hex(random_bytes(16))', $profile);
+        $this->assertStringNotContainsString('PATHINFO_EXTENSION', $profile);
+    }
+
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
     {
         $login = file_get_contents(base_path('student_finance/auth/login_process.php'));
