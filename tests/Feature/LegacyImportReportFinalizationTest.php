@@ -31,7 +31,7 @@ class LegacyImportReportFinalizationTest extends TestCase
         $this->assertTrue($write < $targetCommit);
         $this->assertTrue($targetCommit < $sourceCommit);
         $this->assertTrue($sourceCommit < $finalize);
-        $this->assertStringContainsString('The PostgreSQL import committed, but report finalization did not complete.', $source);
+        $this->assertStringContainsString('The PostgreSQL import committed, but report/source finalization did not complete.', $source);
         $this->assertStringContainsString('Recovery report:', $source);
         $this->assertStringContainsString('The PostgreSQL commit outcome is uncertain.', $source);
         $this->assertStringContainsString('$targetCommitAttempted = true;', $source);
