@@ -179,6 +179,13 @@ class LegacyAuthSecurityTest extends TestCase
         $copy = file_get_contents(base_path('student_finance/auth/copy_budget.php'));
         $this->assertStringContainsString("\$_SERVER['REQUEST_METHOD'] !== 'POST'", $copy);
         $this->assertStringContainsString("\$_POST['force']", $copy);
+        $this->assertStringContainsString('$conn->begin_transaction()', $copy);
+        $this->assertStringContainsString('$conn->commit()', $copy);
+        $this->assertStringContainsString('$conn->rollback()', $copy);
+
+        $budget = file_get_contents(base_path('student_finance/auth/add_budget.php'));
+        $this->assertStringContainsString('action="copy_budget.php"', $budget);
+        $this->assertStringContainsString('name="csrf_token"', $budget);
     }
 
     public function test_login_regenerates_session_and_session_cookie_is_hardened(): void
