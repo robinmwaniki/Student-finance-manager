@@ -15,9 +15,10 @@ $email = trim((string) ($_POST['email'] ?? ''));
 $password = (string) ($_POST['password'] ?? '');
 
 $ipAllowed = finance_rate_limit_allow($conn, 'login-ip', '', 40, 15);
-$accountAllowed = finance_rate_limit_allow($conn, 'login-account', $email, 10, 15);
+$accountAllowed = finance_rate_limit_allow($conn, 'login-account', $email, 10, 15, false);
+$accountIpAllowed = finance_rate_limit_allow($conn, 'login-account-ip', $email, 5, 15);
 
-if (! $ipAllowed || ! $accountAllowed) {
+if (! $ipAllowed || ! $accountAllowed || ! $accountIpAllowed) {
     $_SESSION['auth_error'] = 'Invalid email or password.';
     header('Location: login.php');
     exit();
@@ -34,7 +35,8 @@ if (! $user || ! password_verify($password, $user['password'])) {
     exit();
 }
 
-finance_rate_limit_clear($conn, 'login-account', $email);
+finance_rate_limit_clear($conn, 'login-account', $email, false);
+finance_rate_limit_clear($conn, 'login-account-ip', $email);
 session_regenerate_id(true);
 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 $_SESSION['user_id'] = $user['id'];
