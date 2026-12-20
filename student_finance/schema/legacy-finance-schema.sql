@@ -354,7 +354,7 @@ ALTER TABLE `achievements`
 -- AUTO_INCREMENT for table `budget`
 --
 ALTER TABLE `budget`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -370,7 +370,7 @@ ALTER TABLE `debts`
 -- AUTO_INCREMENT for table `expenses`
 --
 ALTER TABLE `expenses`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -378,7 +378,7 @@ ALTER TABLE `expenses`
 -- AUTO_INCREMENT for table `income`
 --
 ALTER TABLE `income`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -386,7 +386,7 @@ ALTER TABLE `income`
 -- AUTO_INCREMENT for table `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -394,7 +394,7 @@ ALTER TABLE `notifications`
 -- AUTO_INCREMENT for table `recurring_log`
 --
 ALTER TABLE `recurring_log`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -402,7 +402,7 @@ ALTER TABLE `recurring_log`
 -- AUTO_INCREMENT for table `recurring_transactions`
 --
 ALTER TABLE `recurring_transactions`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -410,7 +410,7 @@ ALTER TABLE `recurring_transactions`
 -- AUTO_INCREMENT for table `savings`
 --
 ALTER TABLE `savings`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -418,7 +418,7 @@ ALTER TABLE `savings`
 -- AUTO_INCREMENT for table `savings_goals`
 --
 ALTER TABLE `savings_goals`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
@@ -426,7 +426,7 @@ ALTER TABLE `savings_goals`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 
 
