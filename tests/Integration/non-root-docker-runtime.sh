@@ -57,8 +57,8 @@ if [[ "$CONTAINER_UID" != "33" ]]; then
     exit 1
 fi
 
-PROCESS_LIST="$(docker top "$CONTAINER" -eo uid,args)"
-if ! awk 'NR > 1 && $1 != 33 { print "Unexpected non-www-data process: " $0 > "/dev/stderr"; failed = 1 } END { exit failed }' <<< "$PROCESS_LIST"; then
+PROCESS_LIST="$(docker top "$CONTAINER" -eo pid,uid,args)"
+if ! awk 'NR > 1 && $2 != 33 { print "Unexpected non-www-data process: " $0 > "/dev/stderr"; failed = 1 } END { exit failed }' <<< "$PROCESS_LIST"; then
     echo "One or more container processes are running outside the www-data UID." >&2
     exit 1
 fi
