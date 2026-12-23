@@ -272,4 +272,46 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString('session.use_strict_mode', $session);
         $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $profile);
     }
+
+    public function test_legacy_pdf_export_encodes_database_values_for_script_context(): void
+    {
+        require_once base_path('student_finance/auth/script_json.php');
+
+        $source = file_get_contents(base_path('student_finance/auth/export_pdf.php'));
+        foreach ([
+            '$jsIncome       = finance_json_for_script($income);',
+            '$jsExpenses     = finance_json_for_script($expenses);',
+            '$jsSavings      = finance_json_for_script($savings);',
+            '$jsBudget       = finance_json_for_script($budget);',
+            '$jsCatMap       = finance_json_for_script($catMap);',
+            '$jsSavGoalMap   = finance_json_for_script($savGoalMap);',
+            '$jsSavingsGoals = finance_json_for_script($savingsGoals);',
+            '$jsMonth        = finance_json_for_script($month);',
+            '$jsMonthLabel   = finance_json_for_script($monthLabel);',
+            '$jsUserName     = finance_json_for_script($userName);',
+        ] as $encoding) {
+            $this->assertStringContainsString($encoding, $source);
+        }
+
+        $payload = [
+            'source' => '</script><script>alert("x")</script>&',
+            'category' => "'quoted' and \"double quoted\"",
+        ];
+        $encoded = finance_json_for_script($payload);
+
+        $this->assertStringNotContainsString('<', $encoded);
+        $this->assertStringNotContainsString('>', $encoded);
+        $this->assertSame($payload, json_decode($encoded, true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_legacy_dashboard_and_reports_encode_embedded_data_for_script_context(): void
+    {
+        foreach (['dashboard.php', 'reports.php'] as $page) {
+            $source = file_get_contents(base_path('student_finance/auth/'.$page));
+
+            $this->assertStringContainsString("require_once __DIR__ . '/script_json.php';", $source, "{$page} must load the safe encoder.");
+            $this->assertStringNotContainsString('json_encode(', $source, "{$page} must not embed unescaped JSON.");
+            $this->assertStringNotContainsString('addslashes(', $source, "{$page} must not build JavaScript strings with addslashes().");
+        }
+    }
 }

@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/script_json.php';
 require_once __DIR__ . '/session_bootstrap.php';
 include 'config.php';
 
@@ -407,15 +409,15 @@ if ($filterDateTo)   $filterLabel .= ($filterLabel ? ' to ' : '') . date('d M Y'
 
 <script>
 /* -- PHP data ------------------------------------------------ */
-const months       = <?php echo json_encode($monthLabels) ?>;
-const incomeData   = <?php echo json_encode($chartIncome) ?>;
-const expenseData  = <?php echo json_encode($chartExpenses) ?>;
-const savingsData  = <?php echo json_encode($chartSavings) ?>;
-const balData      = <?php echo json_encode($chartBalance) ?>;
-const catLabels    = <?php echo json_encode($catLabels) ?>;
-const catTotals    = <?php echo json_encode($catTotals) ?>;
+const months       = <?php echo finance_json_for_script($monthLabels) ?>;
+const incomeData   = <?php echo finance_json_for_script($chartIncome) ?>;
+const expenseData  = <?php echo finance_json_for_script($chartExpenses) ?>;
+const savingsData  = <?php echo finance_json_for_script($chartSavings) ?>;
+const balData      = <?php echo finance_json_for_script($chartBalance) ?>;
+const catLabels    = <?php echo finance_json_for_script($catLabels) ?>;
+const catTotals    = <?php echo finance_json_for_script($catTotals) ?>;
 const selectedYear = <?php echo (int)$selectedYear ?>;
-const userName     = "<?php echo addslashes(htmlspecialchars($userName ?? '')); ?>";
+const userName     = <?php echo finance_json_for_script($userName ?? '') ?>;
 
 /* -- PDF colour constants ------------------------------------ */
 var C_BLUE   = [37,99,235];
@@ -590,7 +592,7 @@ async function exportFullReportPDF() {
                     ($monthlyIncome[$m]+$monthlyExpenses[$m]) > 0 ? number_format($monthlyIncome[$m]-$monthlyExpenses[$m],2) : '-',
                 ];
             }
-            echo json_encode($rows);
+            echo finance_json_for_script($rows);
         ?>,
         foot: [['TOTAL','<?php echo number_format($yearIncome,2) ?>','<?php echo number_format($yearExpenses,2) ?>','<?php echo number_format($yearSavings,2) ?>','<?php echo number_format($yearBudget,2) ?>','<?php echo number_format($yearBalance,2) ?>']],
         theme: 'striped',
@@ -610,7 +612,7 @@ async function exportFullReportPDF() {
     doc.autoTable({
         startY: y,
         head: [['Goal','Saved (KES)','Target (KES)','Status','Progress']],
-        body: <?php echo json_encode(array_map(function($g){
+        body: <?php echo finance_json_for_script(array_map(function($g){
             return [
                 $g['title'],
                 number_format($g['current_amount'],2),
@@ -639,7 +641,7 @@ async function exportFullReportPDF() {
 function exportFilteredPDF() {
     var jsPDF = window.jspdf.jsPDF;
     var doc = new jsPDF({unit:'mm', format:'a4'});
-    var fl  = "<?php echo addslashes($filterLabel) ?>";
+    var fl  = <?php echo finance_json_for_script($filterLabel) ?>;
     var y   = drawHeader(doc, 'Filtered Report' + (fl ? ' - ' + fl : ''));
 
     y = drawSection(doc, 'Filter Summary', y);
@@ -665,7 +667,7 @@ function exportFilteredPDF() {
     doc.autoTable({
         startY: y,
         head: [['Category','Amount (KES)','Date']],
-        body: <?php echo json_encode(array_map(function($r){
+        body: <?php echo finance_json_for_script(array_map(function($r){
             return [$r['category'], number_format($r['amount'],2), date('d M Y',strtotime($r['date']))];
         }, $filteredExpenses)); ?>,
         foot: [['TOTAL', '<?php echo number_format($filteredExpTotal,2) ?>', '']],
@@ -686,7 +688,7 @@ function exportFilteredPDF() {
     doc.autoTable({
         startY: y,
         head: [['Source','Amount (KES)','Date']],
-        body: <?php echo json_encode(array_map(function($r){
+        body: <?php echo finance_json_for_script(array_map(function($r){
             return [$r['source'], number_format($r['amount'],2), date('d M Y',strtotime($r['date']))];
         }, $filteredIncome)); ?>,
         foot: [['TOTAL', '<?php echo number_format($filteredIncTotal,2) ?>', '']],

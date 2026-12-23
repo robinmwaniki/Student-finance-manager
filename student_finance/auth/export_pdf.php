@@ -82,14 +82,19 @@ foreach ($savings as $s) {
 }
 arsort($savGoalMap);
 
-// JSON for JS
-$jsIncome      = json_encode($income);
-$jsExpenses    = json_encode($expenses);
-$jsSavings     = json_encode($savings);
-$jsBudget      = json_encode($budget);
-$jsCatMap      = json_encode($catMap);
-$jsSavGoalMap  = json_encode($savGoalMap);
-$jsSavingsGoals = json_encode($savingsGoals);
+// Encode every PHP value embedded in the script element for the JavaScript/HTML context.
+require_once __DIR__ . '/script_json.php';
+
+$jsIncome       = finance_json_for_script($income);
+$jsExpenses     = finance_json_for_script($expenses);
+$jsSavings      = finance_json_for_script($savings);
+$jsBudget       = finance_json_for_script($budget);
+$jsCatMap       = finance_json_for_script($catMap);
+$jsSavGoalMap   = finance_json_for_script($savGoalMap);
+$jsSavingsGoals = finance_json_for_script($savingsGoals);
+$jsMonth        = finance_json_for_script($month);
+$jsMonthLabel   = finance_json_for_script($monthLabel);
+$jsUserName     = finance_json_for_script($userName);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -253,9 +258,9 @@ const catMap       = <?= $jsCatMap ?>;
 const savGoalMap   = <?= $jsSavGoalMap ?>;
 const savingsGoals = <?= $jsSavingsGoals ?>;
 
-const month      = "<?= $month ?>";
-const monthLabel = "<?= addslashes($monthLabel) ?>";
-const userName   = "<?= addslashes(htmlspecialchars($userName)) ?>";
+const month      = <?= $jsMonth ?>;
+const monthLabel = <?= $jsMonthLabel ?>;
+const userName   = <?= $jsUserName ?>;
 
 const totalIncome   = <?= $totalIncome ?>;
 const totalExpenses = <?= $totalExpenses ?>;
