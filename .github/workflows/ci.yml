@@ -164,16 +164,19 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BASE_SHA: ${{ github.event.before }}
-          BASE_REF: ${{ github.base_ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            if [[ -z "$BASE_REF" ]]; then
-              echo "::error::GitHub did not provide the pull-request base branch."
+            if [[ -z "$PR_BASE_REF" ]]; then
+              PR_BASE_REF="$(jq -r '.pull_request.base.ref // empty' "$GITHUB_EVENT_PATH")"
+            fi
+            if [[ -z "$PR_BASE_REF" ]]; then
+              echo "::error::Unable to read the pull-request base branch from the GitHub event."
               exit 1
             fi
-            git fetch --no-tags origin "$BASE_REF"
+            git fetch --no-tags origin "$PR_BASE_REF"
             BASE_SHA="$(git merge-base HEAD FETCH_HEAD)"
           else
             BASE_SHA="$PUSH_BASE_SHA"
