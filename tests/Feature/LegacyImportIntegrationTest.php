@@ -140,7 +140,8 @@ class LegacyImportIntegrationTest extends TestCase
         $this->assertSame(1, DB::connection('legacy_mysql')->table('income')->count());
 
         // A second run must recognize identical primary keys and never duplicate rows.
-        $this->artisan('finance:import-legacy --execute --report=integration-legacy-import.json')
+        $this->reportPath = storage_path('app/private/legacy-import/integration-legacy-import-retry.json');
+        $this->artisan('finance:import-legacy --execute --report=integration-legacy-import-retry.json')
             ->assertExitCode(0);
 
         $this->assertDatabaseCount('income', 1);
@@ -226,7 +227,9 @@ class LegacyImportIntegrationTest extends TestCase
         DB::connection('legacy_mysql')->table('budget')->where('id', 110)->delete();
 
         // Removing the bad source row and retrying must resume without duplicates.
-        $this->artisan('finance:import-legacy --execute --report=integration-rejected-row.json')
+        // Reports are immutable: use a new filename rather than overwrite the first run.
+        $this->reportPath = storage_path('app/private/legacy-import/integration-rejected-row-retry.json');
+        $this->artisan('finance:import-legacy --execute --report=integration-rejected-row-retry.json')
             ->assertExitCode(0);
 
         $report = json_decode(File::get($this->reportPath), true, flags: JSON_THROW_ON_ERROR);

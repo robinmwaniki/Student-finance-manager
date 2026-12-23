@@ -71,6 +71,12 @@ APP_ENV=staging php artisan finance:import-legacy --source=legacy_mysql --target
 
 The execute mode is transactional on PostgreSQL, preserves IDs, treats identical existing rows as already imported, rejects conflicting primary keys, provisions default wallets, and resets identity sequences. It does not perform production cutover.
 
+### Import report commit and recovery behavior
+
+The importer builds the private reconciliation report while the source read-only snapshot and target transaction are still open. It writes the report to a uniquely named temporary file in the private report directory and applies owner-only file permissions before committing PostgreSQL. If report preparation or its queries fail, the target transaction is rolled back and the temporary file is removed.
+
+After the PostgreSQL commit and source read-only transaction complete, the importer atomically creates the requested final filename as a hard link to the prepared report. It never overwrites an existing report. If finalization fails after PostgreSQL has committed, the command explicitly reports that the target commit succeeded and prints the retained temporary report path. Treat this as a committed import: do not rerun blindly. Preserve the temporary report, move it to a controlled private location if necessary, verify its permissions, and reconcile it against the committed staging target before any retry. If the PostgreSQL commit call itself fails or its acknowledgement is lost, the command reports an uncertain outcome and retains the prepared report; stop and inspect the staging target before deciding whether the import committed. Never assume that a failed client response means the database rolled back. If the temporary report path is unavailable, stop and investigate the storage failure before taking further action.
+
 ## Synthetic MariaDB integration-test isolation
 
 The destructive MariaDB integration test creates and drops legacy table names. It therefore skips unless all of the following are true:
