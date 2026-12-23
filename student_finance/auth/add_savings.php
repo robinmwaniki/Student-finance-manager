@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 require_once __DIR__ . '/SavingsLedgerService.php';
 
@@ -29,16 +30,7 @@ $nextMonth    = date('Y-m', strtotime("$selectedMonth-01 +1 month"));
 $flashMsg  = '';
 $flashType = '';
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-$csrfToken = $_SESSION['csrf_token'];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST'
-    && !hash_equals($csrfToken, (string)($_POST['csrf_token'] ?? ''))) {
-    http_response_code(419);
-    exit('This form expired. Reload the page and try again.');
-}
+$csrfToken = finance_csrf_token();
 
 /* =========================
    ADD SAVINGS

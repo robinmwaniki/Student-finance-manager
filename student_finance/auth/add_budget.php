@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -79,8 +80,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'edit') {
 /* =========================
    DELETE BUDGET
 ========================= */
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $id = (int)($_POST['delete_id'] ?? 0);
     $stmt = $conn->prepare("DELETE FROM budget WHERE id=? AND user_id=?");
     $stmt->bind_param("ii", $id, $user_id);
     $stmt->execute();
@@ -157,6 +158,18 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
         <div class="alert alert-<?= $flashType ?>"><?= htmlspecialchars($flashMsg) ?></div>
     <?php endif; ?>
 
+    <?php if (($_GET['confirm_copy'] ?? '') === '1'
+        && preg_match('/^\\d{4}-\\d{2}$/', (string)($_GET['from'] ?? ''))
+        && preg_match('/^\\d{4}-\\d{2}$/', (string)($_GET['to'] ?? ''))): ?>
+        <form method="POST" action="copy_budget.php" class="finance-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="from" value="<?= htmlspecialchars((string)$_GET['from'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="to" value="<?= htmlspecialchars((string)$_GET['to'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="force" value="1">
+            <button type="submit" class="btn-primary">Copy categories anyway</button>
+        </form>
+    <?php endif; ?>
+
     <!-- MONTH NAVIGATION -->
     <div class="month-nav">
         <a href="?month=<?= $prevMonth ?>" class="btn-nav">⬅ <?= date('M Y', strtotime("$prevMonth-01")) ?></a>
@@ -165,8 +178,21 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
         <?php endif; ?>
     </div>
 
+    <form class="finance-form" method="POST" action="copy_budget.php">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <h3>Copy budget between months</h3>
+        <div class="form-row">
+            <label for="copy-from-month">Copy from</label>
+            <input id="copy-from-month" type="month" name="from" value="<?= htmlspecialchars($prevMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <label for="copy-to-month">Copy to</label>
+            <input id="copy-to-month" type="month" name="to" value="<?= htmlspecialchars($selectedMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <button type="submit" class="btn-primary">Copy budget</button>
+        </div>
+    </form>
+
     <!-- ADD / EDIT FORM -->
     <form class="finance-form" method="POST">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <h3><?= $editRow ? '✏️ Edit Budget' : '➕ Add Budget' ?></h3>
         <input type="hidden" name="action"  value="<?= $editRow ? 'edit' : 'add' ?>">
         <?php if ($editRow): ?>
@@ -231,9 +257,12 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
                         <td><?= date('d M Y', strtotime($row['date'])) ?></td>
                         <td class="action-btns">
                             <a href="?month=<?= $selectedMonth ?>&edit=<?= (int)$row['id'] ?>" class="btn-edit">✏️ Edit</a>
-                            <a href="?month=<?= $selectedMonth ?>&delete=<?= (int)$row['id'] ?>"
-                               class="btn-delete"
-                               onclick="return confirm('Delete this budget entry?')">🗑 Delete</a>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this budget entry?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="delete_id" value="<?= (int)$row['id'] ?>">
+                                <button type="submit" class="btn-delete">🗑 Delete</button>
+                            </form>
                         </td>
                     </tr>
                 <?php endwhile; ?>
