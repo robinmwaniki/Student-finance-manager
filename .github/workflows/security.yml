@@ -32,9 +32,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Enable the repository dependency graph, then set DEPENDENCY_GRAPH_ENABLED=true.
+  # Until then this job is explicitly skipped rather than failing every PR.
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.DEPENDENCY_GRAPH_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -52,7 +54,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Scan dependencies and configuration
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           scan-type: fs
           scan-ref: .
