@@ -24,3 +24,11 @@ yarn-error.log
 
 # Local legacy PHP database credentials must never be committed.
 /student_finance/.env
+
+# Legacy PHP database exports and local backups; only the reviewed schema fixture is tracked.
+/student_finance/*.sql
+/student_finance/backups/
+/student_finance/exports/
+/student_finance/**/*.sql
+!/student_finance/schema/
+!/student_finance/schema/legacy-finance-schema.sql
