@@ -303,4 +303,15 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringNotContainsString('>', $encoded);
         $this->assertSame($payload, json_decode($encoded, true, 512, JSON_THROW_ON_ERROR));
     }
+
+    public function test_legacy_dashboard_and_reports_encode_embedded_data_for_script_context(): void
+    {
+        foreach (['dashboard.php', 'reports.php'] as $page) {
+            $source = file_get_contents(base_path('student_finance/auth/'.$page));
+
+            $this->assertStringContainsString("require_once __DIR__ . '/script_json.php';", $source, "{$page} must load the safe encoder.");
+            $this->assertStringNotContainsString('json_encode(', $source, "{$page} must not embed unescaped JSON.");
+            $this->assertStringNotContainsString('addslashes(', $source, "{$page} must not build JavaScript strings with addslashes().");
+        }
+    }
 }

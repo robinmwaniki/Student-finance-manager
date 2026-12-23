@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/script_json.php';
 require_once __DIR__ . '/csrf.php';
 include 'config.php';
 if (!isset($_SESSION['user_id'])) {
@@ -386,12 +388,12 @@ const chartDefaults = { responsive: true, maintainAspectRatio: false };
 new Chart(document.getElementById('financeChart'), {
     type: 'line',
     data: {
-        labels: <?= json_encode($daysLabels) ?>,
+        labels: <?= finance_json_for_script($daysLabels) ?>,
         datasets: [
-            { label: 'Income',   data: <?= json_encode($incomeData) ?>,  borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.15)',  fill: true, tension: 0.4 },
-            { label: 'Expenses', data: <?= json_encode($expenseData) ?>, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.15)',  fill: true, tension: 0.4 },
-            { label: 'Savings',  data: <?= json_encode($savingsData) ?>, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.15)', fill: true, tension: 0.4 },
-            { label: 'Budget',   data: <?= json_encode($budgetData) ?>,  borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', fill: true, tension: 0.4 },
+            { label: 'Income',   data: <?= finance_json_for_script($incomeData) ?>,  borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.15)',  fill: true, tension: 0.4 },
+            { label: 'Expenses', data: <?= finance_json_for_script($expenseData) ?>, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.15)',  fill: true, tension: 0.4 },
+            { label: 'Savings',  data: <?= finance_json_for_script($savingsData) ?>, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.15)', fill: true, tension: 0.4 },
+            { label: 'Budget',   data: <?= finance_json_for_script($budgetData) ?>,  borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', fill: true, tension: 0.4 },
         ]
     },
     options: {
@@ -436,9 +438,9 @@ new Chart(document.getElementById('trendChart'), {
 new Chart(document.getElementById('categoryChart'), {
     type: 'doughnut',
     data: {
-        labels: <?= json_encode($categories) ?>,
+        labels: <?= finance_json_for_script($categories) ?>,
         datasets: [{
-            data: <?= json_encode($categoryTotals) ?>,
+            data: <?= finance_json_for_script($categoryTotals) ?>,
             backgroundColor: ['#f87171','#34d399','#60a5fa','#fbbf24','#a78bfa','#f472b6','#38bdf8','#facc15','#6ee7b7','#fb7185']
         }]
     },
@@ -472,9 +474,9 @@ new Chart(document.getElementById('categoryChart'), {
         const C_STRIPE = [248, 250, 252];
         const C_WHITE  = [255, 255, 255];
 
-        const month    = "<?= $selectedMonth ?>";
-        const label    = "<?= date('F Y', strtotime("$selectedMonth-01")) ?>";
-        const userName = "<?= addslashes(htmlspecialchars($userName)) ?>";
+        const month    = <?= finance_json_for_script($selectedMonth) ?>;
+        const label    = <?= finance_json_for_script(date('F Y', strtotime("$selectedMonth-01"))) ?>;
+        const userName = <?= finance_json_for_script($userName) ?>;
 
         const totalIncome   = <?= $totalIncome ?>;
         const totalExpenses = <?= $totalExpenses ?>;
@@ -585,9 +587,9 @@ new Chart(document.getElementById('categoryChart'), {
         y += 22;
 
         // ── Daily data from chart (income/expense by day) ──
-        const incomeData  = <?= json_encode($incomeData) ?>;
-        const expenseData = <?= json_encode($expenseData) ?>;
-        const daysLabels  = <?= json_encode($daysLabels) ?>;
+        const incomeData  = <?= finance_json_for_script($incomeData) ?>;
+        const expenseData = <?= finance_json_for_script($expenseData) ?>;
+        const daysLabels  = <?= finance_json_for_script($daysLabels) ?>;
 
         // Build top 5 income days and top 5 expense days
         const combined = daysLabels.map((d, i) => ({
@@ -621,8 +623,8 @@ new Chart(document.getElementById('categoryChart'), {
         }
 
         // ── Page 2: Category breakdown ────────────────────
-        const categories     = <?= json_encode($categories) ?>;
-        const categoryTotals = <?= json_encode($categoryTotals) ?>;
+        const categories     = <?= finance_json_for_script($categories) ?>;
+        const categoryTotals = <?= finance_json_for_script($categoryTotals) ?>;
 
         if (categories.length) {
             doc.addPage();
