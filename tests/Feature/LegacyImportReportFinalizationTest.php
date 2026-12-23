@@ -44,8 +44,8 @@ class LegacyImportReportFinalizationTest extends TestCase
         file_put_contents($temporaryPath, '{"safe":true}');
 
         try {
-            $command = new ImportLegacyFinanceData();
-            $method = new \ReflectionMethod($command, 'finalizePrivateReport');
+            $command = new ImportLegacyFinanceData;
+            $method = new \\ReflectionMethod($command, 'finalizePrivateReport');
             $method->invoke($command, $temporaryPath, $finalPath);
 
             $this->assertFileExists($finalPath);
@@ -57,7 +57,7 @@ class LegacyImportReportFinalizationTest extends TestCase
             try {
                 $method->invoke($command, $temporaryPath, $finalPath);
                 $this->fail('An existing report must never be overwritten.');
-            } catch (\ReflectionException $exception) {
+            } catch (\\ReflectionException $exception) {
                 throw $exception;
             } catch (RuntimeException $exception) {
                 $this->assertStringContainsString('without overwriting', $exception->getMessage());
