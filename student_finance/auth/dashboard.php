@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
 include 'config.php';
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -10,6 +10,7 @@ $user_id  = $_SESSION['user_id'];
 $userName = $_SESSION['fullname'] ?? '';
 
 include 'sidebar.php';
+$csrfToken = finance_csrf_token();
 
 /* =========================
    FETCH USER INFO
@@ -216,7 +217,11 @@ $filteredTotal = array_sum(array_column($expFilterRows, 'amount'));
             <div class="notification-card">
                 <span><?= htmlspecialchars($note['message']) ?></span>
                 <small><?= date('d M Y H:i', strtotime($note['created_at'])) ?></small>
-                <a href="mark_read.php?id=<?= (int)$note['id'] ?>" class="mark-read">✔ Dismiss</a>
+                <form method="POST" action="mark_read.php" class="mark-read-form">
+                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                     <input type="hidden" name="id" value="<?= (int)$note['id'] ?>">
+                     <button type="submit" class="mark-read">✔ Dismiss</button>
+                 </form>
             </div>
         <?php endwhile; ?>
     </div>

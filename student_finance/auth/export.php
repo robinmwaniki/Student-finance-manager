@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 include 'config.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -12,7 +12,7 @@ $user_id = $_SESSION['user_id'];
 /** Neutralize spreadsheet formulas in user-controlled CSV text cells. */
 function safe_csv_cell(string $value): string
 {
-    return preg_match('/^[\\s\\x00-\\x1F]*[=+@\\-]/u', $value) === 1 ? "'" . $value : $value;
+    return preg_match('/^[\\s\\x00-\\x20\\x{FEFF}]*[=+@\\-]/u', $value) === 1 ? "'" . $value : $value;
 }
 
 $type    = $_GET['type'] ?? '';
