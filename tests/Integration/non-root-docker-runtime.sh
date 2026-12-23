@@ -19,6 +19,7 @@ trap cleanup EXIT
 
 docker run --detach \
     --name "$CONTAINER" \
+    --add-host=host.docker.internal:host-gateway \
     --publish "127.0.0.1:${HOST_PORT}:10000" \
     --env PORT=10000 \
     --env APP_ENV=production \
@@ -26,8 +27,12 @@ docker run --detach \
     --env APP_KEY='base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' \
     --env APP_URL="$BASE_URL" \
     --env LOG_CHANNEL=stderr \
-    --env DB_CONNECTION=sqlite \
-    --env DB_DATABASE=:memory: \
+    --env DB_CONNECTION=pgsql \
+    --env DB_HOST=host.docker.internal \
+    --env DB_PORT=5432 \
+    --env DB_DATABASE=student_finance_test \
+    --env DB_USERNAME=student_finance \
+    --env DB_PASSWORD=student_finance_test_password \
     --env SESSION_DRIVER=file \
     --env CACHE_STORE=file \
     --env QUEUE_CONNECTION=sync \
