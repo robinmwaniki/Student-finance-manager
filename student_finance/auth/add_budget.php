@@ -158,6 +158,30 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
         <div class="alert alert-<?= $flashType ?>"><?= htmlspecialchars($flashMsg) ?></div>
     <?php endif; ?>
 
+    <?php if (($_GET['confirm_copy'] ?? '') === '1'
+        && preg_match('/^\d{4}-\d{2}$/', (string)($_GET['from'] ?? ''))
+        && preg_match('/^\d{4}-\d{2}$/', (string)($_GET['to'] ?? ''))): ?>
+        <form method="POST" action="copy_budget.php" class="finance-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="from" value="<?= htmlspecialchars((string)$_GET['from'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="to" value="<?= htmlspecialchars((string)$_GET['to'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="force" value="1">
+            <button type="submit" class="btn-primary">Copy categories anyway</button>
+        </form>
+    <?php endif; ?>
+
+    <form class="finance-form" method="POST" action="copy_budget.php">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <h3>Copy budget between months</h3>
+        <div class="form-row">
+            <label for="copy-from-month">Copy from</label>
+            <input id="copy-from-month" type="month" name="from" value="<?= htmlspecialchars($prevMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <label for="copy-to-month">Copy to</label>
+            <input id="copy-to-month" type="month" name="to" value="<?= htmlspecialchars($selectedMonth, ENT_QUOTES, 'UTF-8') ?>" required>
+            <button type="submit" class="btn-primary">Copy budget</button>
+        </div>
+    </form>
+
     <!-- MONTH NAVIGATION -->
     <div class="month-nav">
         <a href="?month=<?= $prevMonth ?>" class="btn-nav">⬅ <?= date('M Y', strtotime("$prevMonth-01")) ?></a>
