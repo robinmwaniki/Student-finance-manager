@@ -8,8 +8,10 @@
 GitHub's live compare reports:
 
 - develop is **211 commits ahead** of main.
-- main is **84 commits ahead** of develop.
+- main is **86 commits ahead** of develop.
 - The branches are diverged; this is not a fast-forward release.
+
+During this audit, a documentation draft was briefly committed directly to main by mistake and immediately reverted in a follow-up commit. No application code, credentials, database content or deployment settings were changed. The two commits remain in history and account for the increase from the earlier 84-commit count to the current 86-commit count; the corrected document is in this feature-branch PR.
 
 The 84 main-ahead commits include historical feature merges and maintenance commits. They are not 84 independent changes that should be cherry-picked automatically. Several feature areas have since been reimplemented or further hardened on develop.
 
@@ -55,7 +57,7 @@ The current develop implementation should remain authoritative for those domains
 
 ## Prohibited shortcuts
 
-- No force-push, history rewrite, reset of main, blind merge, direct push to main or production cutover.
+- No force-push, history rewrite, reset of main, blind merge, further direct pushes to main or production cutover.
 - No use of populated SQL dumps as migration fixtures.
 - No claim that a green develop build proves main is production-ready.
 - No automatic enablement of queued recurring processing without the dedicated worker and monitoring.
