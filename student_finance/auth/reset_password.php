@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/csrf.php';
 include 'config.php';
+require_once __DIR__ . '/password_reset_service.php';
 
 header('Cache-Control: no-store, max-age=0');
 header('Referrer-Policy: no-referrer');
@@ -24,49 +25,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Password must be at least 12 characters.';
     } elseif ($password !== $confirm) {
         $error = 'Passwords do not match.';
+    } elseif (finance_consume_password_reset($conn, $token, $password)) {
+        session_regenerate_id(true);
+        $success = true;
     } else {
-        try {
-            $conn->begin_transaction();
-
-            $lookup = $conn->prepare(
-                'SELECT id FROM users WHERE reset_token=? AND token_expiry>=UTC_TIMESTAMP() FOR UPDATE'
-            );
-            $lookup->bind_param('s', $tokenHash);
-            $lookup->execute();
-            $user = $lookup->get_result()->fetch_assoc();
-
-            if (! $user) {
-                throw new RuntimeException('This reset link has expired or has already been used.');
-            }
-
-            $hashed = password_hash($password, PASSWORD_DEFAULT);
-            $update = $conn->prepare(
-                'UPDATE users
-                 SET password=?, reset_token=NULL, token_expiry=NULL
-                 WHERE id=? AND reset_token=? AND token_expiry>=UTC_TIMESTAMP()'
-            );
-            $update->bind_param('sis', $hashed, $user['id'], $tokenHash);
-            $update->execute();
-
-            if ($update->affected_rows !== 1) {
-                throw new RuntimeException('This reset link has expired or has already been used.');
-            }
-
-            $conn->commit();
-            session_regenerate_id(true);
-            $success = true;
-        } catch (Throwable $exception) {
-            $conn->rollback();
-            $error = 'This reset link is invalid, expired, or already used. Request a new one.';
-        }
+        $error = 'This reset link is invalid, expired, or already used. Request a new one.';
     }
 }
 
 if (! $success && $tokenHash !== '') {
-    $check = $conn->prepare('SELECT id FROM users WHERE reset_token=? AND token_expiry>=UTC_TIMESTAMP() LIMIT 1');
-    $check->bind_param('s', $tokenHash);
-    $check->execute();
-    $validToken = (bool) $check->get_result()->fetch_assoc();
+    $validToken = finance_password_reset_token_is_valid($conn, $token);
 }
 
 if (! $success && ! $validToken && $error === '') {
