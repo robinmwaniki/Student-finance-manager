@@ -1,6 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
 include 'config.php';
+
+finance_require_csrf();
 
 if (isset($_POST['signup'])) {
     $fullname         = trim($_POST['fullname']);
@@ -14,8 +16,8 @@ if (isset($_POST['signup'])) {
         exit();
     }
 
-    if (strlen($password) < 6) {
-        $_SESSION['auth_error'] = "Password must be at least 6 characters.";
+    if (strlen($password) < 12) {
+        $_SESSION['auth_error'] = "Password must be at least 12 characters.";
         header("Location: signup.php");
         exit();
     }
