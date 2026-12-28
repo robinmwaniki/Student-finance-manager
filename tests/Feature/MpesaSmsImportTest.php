@@ -63,7 +63,7 @@ class MpesaSmsImportTest extends TestCase
         try {
             app(MpesaSmsParser::class)->parseMany($message, 42);
             $this->fail('External person-to-person transfers must not be imported as expenses.');
-        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+        } catch (ValidationException $exception) {
             $this->assertArrayHasKey('mpesa_sms', $exception->errors());
         }
     }
@@ -75,7 +75,7 @@ class MpesaSmsImportTest extends TestCase
         try {
             app(MpesaSmsParser::class)->parseMany($message, 42);
             $this->fail('Malformed grouped amounts must not be imported.');
-        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+        } catch (ValidationException $exception) {
             $this->assertArrayHasKey('mpesa_sms', $exception->errors());
         }
     }
