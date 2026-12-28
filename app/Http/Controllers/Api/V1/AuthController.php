@@ -29,7 +29,7 @@ class AuthController extends Controller
 
         $email = Str::lower(trim($credentials['email']));
         $ip = (string) $request->ip();
-        $accountKey = hash('sha256', 'api-login|account|'.$email.'|'.$ip);
+        $accountKey = hash('sha256', 'api-login|account|'.$email);
         $ipKey = hash('sha256', 'api-login|ip|'.$ip);
         $limiter = new CacheRateLimiter(Cache::store(config('sanctum.rate_limit_store', 'api_rate_limits')));
 
