@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 
 
@@ -72,8 +73,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'edit') {
 /* =========================
    MARK COMPLETE
 ========================= */
-if (isset($_GET['complete'])) {
-    $id = (int)$_GET['complete'];
+if (isset($_POST['action']) && $_POST['action'] === 'complete') {
+    $id = (int)($_POST['goal_id'] ?? 0);
     $stmt = $conn->prepare("UPDATE savings_goals SET status='completed' WHERE id=? AND user_id=?");
     $stmt->bind_param("ii", $id, $user_id);
     $stmt->execute();
@@ -85,8 +86,8 @@ if (isset($_GET['complete'])) {
 /* =========================
    DELETE GOAL
 ========================= */
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $id = (int)($_POST['delete_id'] ?? 0);
     $stmt = $conn->prepare("DELETE FROM savings_goals WHERE id=? AND user_id=?");
     $stmt->bind_param("ii", $id, $user_id);
     $stmt->execute();
@@ -158,6 +159,7 @@ function monthsRemaining($due_date) {
 
     <!-- ADD / EDIT FORM -->
     <form class="finance-form" method="POST">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <h3><?= $editRow ? '✏️ Edit Goal' : '➕ New Savings Goal' ?></h3>
         <input type="hidden" name="action"  value="<?= $editRow ? 'edit' : 'add' ?>">
         <?php if ($editRow): ?>
@@ -266,13 +268,19 @@ function monthsRemaining($due_date) {
                 <a href="add_savings.php" class="btn-edit">➕ Add Savings</a>
                 <a href="?edit=<?= (int)$g['id'] ?>" class="btn-edit">✏️ Edit</a>
                 <?php if ($pct >= 100): ?>
-                    <a href="?complete=<?= (int)$g['id'] ?>"
-                       onclick="return confirm('Mark as completed?')"
-                       class="btn-complete">🎉 Mark Complete</a>
+                    <form method="POST" style="display:inline;" onsubmit="return confirm('Mark as completed?')">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="complete">
+                        <input type="hidden" name="goal_id" value="<?= (int)$g['id'] ?>">
+                        <button type="submit" class="btn-complete">🎉 Mark Complete</button>
+                    </form>
                 <?php endif; ?>
-                <a href="?delete=<?= (int)$g['id'] ?>"
-                   onclick="return confirm('Delete this goal permanently?')"
-                   class="btn-delete">🗑 Delete</a>
+                <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this goal permanently?')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="delete_id" value="<?= (int)$g['id'] ?>">
+                    <button type="submit" class="btn-delete">🗑 Delete</button>
+                </form>
             </div>
         </div>
         <?php endforeach; ?>
@@ -295,9 +303,12 @@ function monthsRemaining($due_date) {
                     <td>KES <?= number_format($g['target_amount'], 2) ?></td>
                     <td><?= htmlspecialchars($g['notes'] ?? '—') ?></td>
                     <td>
-                        <a href="?delete=<?= (int)$g['id'] ?>"
-                           onclick="return confirm('Delete this completed goal?')"
-                           class="btn-delete">🗑 Delete</a>
+                        <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this completed goal?')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="delete_id" value="<?= (int)$g['id'] ?>">
+                    <button type="submit" class="btn-delete">🗑 Delete</button>
+                </form>
                     </td>
                 </tr>
             <?php endforeach; ?>
