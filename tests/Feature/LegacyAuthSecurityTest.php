@@ -20,6 +20,7 @@ class LegacyAuthSecurityTest extends TestCase
             'student_finance/auth/rate_limit.php',
             'student_finance/auth/csrf.php',
             'student_finance/auth/password_reset_mailer.php',
+            'student_finance/auth/password_reset_service.php',
             'student_finance/auth/forgot_password.php',
             'student_finance/auth/forgot_password_process.php',
             'student_finance/auth/reset_password.php',
@@ -49,6 +50,7 @@ class LegacyAuthSecurityTest extends TestCase
         $requestHandler = file_get_contents(base_path('student_finance/auth/forgot_password_process.php'));
         $resetHandler = file_get_contents(base_path('student_finance/auth/reset_password.php'));
         $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
+        $service = file_get_contents(base_path('student_finance/auth/password_reset_service.php'));
 
         $this->assertStringContainsString('hash(\'sha256\', $token)', $requestHandler);
         $this->assertStringContainsString('hash(\'sha256\', $token)', $resetHandler);
