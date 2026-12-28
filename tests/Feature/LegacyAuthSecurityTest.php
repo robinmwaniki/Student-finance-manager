@@ -452,6 +452,4 @@ class LegacyAuthSecurityTest extends TestCase
             $_POST = $originalPost;
         }
     }
-
-
 }
