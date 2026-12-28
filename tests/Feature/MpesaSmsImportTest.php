@@ -55,6 +55,30 @@ class MpesaSmsImportTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
     }
 
+    public function test_person_to_person_transfers_are_not_misclassified_as_expenses(): void
+    {
+        $message = 'QHZ123ABC6 Confirmed. Ksh250.00 sent to JOHN DOE 0712345678 on 26/11/26 at 12:00 PM.';
+
+        try {
+            app(MpesaSmsParser::class)->parseMany($message, 42);
+            $this->fail('External person-to-person transfers must not be imported as expenses.');
+        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+            $this->assertArrayHasKey('mpesa_sms', $exception->errors());
+        }
+    }
+
+    public function test_malformed_grouped_amounts_are_rejected_instead_of_partially_parsed(): void
+    {
+        $message = 'QHZ123ABC7 Confirmed. Ksh1,23.00 paid to Merchant on 26/11/26 at 12:00 PM.';
+
+        try {
+            app(MpesaSmsParser::class)->parseMany($message, 42);
+            $this->fail('Malformed grouped amounts must not be imported.');
+        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+            $this->assertArrayHasKey('mpesa_sms', $exception->errors());
+        }
+    }
+
     private function makeUser(): User
     {
         return User::create(['fullname' => 'M-PESA Importer', 'email' => 'mpesa-import@example.test', 'password' => 'StrongPassword123']);
