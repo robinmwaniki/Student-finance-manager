@@ -38,8 +38,11 @@ class AuthControllerTest extends TestCase
         $this->assertGuest('web');
 
         $storedToken = PersonalAccessToken::query()->where('tokenable_id', $user->id)->firstOrFail();
-        $this->assertSame(hash('sha256', $plainToken), $storedToken->token);
-        $this->assertNotSame($plainToken, $storedToken->token);
+        $tokenParts = explode('|', $plainToken, 2);
+        $this->assertCount(2, $tokenParts);
+        $this->assertStringStartsWith('sfm_', $tokenParts[1]);
+        $this->assertSame(hash('sha256', $tokenParts[1]), $storedToken->token);
+        $this->assertNotSame($tokenParts[1], $storedToken->token);
         $this->assertSame('android', $storedToken->name);
         $this->assertTrue($storedToken->expires_at->isFuture());
         $this->assertTrue($storedToken->expires_at->between(now()->addDays(29), now()->addDays(31)));
