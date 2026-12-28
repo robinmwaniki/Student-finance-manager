@@ -16,7 +16,7 @@ class MpesaSmsImportTest extends TestCase
     {
         $user = $this->makeUser();
         $messages = "QHX123ABC4 Confirmed. Ksh1,000.00 paid to SAMPLE MERCHANT on 26/11/26 at 10:15 AM. New M-PESA balance is Ksh2,000.00.\n".
-            'QHY123ABC5 Confirmed. You have received Ksh5,000.00 from JANE DOE 0711111111 on 26/11/26 at 11:00 AM. New M-PESA balance is Ksh7,000.00.';
+            'QHY123ABC5 Confirmed. You have received Ksh5,000.00 from EMPLOYER LTD on 26/11/26 at 11:00 AM. New M-PESA balance is Ksh7,000.00.';
 
         $response = $this->actingAs($user)->post(route('imports.preview.store'), ['mpesa_sms' => $messages]);
         $preview = $response->headers->get('Location');
@@ -58,11 +58,23 @@ class MpesaSmsImportTest extends TestCase
 
     public function test_person_to_person_transfers_are_not_misclassified_as_expenses(): void
     {
-        $message = 'QHZ123ABC6 Confirmed. Ksh250.00 paid to SAMPLE MERCHANT on 26/11/26 at 12:00 PM.';
+        $message = 'QHZ123ABC6 Confirmed. Ksh250.00 sent to JOHN DOE 0712345678 on 26/11/26 at 12:00 PM.';
 
         try {
             app(MpesaSmsParser::class)->parseMany($message, 42);
             $this->fail('External person-to-person transfers must not be imported as expenses.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('mpesa_sms', $exception->errors());
+        }
+    }
+
+    public function test_incoming_person_to_person_transfers_are_not_misclassified_as_income(): void
+    {
+        $message = 'QHZ123ABC8 Confirmed. You have received Ksh250.00 from JOHN DOE 0712345678 on 26/11/26 at 12:00 PM.';
+
+        try {
+            app(MpesaSmsParser::class)->parseMany($message, 42);
+            $this->fail('External person-to-person transfers must not be imported as income.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('mpesa_sms', $exception->errors());
         }
