@@ -68,6 +68,22 @@ try {
         }
     }
 
+    // Revoke Sanctum bearer tokens too when the API migration is installed.
+    $tokenTableCheck = $conn->query(
+        "SELECT 1 FROM information_schema.tables
+         WHERE table_schema=DATABASE() AND table_name='personal_access_tokens'
+         LIMIT 1"
+    );
+
+    if ($tokenTableCheck && $tokenTableCheck->fetch_assoc()) {
+        $tokenableType = 'App\\Models\\User';
+        $deleteTokens = $conn->prepare(
+            'DELETE FROM personal_access_tokens WHERE tokenable_type=? AND tokenable_id=?'
+        );
+        $deleteTokens->bind_param('si', $tokenableType, $userId);
+        $deleteTokens->execute();
+    }
+
     $deleteUser = $conn->prepare('DELETE FROM users WHERE id=?');
     $deleteUser->bind_param('i', $userId);
     $deleteUser->execute();
