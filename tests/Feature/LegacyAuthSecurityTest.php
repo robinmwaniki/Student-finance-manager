@@ -52,14 +52,14 @@ class LegacyAuthSecurityTest extends TestCase
         $mailer = file_get_contents(base_path('student_finance/auth/password_reset_mailer.php'));
         $service = file_get_contents(base_path('student_finance/auth/password_reset_service.php'));
 
-        $this->assertStringContainsString('hash(\'sha256\', $token)', $requestHandler);
-        $this->assertStringContainsString('hash(\'sha256\', $token)', $resetHandler);
-        $this->assertStringContainsString('finance_send_password_reset_email', $requestHandler);
+        $this->assertStringContainsString('finance_request_password_reset', $requestHandler);
+        $this->assertStringContainsString('finance_consume_password_reset', $resetHandler);
+        $this->assertStringContainsString('hash(\'sha256\', $token)', $service);
         $this->assertStringNotContainsString('$resetLink', $requestHandler);
-        $this->assertStringContainsString('token_expiry>=UTC_TIMESTAMP()', $resetHandler);
-        $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $resetHandler);
-        $this->assertStringContainsString('gmdate(\'Y-m-d H:i:s\', time() + 1800)', $requestHandler);
-        $this->assertStringContainsString('UTC_TIMESTAMP()', $resetHandler);
+        $this->assertStringContainsString('token_expiry>=UTC_TIMESTAMP()', $service);
+        $this->assertStringContainsString('reset_token=NULL, token_expiry=NULL', $service);
+        $this->assertStringContainsString('gmdate(\'Y-m-d H:i:s\', time() + 1800)', $service);
+        $this->assertStringContainsString('UTC_TIMESTAMP()', $service);
         $this->assertStringContainsString('FINANCE_APP_URL', $mailer);
         $this->assertStringContainsString('FINANCE_MAIL_FROM', $mailer);
     }
