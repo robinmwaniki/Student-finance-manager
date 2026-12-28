@@ -7,6 +7,11 @@ Artisan::command('finance:about', function () {
     $this->info('Student Finance Manager — Laravel 13 / PostgreSQL migration branch.');
 })->purpose('Display migration branch information');
 
+Schedule::command('api-rate-limits:prune --limit=5000')
+    ->hourly()
+    ->timezone(config('app.timezone'))
+    ->withoutOverlapping();
+
 Schedule::command('finance:process-recurring')
     ->dailyAt('00:05')
     ->timezone(config('app.timezone'))
