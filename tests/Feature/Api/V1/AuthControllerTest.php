@@ -102,6 +102,22 @@ class AuthControllerTest extends TestCase
         }
     }
 
+    public function test_login_rate_limits_distinct_accounts_from_the_same_ip(): void
+    {
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => 'distinct-'.$attempt.'@example.test',
+                'password' => 'WrongPassword123!',
+            ])->assertUnauthorized();
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'distinct-final@example.test',
+            'password' => 'WrongPassword123!',
+        ])->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+    }
+
     public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
     {
         $user = User::create([
