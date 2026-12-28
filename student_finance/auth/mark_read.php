@@ -1,16 +1,22 @@
 <?php
-session_start();
-include 'config.php';
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit('Method not allowed.');
+}
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
-$id      = (int)($_GET['id'] ?? 0);
+$user_id = (int) $_SESSION['user_id'];
+$id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
 
-if ($id > 0) {
+if ($id !== false && $id !== null && $id > 0) {
     $stmt = $conn->prepare(
         "UPDATE notifications SET status='read'
          WHERE id=? AND user_id=?"
