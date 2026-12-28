@@ -31,7 +31,7 @@ class AuthController extends Controller
         $ip = (string) $request->ip();
         $accountKey = hash('sha256', 'api-login|account|'.$email.'|'.$ip);
         $ipKey = hash('sha256', 'api-login|ip|'.$ip);
-        $limiter = new CacheRateLimiter(Cache::store('api_rate_limits'));
+        $limiter = new CacheRateLimiter(Cache::store(config('sanctum.rate_limit_store', 'api_rate_limits')));
 
         if ($limiter->tooManyAttempts($accountKey, self::ACCOUNT_LOGIN_LIMIT)
             || $limiter->tooManyAttempts($ipKey, self::IP_LOGIN_LIMIT)) {
