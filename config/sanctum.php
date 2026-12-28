@@ -19,6 +19,8 @@ return [
 
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', 'sfm_'),
 
+    'rate_limit_store' => env('SANCTUM_RATE_LIMIT_STORE', 'api_rate_limits'),
+
     'middleware' => [
         'authenticate_session' => AuthenticateSession::class,
         'encrypt_cookies' => EncryptCookies::class,
