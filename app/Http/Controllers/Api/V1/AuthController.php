@@ -57,7 +57,6 @@ class AuthController extends Controller
         }
 
         $limiter->clear($accountKey);
-        $limiter->clear($ipKey);
 
         $expiresAt = now()->addDays(self::TOKEN_LIFETIME_DAYS);
         $issuedToken = $user->createToken('android', ['*'], $expiresAt);
