@@ -18,6 +18,7 @@ class LegacyAuthSecurityTest extends TestCase
             'student_finance/auth/recurring_transactions.php',
             'student_finance/auth/savings_goals.php',
             'student_finance/auth/rate_limit.php',
+            'student_finance/auth/SavingsLedgerService.php',
             'student_finance/auth/csrf.php',
             'student_finance/auth/password_reset_mailer.php',
             'student_finance/auth/password_reset_service.php',
