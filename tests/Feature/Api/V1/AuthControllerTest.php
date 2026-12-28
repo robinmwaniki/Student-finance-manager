@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
@@ -91,6 +92,14 @@ class AuthControllerTest extends TestCase
         ])->assertTooManyRequests()
             ->assertJsonPath('message', 'Too many login attempts. Please try again later.')
             ->assertHeader('Retry-After');
+
+        $keys = DB::table('api_rate_limits')->pluck('key');
+        $this->assertNotEmpty($keys);
+
+        foreach ($keys as $key) {
+            $this->assertStringNotContainsString('rate-limited-api@example.test', $key);
+            $this->assertStringNotContainsString('127.0.0.1', $key);
+        }
     }
 
     public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
