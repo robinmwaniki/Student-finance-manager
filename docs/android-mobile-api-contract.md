@@ -17,7 +17,7 @@ Laravel Sanctum v4.5.0 is Composer-locked in PR #394. The API is bearer-token-on
 | POST | `/api/v1/auth/logout` | Implemented in PR #394: revoke only the presented bearer token |
 | GET | `/api/v1/auth/me` | Implemented in PR #394: return a safe authenticated-user profile |
 
-Inactive-account rejection, per-account/IP login throttling, generic 401 credential errors, 30-day token expiry and no-store responses are covered by feature tests in PR #394. Never expose token hashes, password hashes, remember tokens, or webhook credentials. Android stores tokens using Android Keystore-backed secure storage.
+Inactive-account rejection, shared database-backed per-account/IP login throttling, generic 401 credential errors, 30-day token expiry, shared database-backed per-account/IP throttling, hashed limiter keys and no-store responses are covered by feature tests in PR #394. The migration creates the dedicated api_rate_limits cache table; it is separate from the legacy PHP MySQL auth_rate_limits table. Never expose token hashes, password hashes, remember tokens, or webhook credentials. Android stores tokens using Android Keystore-backed secure storage.
 
 ## Initial read endpoints
 - `GET /api/v1/dashboard?month=YYYY-MM`: totals, comparisons, recent activity and budget alerts.
