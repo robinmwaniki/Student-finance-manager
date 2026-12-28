@@ -1,0 +1,151 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\PersonalAccessToken;
+use Tests\TestCase;
+
+class AuthControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_login_issues_a_hashed_expiring_bearer_token_without_creating_a_web_session(): void
+    {
+        $user = User::create([
+            'fullname' => 'Android API User',
+            'email' => 'android-api@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.token_type', 'Bearer')
+            ->assertJsonPath('data.user.id', $user->id)
+            ->assertJsonPath('data.user.email', $user->email)
+            ->assertJsonMissingPath('data.user.password')
+            ->assertJsonStructure([
+                'data' => ['token', 'token_type', 'expires_at', 'user' => ['id', 'fullname', 'email', 'base_currency', 'is_active']],
+            ]);
+
+        $plainToken = (string) $response->json('data.token');
+        $this->assertNotSame('', $plainToken);
+        $this->assertGuest('web');
+
+        $storedToken = PersonalAccessToken::query()->where('tokenable_id', $user->id)->firstOrFail();
+        $this->assertSame(hash('sha256', $plainToken), $storedToken->token);
+        $this->assertNotSame($plainToken, $storedToken->token);
+        $this->assertSame('android', $storedToken->name);
+        $this->assertTrue($storedToken->expires_at->isFuture());
+        $this->assertTrue($storedToken->expires_at->between(now()->addDays(29), now()->addDays(31)));
+        $response->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_invalid_and_deactivated_accounts_receive_the_same_authentication_error(): void
+    {
+        $inactive = User::create([
+            'fullname' => 'Inactive Android User',
+            'email' => 'inactive-api@example.test',
+            'password' => 'StrongPassword123!',
+            'is_active' => false,
+        ]);
+
+        $inactiveResponse = $this->postJson('/api/v1/auth/login', [
+            'email' => $inactive->email,
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $unknownResponse = $this->postJson('/api/v1/auth/login', [
+            'email' => 'missing-api@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $inactiveResponse->assertUnauthorized()
+            ->assertExactJson(['message' => 'The supplied credentials are invalid.']);
+        $unknownResponse->assertUnauthorized()
+            ->assertExactJson(['message' => 'The supplied credentials are invalid.']);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_logout_revokes_only_the_current_bearer_token(): void
+    {
+        $user = User::create([
+            'fullname' => 'Token Revocation User',
+            'email' => 'token-revoke@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $current = $user->createToken('android')->accessToken;
+        $other = $user->createToken('other-device')->accessToken;
+
+        $this->withToken($user->createToken('active-android')->plainTextToken)
+            ->postJson('/api/v1/auth/logout')
+            ->assertOk()
+            ->assertJsonPath('message', 'Signed out successfully.');
+
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $current->id]);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $other->id]);
+    }
+
+    public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
+    {
+        $user = User::create([
+            'fullname' => 'Scoped Logout User',
+            'email' => 'scoped-logout@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+
+        $current = $user->createToken('android');
+        $other = $user->createToken('other-device');
+
+        $this->withToken($current->plainTextToken)
+            ->postJson('/api/v1/auth/logout')
+            ->assertOk();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $current->accessToken->id]);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $other->accessToken->id]);
+    }
+
+    public function test_me_requires_a_valid_token_and_returns_only_safe_user_fields(): void
+    {
+        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+
+        $user = User::create([
+            'fullname' => 'Authenticated API User',
+            'email' => 'authenticated-api@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+        $token = $user->createToken('android');
+
+        $this->withToken($token->plainTextToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id)
+            ->assertJsonPath('data.fullname', 'Authenticated API User')
+            ->assertJsonMissingPath('data.password')
+            ->assertJsonMissingPath('data.remember_token');
+    }
+
+    public function test_deactivated_account_cannot_continue_using_an_existing_token(): void
+    {
+        $user = User::create([
+            'fullname' => 'Deactivated Token User',
+            'email' => 'deactivated-token@example.test',
+            'password' => 'StrongPassword123!',
+        ]);
+        $token = $user->createToken('android');
+
+        $user->forceFill(['is_active' => false])->save();
+
+        $this->withToken($token->plainTextToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'This account is deactivated. Contact support to request reactivation.');
+    }
+}
