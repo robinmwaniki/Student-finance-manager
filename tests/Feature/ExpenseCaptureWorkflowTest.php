@@ -22,17 +22,18 @@ class ExpenseCaptureWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_mpesa_parser_extracts_outgoing_payment_and_rejects_incoming_transfer(): void
+    public function test_mpesa_parser_extracts_merchant_payment_and_rejects_external_transfers(): void
     {
         $parser = app(MpesaSmsParser::class);
-        $message = 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.';
+        $message = 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.';
 
         $candidate = $parser->parse($message);
 
         $this->assertSame('1500.00', $candidate['amount']);
         $this->assertSame('QK12ABCDEF', $candidate['reference']);
-        $this->assertSame('JOHN DOE', $candidate['merchant']);
+        $this->assertSame('SAMPLE MERCHANT', $candidate['merchant']);
         $this->assertSame('2026-11-19', $candidate['transaction_date']);
+        $this->assertNull($parser->parse('QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.'));
         $this->assertNull($parser->parse('QK12ABCDEF Confirmed. Ksh1,500.00 received from JANE DOE on 19/11/26.'));
         $this->assertNull($parser->parse('Your M-Pesa balance is Ksh1,500.00.'));
     }
@@ -40,13 +41,13 @@ class ExpenseCaptureWorkflowTest extends TestCase
     public function test_mpesa_parser_preserves_decimal_minor_units_without_float_conversion(): void
     {
         $parser = app(MpesaSmsParser::class);
-        $message = 'QK12ABCDEF Confirmed. Ksh1,234.56 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.';
+        $message = 'QK12ABCDEF Confirmed. Ksh1,234.56 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.';
 
         $candidate = $parser->parse($message);
         $this->assertSame('1234.56', $candidate['amount']);
 
         $rows = $parser->parseMany(
-            'QK12ABCDEF Confirmed. Ksh1,234.56 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'QK12ABCDEF Confirmed. Ksh1,234.56 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
             42,
         );
         $this->assertSame('1234.56', $rows[0]['amount']);
@@ -55,7 +56,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
     public function test_mpesa_import_creates_an_idempotent_draft_and_only_confirmation_creates_expense(): void
     {
         $user = $this->makeUser();
-        $message = 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.';
+        $message = 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.';
 
         $this->actingAs($user)->post(route('expense-capture.mpesa'), ['message' => $message])->assertRedirect();
         $this->actingAs($user)->post(route('expense-capture.mpesa'), ['message' => $message])->assertRedirect();
@@ -69,7 +70,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
             'category' => 'Transport',
             'amount' => '1500.00',
             'transaction_date' => '2026-11-19',
-            'tag' => 'M-Pesa · JOHN DOE',
+            'tag' => 'M-Pesa · SAMPLE MERCHANT',
         ])->assertRedirect(route('expenses.index'));
 
         $this->assertSame(1, $user->expenses()->count());
@@ -304,7 +305,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'event-20261119-001',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
@@ -330,7 +331,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $conflictingPayload = [
             'event_id' => $payload['event_id'],
-            'sms' => 'QK12ABCDEF Confirmed. Ksh2,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh2,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $conflictingBody = json_encode($conflictingPayload, JSON_UNESCAPED_SLASHES);
         $conflictingHeaders = [
@@ -372,7 +373,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'event-outside-time-window',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
 
@@ -407,7 +408,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'event-draft-creation-failure',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
@@ -449,7 +450,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'rotation-grace-event-001',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
@@ -484,7 +485,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'disconnected-event-001',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
@@ -514,7 +515,7 @@ class ExpenseCaptureWorkflowTest extends TestCase
 
         $payload = [
             'event_id' => 'shared-provider-event-001',
-            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 sent to JOHN DOE 0712345678 on 19/11/26 at 10:30 AM.',
+            'sms' => 'QK12ABCDEF Confirmed. Ksh1,500.00 paid to SAMPLE MERCHANT on 19/11/26 at 10:30 AM.',
         ];
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES);
         $timestamp = (string) now()->timestamp;
