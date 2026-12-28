@@ -3,7 +3,7 @@ name: Security Scan
 on:
   pull_request:
   push:
-    branches: ["main", "master", "develop", "Develop"]
+    branches: ["main", "master", "develop", "Develop", "feature/**"]
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
