@@ -100,9 +100,9 @@ class LegacyAuthSecurityTest extends TestCase
         $this->assertStringContainsString("hash('sha256'", $rateLimiter);
         $this->assertStringContainsString('finance_rate_limit_allow', $login);
         $this->assertStringContainsString('finance_rate_limit_allow', $forgot);
-        $normalizedUpgrade = str_replace('`', '', $upgrade);
-        $this->assertStringContainsString('CREATE TABLE IF NOT EXISTS auth_rate_limits', $normalizedUpgrade);
-        $this->assertStringContainsString('bucket_key CHAR(64)', $normalizedUpgrade);
+        $normalizedUpgrade = strtolower(str_replace('`', '', $upgrade));
+        $this->assertStringContainsString('create table if not exists auth_rate_limits', $normalizedUpgrade);
+        $this->assertStringContainsString('bucket_key char(64)', $normalizedUpgrade);
     }
 
     public function test_rate_limit_bucket_keys_are_normalized_and_do_not_expose_identifiers(): void
