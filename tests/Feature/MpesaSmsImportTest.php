@@ -92,6 +92,38 @@ class MpesaSmsImportTest extends TestCase
         }
     }
 
+    public function test_shared_android_parser_vectors_match_supported_laravel_import_types(): void
+    {
+        CarbonImmutable::setTestNow('2026-12-27 12:00:00');
+
+        try {
+            $vectors = file(base_path('tests/Fixtures/Mpesa/mpesa_parser_cases.tsv'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            array_shift($vectors);
+
+            foreach ($vectors as $vector) {
+                [$expectedType, $expectedAmount, , $message] = explode("\\t", $vector, 4);
+
+                if ($expectedType === 'TRANSFER' || $expectedType === '-') {
+                    try {
+                        app(MpesaSmsParser::class)->parseMany($message, 42);
+                        $this->fail("Unsupported vector was imported: {$message}");
+                    } catch (ValidationException $exception) {
+                        $this->assertArrayHasKey('mpesa_sms', $exception->errors());
+                    }
+
+                    continue;
+                }
+
+                $rows = app(MpesaSmsParser::class)->parseMany($message, 42);
+                $this->assertCount(1, $rows, $message);
+                $this->assertSame(strtolower($expectedType), $rows[0]['type'], $message);
+                $this->assertSame($expectedAmount, $rows[0]['amount'], $message);
+            }
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     private function makeUser(): User
     {
         return User::create(['fullname' => 'M-PESA Importer', 'email' => 'mpesa-import@example.test', 'password' => 'StrongPassword123']);
