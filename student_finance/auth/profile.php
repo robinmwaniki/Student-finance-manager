@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 include 'sidebar.php';
 
@@ -71,7 +72,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
 /* =========================
    REMOVE AVATAR
 ========================= */
-if (isset($_GET['remove_avatar'])) {
+if (isset($_POST['action']) && $_POST['action'] === 'remove_avatar') {
     if (!empty($user['avatar']) && file_exists('../assets/avatars/' . $user['avatar'])) {
         unlink('../assets/avatars/' . $user['avatar']);
     }
@@ -249,6 +250,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
 
             <!-- Hidden upload form — auto submits on file select -->
             <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="upload_avatar">
                 <input type="file" id="avatarInput" name="avatar"
                        accept="image/jpeg,image/png,image/gif,image/webp"
@@ -257,9 +259,11 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             </form>
 
             <?php if ($avatarUrl): ?>
-                <a href="?remove_avatar=1"
-                   onclick="return confirm('Remove profile photo?')"
-                   class="btn-remove-avatar">🗑 Remove Photo</a>
+                <form method="POST" style="display:inline;" onsubmit="return confirm('Remove profile photo?')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="remove_avatar">
+                    <button type="submit" class="btn-remove-avatar">🗑 Remove Photo</button>
+                </form>
             <?php endif; ?>
 
             <p class="avatar-hint">JPG, PNG, GIF or WEBP · Max 2MB<br>Click photo to change</p>
@@ -310,6 +314,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <h3>👤 Update Name</h3>
                 <p class="desc">Change how your name appears across the app.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="update_name">
                     <div class="form-row">
                         <input type="text" name="fullname" placeholder="Full Name" required
