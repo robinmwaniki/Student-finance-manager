@@ -1,0 +1,10 @@
+# expectedType	amount	counterparty	message
+TRANSFER	500.00	Jane Doe	QK12AB34CD Confirmed. Ksh500.00 sent to Jane Doe 0712345678 on 26/12/26 at 3:45 PM
+TRANSFER	500.00	John Doe	QK12AB34CE Confirmed. You have received Ksh500.00 from John Doe 0712345678 on 26/12/26 at 3:45 PM
+EXPENSE	1250.00	City Market	QK12AB34CF Confirmed. Ksh1,250.00 paid to City Market on 26/12/26 at 4:10 PM
+INCOME	750.00	Jane Wanjiku	QK12AB34CG Confirmed. You have received Ksh750.00 from Jane Wanjiku on 26/12/26 at 5:00 PM
+-	-	-	Reversal of Ksh500.00 for transaction QK12AB34CD
+-	-	-	Your available M-PESA balance is Ksh2,500.00
+-	-	-	QK12AB34CH Confirmed. Ksh1,23.00 paid to Shop on 26/12/26
+-	-	-	QK12AB34CI Confirmed. Ksh100.00 paid to Shop on 28/12/26 at 8:00 AM
+-	-	-	Hello, your account is ready
