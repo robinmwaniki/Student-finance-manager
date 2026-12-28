@@ -15,7 +15,7 @@ include 'sidebar.php';
 /* =========================
    MONTH HANDLING
 ========================= */
-$selectedMonth = $_GET['month'] ?? date('Y-m');
+$selectedMonth = $_GET['month'] ?? $_POST['month'] ?? date('Y-m');
 if (!preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
     $selectedMonth = date('Y-m');
 }
