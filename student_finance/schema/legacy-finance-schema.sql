@@ -1,3 +1,6 @@
+-- Schema-only legacy MySQL fixture. Contains no user rows or account data.
+-- Use synthetic data for local development and automated tests.
+
 -- phpMyAdmin SQL Dump
 -- version 5.2.1
 -- https://www.phpmyadmin.net/
@@ -8,14 +11,28 @@
 -- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+
+
 START TRANSACTION;
+
+
 SET time_zone = "+00:00";
 
 
+
+
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+
+
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+
+
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+
+
 /*!40101 SET NAMES utf8mb4 */;
+
+
 
 --
 -- Database: `finance_manager`
@@ -36,6 +53,8 @@ CREATE TABLE `achievements` (
   `unlocked_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+
+
 -- --------------------------------------------------------
 
 --
@@ -52,15 +71,7 @@ CREATE TABLE `budget` (
   `date` date DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `budget`
---
 
-INSERT INTO `budget` (`id`, `user_id`, `category`, `amount`, `limit_amount`, `budget_month`, `date`) VALUES
-(9, 18, 'food', 400.00, NULL, '2026-02', '2026-02-25'),
-(10, 18, 'fare', 7000.00, NULL, '2026-02', '2026-02-26'),
-(11, 18, 'food', 5000.00, NULL, '2026-03', '2026-03-02'),
-(12, 18, 'Data bundles', 1000.00, NULL, '2026-03', '2026-03-02');
 
 -- --------------------------------------------------------
 
@@ -78,6 +89,8 @@ CREATE TABLE `debts` (
   `status` enum('pending','paid') DEFAULT 'pending'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+
+
 -- --------------------------------------------------------
 
 --
@@ -94,24 +107,7 @@ CREATE TABLE `expenses` (
   `tag` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `expenses`
---
 
-INSERT INTO `expenses` (`id`, `user_id`, `category`, `amount`, `date`, `expense_month`, `tag`) VALUES
-(18, 18, 'fare', 200.00, '2026-02-04', '2026-02', NULL),
-(19, 18, 'fare', 200.00, '2026-02-11', '2026-02', NULL),
-(20, 18, 'fare', 200.00, '2026-02-12', '2026-02', NULL),
-(21, 18, 'fare', 200.00, '2026-02-17', '2026-02', NULL),
-(22, 18, 'fare', 200.00, '2026-02-18', '2026-02', NULL),
-(23, 18, 'fare', 220.00, '2026-02-19', '2026-02', NULL),
-(24, 18, 'fare', 200.00, '2026-02-20', '2026-02', NULL),
-(25, 18, 'snacks', 70.00, '2026-02-20', '2026-02', NULL),
-(26, 18, 'food', 360.00, '2026-02-26', '2026-02', NULL),
-(27, 18, 'Rent', 20000.00, '2026-02-05', '2026-02', NULL),
-(28, 18, 'Data bundles', 100.00, '2026-03-03', '2026-03', NULL),
-(29, 18, 'food', 670.00, '2026-03-04', '2026-03', NULL),
-(30, 18, 'fare', 8090.00, '2026-03-05', '2026-03', NULL);
 
 -- --------------------------------------------------------
 
@@ -129,17 +125,7 @@ CREATE TABLE `income` (
   `tag` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `income`
---
 
-INSERT INTO `income` (`id`, `user_id`, `amount`, `source`, `date`, `income_month`, `tag`) VALUES
-(17, 18, 5500.00, 'Work', '2026-02-02', '2026-02', NULL),
-(18, 18, 10000.00, 'Income', '2026-02-02', '2026-02', NULL),
-(19, 18, 100000.00, 'Allowance', '2026-03-02', '2026-03', NULL),
-(20, 18, 55000.00, 'Income', '2026-03-03', '2026-03', NULL),
-(21, 18, 5009.00, 'Allowance', '2026-03-05', '2026-03', NULL),
-(22, 18, 5000.00, 'income', '2026-03-04', '2026-03', NULL);
 
 -- --------------------------------------------------------
 
@@ -156,6 +142,8 @@ CREATE TABLE `notifications` (
   `type` varchar(50) DEFAULT 'general'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+
+
 -- --------------------------------------------------------
 
 --
@@ -170,12 +158,7 @@ CREATE TABLE `recurring_log` (
   `applied_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `recurring_log`
---
 
-INSERT INTO `recurring_log` (`id`, `recurring_id`, `user_id`, `applied_month`, `applied_at`) VALUES
-(1, 3, 18, '2026-02', '2026-02-27 07:23:12');
 
 -- --------------------------------------------------------
 
@@ -197,13 +180,7 @@ CREATE TABLE `recurring_transactions` (
   `active` tinyint(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `recurring_transactions`
---
 
-INSERT INTO `recurring_transactions` (`id`, `user_id`, `category`, `amount`, `type`, `frequency`, `next_due`, `status`, `label`, `day_of_month`, `active`) VALUES
-(3, 18, 'Rent', 20000.00, 'expense', 'daily', NULL, 'active', 'Rent', 5, 1),
-(4, 18, 'Salary', 60000.00, 'income', 'daily', NULL, 'active', 'Salary', 2, 1);
 
 -- --------------------------------------------------------
 
@@ -220,17 +197,7 @@ CREATE TABLE `savings` (
   `savings_month` varchar(7) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `savings`
---
 
-INSERT INTO `savings` (`id`, `user_id`, `goal`, `amount`, `date`, `savings_month`) VALUES
-(8, 18, 'Savings', 300.00, '2026-02-23', '2026-02'),
-(9, 18, 'Partying', 1000.00, '2026-02-23', '2026-02'),
-(10, 18, 'Partying', 2000.00, '2026-02-25', '2026-02'),
-(11, 18, 'car', 1000000.00, '2026-03-03', '2026-03'),
-(12, 18, 'car', 50000.00, '2026-03-03', '2026-03'),
-(13, 18, 'car', 4000000.00, '2026-03-04', '2026-03');
 
 -- --------------------------------------------------------
 
@@ -249,14 +216,7 @@ CREATE TABLE `savings_goals` (
   `notes` varchar(500) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `savings_goals`
---
 
-INSERT INTO `savings_goals` (`id`, `user_id`, `title`, `target_amount`, `current_amount`, `due_date`, `status`, `notes`) VALUES
-(5, 18, 'Savings', 300.00, 300.00, '2026-02-24', 'completed', ''),
-(6, 18, 'Partying', 3000.00, 3000.00, '2026-03-01', 'completed', ''),
-(7, 18, 'car', 99999999.99, 5050000.00, '2026-12-09', 'active', 'A must...');
 
 -- --------------------------------------------------------
 
@@ -275,17 +235,7 @@ CREATE TABLE `users` (
   `avatar` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `users`
---
 
-INSERT INTO `users` (`id`, `fullname`, `email`, `password`, `points`, `reset_token`, `token_expiry`, `avatar`) VALUES
-(2, 'Ernest Kimanthi', 'ernest3@gmail.com', '$2y$10$OmJ1he0SqBjxRCSSCeJweeXf0Qx.5Rmax4D6xQkngmpT01mLeY9NW', 0, NULL, NULL, NULL),
-(3, 'Wayne example', 'wayne@gmail.com', '$2y$10$fOFBk.u7OWtbKoytYcsxTeSRNun2mGoJ37hONF/U3zFR3BIYcQLWu', 0, NULL, NULL, NULL),
-(4, 'Robin peter ', 'peter@gmail.com', '$2y$10$xf6luqcDVxZNwr/VHJuFHOlj2WJJTk14U3aB5GJBC5cSHqg1yuUey', 0, NULL, NULL, NULL),
-(10, 'finance manager', 'finance@gmail.com', '$2y$10$ZgwdlV36D1S0q5KWS/dKwOwwnuXNAXMFq6H2gUNIcVTcLDnx7Opc2', 0, NULL, NULL, NULL),
-(12, 'finance manager', 'manager@gmail.com', '$2y$10$La/SZA9ykzq/HsmQiqUamu0pQI0HvcxejsBXee.o1jlDRs2FieH8u', 0, NULL, NULL, NULL),
-(18, 'Robin Mwaniki', 'robinmwaniki3@gmail.com', '$2y$10$/g/oDT8ZL2TyYptqDeqa..oNr/HI0WWe1zkqtyJtGpi360q0QOErq', 0, NULL, NULL, 'avatar_18_1771828828.jpg');
 
 --
 -- Indexes for dumped tables
@@ -297,6 +247,8 @@ INSERT INTO `users` (`id`, `fullname`, `email`, `password`, `points`, `reset_tok
 ALTER TABLE `achievements`
   ADD PRIMARY KEY (`id`);
 
+
+
 --
 -- Indexes for table `budget`
 --
@@ -304,11 +256,15 @@ ALTER TABLE `budget`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `debts`
 --
 ALTER TABLE `debts`
   ADD PRIMARY KEY (`id`);
+
+
 
 --
 -- Indexes for table `expenses`
@@ -317,6 +273,8 @@ ALTER TABLE `expenses`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `income`
 --
@@ -324,12 +282,16 @@ ALTER TABLE `income`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `notifications`
 --
 ALTER TABLE `notifications`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
+
+
 
 --
 -- Indexes for table `recurring_log`
@@ -339,11 +301,15 @@ ALTER TABLE `recurring_log`
   ADD UNIQUE KEY `unique_apply` (`recurring_id`,`applied_month`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `recurring_transactions`
 --
 ALTER TABLE `recurring_transactions`
   ADD PRIMARY KEY (`id`);
+
+
 
 --
 -- Indexes for table `savings`
@@ -352,6 +318,8 @@ ALTER TABLE `savings`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `savings_goals`
 --
@@ -359,12 +327,16 @@ ALTER TABLE `savings_goals`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`);
 
+
+
 --
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `email` (`email`);
+
+
 
 --
 -- AUTO_INCREMENT for dumped tables
@@ -376,11 +348,15 @@ ALTER TABLE `users`
 ALTER TABLE `achievements`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
+
+
 --
 -- AUTO_INCREMENT for table `budget`
 --
 ALTER TABLE `budget`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `debts`
@@ -388,53 +364,71 @@ ALTER TABLE `budget`
 ALTER TABLE `debts`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
+
+
 --
 -- AUTO_INCREMENT for table `expenses`
 --
 ALTER TABLE `expenses`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=31;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `income`
 --
 ALTER TABLE `income`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `recurring_log`
 --
 ALTER TABLE `recurring_log`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `recurring_transactions`
 --
 ALTER TABLE `recurring_transactions`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `savings`
 --
 ALTER TABLE `savings`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `savings_goals`
 --
 ALTER TABLE `savings_goals`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+
 
 --
 -- Constraints for dumped tables
@@ -446,11 +440,15 @@ ALTER TABLE `users`
 ALTER TABLE `budget`
   ADD CONSTRAINT `budget_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
+
+
 --
 -- Constraints for table `expenses`
 --
 ALTER TABLE `expenses`
   ADD CONSTRAINT `expenses_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
+
+
 
 --
 -- Constraints for table `income`
@@ -458,19 +456,31 @@ ALTER TABLE `expenses`
 ALTER TABLE `income`
   ADD CONSTRAINT `income_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
+
+
 --
 -- Constraints for table `notifications`
 --
 ALTER TABLE `notifications`
   ADD CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
+
+
 --
 -- Constraints for table `savings`
 --
 ALTER TABLE `savings`
   ADD CONSTRAINT `savings_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
+
+
 COMMIT;
 
+
+
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+
+
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+
+
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
