@@ -18,8 +18,8 @@ class MpesaSmsParser
         $message = trim(preg_replace('/\s+/', ' ', $message) ?? '');
         if ($message === '' || mb_strlen($message) > 3000
             || preg_match('/\b(reversed|received|you have received|credited to your account|deposit|withdrawal|fuliza)\b/i', $message)
-            || ! preg_match('/\b(sent to|paid to|buy goods(?: from| at)?|paybill|till(?: number)?|purchase)\b/i', $message)
-            || ! preg_match('/\b(?:Ksh|KES)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i', $message, $amountMatch)) {
+            || ! preg_match('/\b(paid to|buy goods(?: from| at)?|paybill|till(?: number)?|purchase)\b/i', $message)
+            || ! preg_match('/\b(?:Ksh|KES)\s*((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?)/i', $message, $amountMatch)) {
             return null;
         }
 
@@ -71,7 +71,7 @@ class MpesaSmsParser
                 continue;
             }
 
-            if (! preg_match('/\b(?:Ksh|KES)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i', $line, $amountMatch)) {
+            if (! preg_match('/\b(?:Ksh|KES)\s*((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?)/i', $line, $amountMatch)) {
                 continue;
             }
             $amountMinor = Money::toMinorUnits(str_replace(',', '', $amountMatch[1]));
