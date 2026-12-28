@@ -47,7 +47,7 @@ class AuthController extends Controller
             ->whereRaw('LOWER(email) = ?', [$email])
             ->first();
 
-        if (! $user || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
+        if (!$user || !$user->is_active || !Hash::check($credentials['password'], $user->password)) {
             $limiter->hit($accountKey, 60);
             $limiter->hit($ipKey, 60);
 
