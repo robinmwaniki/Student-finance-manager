@@ -32,4 +32,3 @@ yarn-error.log
 /student_finance/**/*.sql
 !/student_finance/schema/
 !/student_finance/schema/legacy-finance-schema.sql
-!/student_finance/schema/add-auth-rate-limits.sql
