@@ -1,6 +1,9 @@
 name: Refresh Laravel dependencies on feature branch
 
 on:
+  push:
+    branches:
+      - feature/composer-lock-refresh
   pull_request:
     branches:
       - develop
@@ -11,7 +14,7 @@ permissions:
 
 jobs:
   refresh-lock:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/composer-lock-refresh'
+    if: github.ref == 'refs/heads/feature/composer-lock-refresh'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout the feature branch
