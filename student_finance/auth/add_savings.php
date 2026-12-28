@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
+finance_require_csrf();
 include 'config.php';
 
 
@@ -133,32 +134,36 @@ if (isset($_POST['action']) && $_POST['action'] === 'edit') {
 /* =========================
    DELETE SAVINGS — also subtracts from goal total
 ========================= */
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $id = (int)($_POST['delete_id'] ?? 0);
 
-    /* Fetch the entry first so we can subtract from goal */
     $stmtFetch = $conn->prepare("SELECT amount, goal FROM savings WHERE id=? AND user_id=?");
     $stmtFetch->bind_param("ii", $id, $user_id);
     $stmtFetch->execute();
     $delRow = $stmtFetch->get_result()->fetch_assoc();
 
     if ($delRow) {
-        /* Subtract from savings_goals */
-        $stmtGoal = $conn->prepare(
-            "UPDATE savings_goals
-             SET current_amount = GREATEST(0, current_amount - ?)
-             WHERE user_id=? AND title=?"
-        );
-        $stmtGoal->bind_param("dis", $delRow['amount'], $user_id, $delRow['goal']);
-        $stmtGoal->execute();
+        $conn->begin_transaction();
+        try {
+            $stmtGoal = $conn->prepare(
+                "UPDATE savings_goals
+                 SET current_amount = GREATEST(0, current_amount - ?)
+                 WHERE user_id=? AND title=?"
+            );
+            $stmtGoal->bind_param("dis", $delRow['amount'], $user_id, $delRow['goal']);
+            $stmtGoal->execute();
 
-        /* Delete the savings entry */
-        $stmtDel = $conn->prepare("DELETE FROM savings WHERE id=? AND user_id=?");
-        $stmtDel->bind_param("ii", $id, $user_id);
-        $stmtDel->execute();
+            $stmtDel = $conn->prepare("DELETE FROM savings WHERE id=? AND user_id=?");
+            $stmtDel->bind_param("ii", $id, $user_id);
+            $stmtDel->execute();
+            $conn->commit();
+            $_SESSION['flash'] = ['msg' => 'Savings entry deleted.', 'type' => 'success'];
+        } catch (Throwable $exception) {
+            $conn->rollback();
+            $_SESSION['flash'] = ['msg' => 'Savings entry could not be deleted. No changes were committed.', 'type' => 'error'];
+        }
     }
 
-    $_SESSION['flash'] = ['msg' => 'Savings entry deleted.', 'type' => 'success'];
     header("Location: add_savings.php?month=$selectedMonth");
     exit();
 }
@@ -273,6 +278,7 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
 
     <!-- ADD / EDIT FORM -->
     <form class="finance-form" method="POST">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <h3><?= $editRow ? '✏️ Edit Savings Entry' : '➕ Add Savings' ?></h3>
         <input type="hidden" name="action" value="<?= $editRow ? 'edit' : 'add' ?>">
         <?php if ($editRow): ?>
@@ -332,9 +338,13 @@ $monthTotal = (float)$stmtTotal->get_result()->fetch_assoc()['total'];
                         <td><?= date('d M Y', strtotime($row['date'])) ?></td>
                         <td class="action-btns">
                             <a href="?month=<?= $selectedMonth ?>&edit=<?= (int)$row['id'] ?>" class="btn-edit">✏️ Edit</a>
-                            <a href="?month=<?= $selectedMonth ?>&delete=<?= (int)$row['id'] ?>"
-                               class="btn-delete"
-                               onclick="return confirm('Delete this savings entry?')">🗑 Delete</a>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this savings entry?')">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="delete_id" value="<?= (int)$row['id'] ?>">
+                                <input type="hidden" name="month" value="<?= htmlspecialchars($selectedMonth, ENT_QUOTES, 'UTF-8') ?>">
+                                <button type="submit" class="btn-delete">🗑 Delete</button>
+                            </form>
                         </td>
                     </tr>
                 <?php endwhile; ?>
