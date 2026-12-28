@@ -7,13 +7,18 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Cache\RateLimiter as CacheRateLimiter;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
     private const TOKEN_LIFETIME_DAYS = 30;
+
+    private const ACCOUNT_LOGIN_LIMIT = 5;
+
+    private const IP_LOGIN_LIMIT = 20;
 
     public function login(Request $request): JsonResponse
     {
@@ -23,12 +28,18 @@ class AuthController extends Controller
         ]);
 
         $email = Str::lower(trim($credentials['email']));
-        $key = hash('sha256', $email.'|'.(string) $request->ip());
+        $ip = (string) $request->ip();
+        $accountKey = hash('sha256', 'api-login|account|'.$email.'|'.$ip);
+        $ipKey = hash('sha256', 'api-login|ip|'.$ip);
+        $limiter = new CacheRateLimiter(Cache::store('api_rate_limits'));
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if ($limiter->tooManyAttempts($accountKey, self::ACCOUNT_LOGIN_LIMIT)
+            || $limiter->tooManyAttempts($ipKey, self::IP_LOGIN_LIMIT)) {
+            $retryAfter = max($limiter->availableIn($accountKey), $limiter->availableIn($ipKey));
+
             return response()->json([
                 'message' => 'Too many login attempts. Please try again later.',
-            ], 429)->header('Retry-After', (string) RateLimiter::availableIn($key))
+            ], 429)->header('Retry-After', (string) $retryAfter)
                 ->header('Cache-Control', 'no-store, private');
         }
 
@@ -37,14 +48,16 @@ class AuthController extends Controller
             ->first();
 
         if (! $user || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
-            RateLimiter::hit($key, 60);
+            $limiter->hit($accountKey, 60);
+            $limiter->hit($ipKey, 60);
 
             return response()->json([
                 'message' => 'The supplied credentials are invalid.',
             ], 401)->header('Cache-Control', 'no-store, private');
         }
 
-        RateLimiter::clear($key);
+        $limiter->clear($accountKey);
+        $limiter->clear($ipKey);
 
         $expiresAt = now()->addDays(self::TOKEN_LIFETIME_DAYS);
         $issuedToken = $user->createToken('android', ['*'], $expiresAt);
