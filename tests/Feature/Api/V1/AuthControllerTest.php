@@ -76,6 +76,23 @@ class AuthControllerTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
+    public function test_login_is_rate_limited_per_account_and_client_address(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => 'rate-limited-api@example.test',
+                'password' => 'WrongPassword123!',
+            ])->assertUnauthorized();
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'rate-limited-api@example.test',
+            'password' => 'WrongPassword123!',
+        ])->assertTooManyRequests()
+            ->assertJsonPath('message', 'Too many login attempts. Please try again later.')
+            ->assertHeader('Retry-After');
+    }
+
     public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
     {
         $user = User::create([
