@@ -32,7 +32,7 @@ jobs:
           tools: composer:v2
 
       - name: Resolve patched Laravel and Sanctum dependencies
-        run: composer require 'laravel/framework:^13.44.1' laravel/sanctum --with-all-dependencies --no-interaction --no-progress
+        run: composer require 'laravel/framework:^13.44.1' laravel/sanctum 'symfony/psr-http-message-bridge:^8.2.2' --with-all-dependencies --no-interaction --no-progress
 
       - name: Validate generated dependency files
         run: |
