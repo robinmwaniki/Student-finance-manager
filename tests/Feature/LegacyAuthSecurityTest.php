@@ -367,7 +367,10 @@ class LegacyAuthSecurityTest extends TestCase
             $this->assertSame($name, $delivered['fullName']);
             $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $delivered['token']);
 
-            $row = $connection->query('SELECT reset_token, token_expiry FROM users WHERE email=\"reset-owner@example.test\"')->fetch_assoc();
+            $read = $connection->prepare('SELECT reset_token, token_expiry FROM users WHERE email=?');
+            $read->bind_param('s', $email);
+            $read->execute();
+            $row = $read->get_result()->fetch_assoc();
             $this->assertSame(hash('sha256', $delivered['token']), $row['reset_token']);
             $this->assertNotSame($delivered['token'], $row['reset_token']);
             $this->assertNotNull($row['token_expiry']);
@@ -375,7 +378,10 @@ class LegacyAuthSecurityTest extends TestCase
             $newPassword = 'NewSecurePassword123!';
             $this->assertTrue(finance_consume_password_reset($connection, $delivered['token'], $newPassword));
 
-            $updated = $connection->query('SELECT password, reset_token, token_expiry FROM users WHERE email=\"reset-owner@example.test\"')->fetch_assoc();
+            $read = $connection->prepare('SELECT password, reset_token, token_expiry FROM users WHERE email=?');
+            $read->bind_param('s', $email);
+            $read->execute();
+            $updated = $read->get_result()->fetch_assoc();
             $this->assertTrue(password_verify($newPassword, $updated['password']));
             $this->assertNull($updated['reset_token']);
             $this->assertNull($updated['token_expiry']);
@@ -391,7 +397,9 @@ class LegacyAuthSecurityTest extends TestCase
                     return true;
                 }
             ));
-            $connection->query('UPDATE users SET token_expiry=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE email=\"reset-owner@example.test\"');
+            $expire = $connection->prepare('UPDATE users SET token_expiry=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE email=?');
+            $expire->bind_param('s', $email);
+            $expire->execute();
             $this->assertFalse(finance_consume_password_reset($connection, $expiredToken, 'ExpiredResetPassword123!'));
 
             $this->assertFalse(finance_request_password_reset(
@@ -399,7 +407,10 @@ class LegacyAuthSecurityTest extends TestCase
                 $email,
                 static fn (string $to, string $fullName, string $token): bool => false
             ));
-            $failedDelivery = $connection->query('SELECT reset_token, token_expiry FROM users WHERE email=\"reset-owner@example.test\"')->fetch_assoc();
+            $read = $connection->prepare('SELECT reset_token, token_expiry FROM users WHERE email=?');
+            $read->bind_param('s', $email);
+            $read->execute();
+            $failedDelivery = $read->get_result()->fetch_assoc();
             $this->assertNull($failedDelivery['reset_token']);
             $this->assertNull($failedDelivery['token_expiry']);
 
