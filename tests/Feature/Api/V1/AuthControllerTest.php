@@ -73,26 +73,6 @@ class AuthControllerTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
-    public function test_logout_revokes_only_the_current_bearer_token(): void
-    {
-        $user = User::create([
-            'fullname' => 'Token Revocation User',
-            'email' => 'token-revoke@example.test',
-            'password' => 'StrongPassword123!',
-        ]);
-
-        $current = $user->createToken('android')->accessToken;
-        $other = $user->createToken('other-device')->accessToken;
-
-        $this->withToken($user->createToken('active-android')->plainTextToken)
-            ->postJson('/api/v1/auth/logout')
-            ->assertOk()
-            ->assertJsonPath('message', 'Signed out successfully.');
-
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $current->id]);
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $other->id]);
-    }
-
     public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
     {
         $user = User::create([
