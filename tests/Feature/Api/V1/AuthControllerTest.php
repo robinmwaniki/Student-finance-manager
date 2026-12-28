@@ -102,6 +102,24 @@ class AuthControllerTest extends TestCase
         }
     }
 
+    public function test_account_login_limit_applies_across_different_client_addresses(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.'.($attempt + 1)])
+                ->postJson('/api/v1/auth/login', [
+                    'email' => 'distributed-attempts@example.test',
+                    'password' => 'WrongPassword123!',
+                ])->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'distributed-attempts@example.test',
+                'password' => 'WrongPassword123!',
+            ])->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+    }
+
     public function test_login_rate_limits_distinct_accounts_from_the_same_ip(): void
     {
         for ($attempt = 0; $attempt < 20; $attempt++) {
