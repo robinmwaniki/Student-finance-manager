@@ -1,6 +1,6 @@
 # Android mobile API contract
 
-Status: design baseline only. These endpoints are planned, not currently available.
+Status: first authentication slice implemented on `feature/composer-lock-refresh` and under review in PR #394. The `/api/v1/auth/*` routes are not available to Android until this PR is merged and deployed. All other resource endpoints below remain planned.
 
 ## Architecture
 - Laravel remains the sole authority for financial records and business rules.
@@ -9,15 +9,15 @@ Status: design baseline only. These endpoints are planned, not currently availab
 - Reuse existing Eloquent relationships, domain services, validation, money conversion, reporting snapshots, and concurrency protections. Do not duplicate ledger calculations in API controllers.
 
 ## Authentication
-Add and lock Laravel Sanctum through Composer before implementation.
+Laravel Sanctum v4.5.0 is Composer-locked in PR #394. The API is bearer-token-only and does not create or mutate a browser session.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| POST | `/api/v1/auth/login` | Validate credentials and issue a named revocable mobile token |
-| POST | `/api/v1/auth/logout` | Revoke only the current token |
-| GET | `/api/v1/auth/me` | Return the safe authenticated-user profile |
+| POST | `/api/v1/auth/login` | Implemented in PR #394: validate credentials, reject inactive accounts, rate-limit attempts and issue a named 30-day bearer token |
+| POST | `/api/v1/auth/logout` | Implemented in PR #394: revoke only the presented bearer token |
+| GET | `/api/v1/auth/me` | Implemented in PR #394: return a safe authenticated-user profile |
 
-Reject inactive accounts, rate-limit login, use generic credential errors, and never expose token hashes, password hashes, remember tokens, or webhook credentials. Android stores tokens using Android Keystore-backed secure storage.
+Inactive-account rejection, shared database-backed per-account/IP login throttling, generic 401 credential errors, 30-day token expiry, shared database-backed per-account/IP throttling, hashed limiter keys and no-store responses are covered by feature tests in PR #394. The migration creates the dedicated api_rate_limits cache table; it is separate from the legacy PHP MySQL auth_rate_limits table. An hourly scheduled command prunes expired rows in bounded batches. Never expose token hashes, password hashes, remember tokens, or webhook credentials. Android stores tokens using Android Keystore-backed secure storage.
 
 ## Initial read endpoints
 - `GET /api/v1/dashboard?month=YYYY-MM`: totals, comparisons, recent activity and budget alerts.
