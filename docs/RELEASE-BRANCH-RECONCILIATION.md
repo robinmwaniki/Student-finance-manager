@@ -7,9 +7,10 @@
 
 GitHub's live compare reports:
 
-- develop is **211 commits ahead** of main.
+- develop is **214 commits ahead** of main.
 - main is **86 commits ahead** of develop.
 - The branches are diverged; this is not a fast-forward release.
+- The live compare response reports 300 changed-file entries, reaching the API response cap. Treat that file list as truncated; it is not a complete 300-file inventory.
 
 During this audit, a documentation draft was briefly committed directly to main by mistake and immediately reverted in a follow-up commit. No application code, credentials, database content or deployment settings were changed. The two commits remain in history and account for the increase from the earlier 84-commit count to the current 86-commit count; the corrected document is in this feature-branch PR.
 
@@ -41,7 +42,8 @@ The current develop implementation should remain authoritative for those domains
 
 ## Reconciliation already in progress
 
-- PR #393 targets main for review and ports legacy PHP session/CSRF/authentication hardening, SQL-export ignore rules and account/notification mutation protections. It is not merged or deployed.
+- PR #394 merged the Sanctum authentication API into develop; PR #395 merged behavioral legacy password-reset security coverage; PR #398 merged this reconciliation plan. These merges account for the updated develop-ahead count.
+- PR #393 targets main for review and ports legacy PHP session/CSRF/authentication hardening, SQL-export ignore rules and account/notification mutation protections. Its latest CI, security scan, branch policy and automated review checks pass, but it is not merged or deployed.
 - The current develop branch contains the newer inline-default recurring processor and more complete capacity/Redis/database rollout guidance.
 - Provider research and M-Pesa parser contract work are being merged into develop independently of release promotion.
 
