@@ -118,6 +118,20 @@ class AuthControllerTest extends TestCase
             ->assertHeader('Retry-After');
     }
 
+    public function test_expired_shared_rate_limit_entries_are_pruned_in_bounded_batches(): void
+    {
+        DB::table('api_rate_limits')->insert([
+            ['key' => 'expired-api-limit', 'value' => '1', 'expiration' => now()->subMinute()->timestamp],
+            ['key' => 'active-api-limit', 'value' => '1', 'expiration' => now()->addMinute()->timestamp],
+        ]);
+
+        $this->artisan('api-rate-limits:prune', ['--limit' => 1])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('api_rate_limits', ['key' => 'expired-api-limit']);
+        $this->assertDatabaseHas('api_rate_limits', ['key' => 'active-api-limit']);
+    }
+
     public function test_logout_revokes_the_presented_token_and_keeps_other_device_tokens(): void
     {
         $user = User::create([
