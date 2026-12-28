@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/csrf.php';
+$csrfToken = finance_csrf_token();
 $currentPage = basename($_SERVER['PHP_SELF']);
 // Carry current month through to export link
 $sideMonth = $_GET['month'] ?? date('Y-m');
@@ -82,7 +84,10 @@ if (!preg_match('/^\d{4}-\d{2}$/', $sideMonth)) $sideMonth = date('Y-m');
     </div>
 
     <!-- Logout -->
-    <a href="logout.php" class="sidebar-logout">🚪 Logout</a>
+    <form method="POST" action="logout.php" class="sidebar-logout-form">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <button type="submit" class="sidebar-logout">🚪 Logout</button>
+    </form>
 
 </div>
 
