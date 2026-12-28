@@ -1,6 +1,6 @@
 # Android mobile API contract
 
-Status: first authentication slice implemented on `feature/composer-lock-refresh` and under review in PR #394. The `/api/v1/auth/*` routes are not available to Android until this PR is merged and deployed. All other resource endpoints below remain planned.
+Status: the first authentication slice was merged into `develop` by PR #394 (merge commit `0602c7c4d2dae6446db000cf0fb1ff3cb790b37e`). The Render service `student-finance-manager` is configured to auto-deploy from `develop`, and its latest deployment is live from commit `0e70b89abab227c4e6d20c341db4301d43ca7fd2`, which includes the authentication API. The service is publicly reachable, but its staging/production designation and authenticated API smoke-test acceptance have not been confirmed. Do not connect Android or treat this endpoint as an approved production API until those checks are completed. All non-auth resource endpoints below remain planned.
 
 ## Architecture
 - Laravel remains the sole authority for financial records and business rules.
@@ -9,11 +9,11 @@ Status: first authentication slice implemented on `feature/composer-lock-refresh
 - Reuse existing Eloquent relationships, domain services, validation, money conversion, reporting snapshots, and concurrency protections. Do not duplicate ledger calculations in API controllers.
 
 ## Authentication
-Laravel Sanctum v4.5.0 is Composer-locked in PR #394. The API is bearer-token-only and does not create or mutate a browser session.
+Laravel Sanctum v4.5.0 is Composer-locked on `develop` following PR #394. The API is bearer-token-only and does not create or mutate a browser session.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| POST | `/api/v1/auth/login` | Implemented in PR #394: validate credentials, reject inactive accounts, rate-limit attempts and issue a named 30-day bearer token |
+| POST | `/api/v1/auth/login` | Implemented and merged by PR #394: validate credentials, reject inactive accounts, rate-limit attempts and issue a named 30-day bearer token |
 | POST | `/api/v1/auth/logout` | Implemented in PR #394: revoke only the presented bearer token |
 | GET | `/api/v1/auth/me` | Implemented in PR #394: return a safe authenticated-user profile |
 
@@ -47,11 +47,12 @@ Use a consistent success envelope with `data`. Return 401 for unauthenticated re
 - Log correlation IDs and security outcomes, not credentials, bearer tokens, raw SMS or full financial payloads.
 
 ## Delivery gates
-1. Add Sanctum and commit the Composer lockfile; register API routes.
-2. Implement/test login, logout, profile, inactive-account rejection, rate limits and token revocation.
-3. Implement dashboard and read-only financial resources.
-4. Add writes with ownership, validation, optimistic concurrency and idempotency.
-5. Add offline sync only after retry, duplicate, conflict and account-isolation tests pass.
-6. Connect Android only after the matching backend endpoints have merged and deployed.
+1. Add Sanctum, commit the Composer lockfile and register API routes — complete in PR #394.
+2. Implement/test login, logout, profile, inactive-account rejection, shared rate limits and token revocation — complete in PR #394.
+3. Verify the Render service's environment classification and run authenticated API smoke tests against an approved non-production environment — pending.
+4. Implement dashboard and read-only financial resources.
+5. Add writes with ownership, validation, optimistic concurrency and idempotency.
+6. Add offline sync only after retry, duplicate, conflict and account-isolation tests pass.
+7. Connect Android only after the matching backend endpoints have merged, deployed to an approved test environment and passed end-to-end contract tests.
 
 This document does not make any planned endpoint available to the Android client.
