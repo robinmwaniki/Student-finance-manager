@@ -315,6 +315,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <p class="desc">Change how your name appears across the app.</p>
                 <form method="POST" class="finance-form">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="update_name">
                     <div class="form-row">
                         <input type="text" name="fullname" placeholder="Full Name" required
@@ -329,6 +330,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <h3>🔒 Change Password</h3>
                 <p class="desc">Use a strong password with at least 6 characters.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="change_password">
                     <div class="form-col">
                         <input type="password" name="current_password" placeholder="Current Password" required>
