@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\MpesaSmsParser;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -101,7 +102,7 @@ class MpesaSmsImportTest extends TestCase
             array_shift($vectors);
 
             foreach ($vectors as $vector) {
-                [$expectedType, $expectedAmount, , $message] = explode("\\t", $vector, 4);
+                [$expectedType, $expectedAmount, , $message] = explode("\t", $vector, 4);
 
                 if ($expectedType === 'TRANSFER' || $expectedType === '-') {
                     try {
