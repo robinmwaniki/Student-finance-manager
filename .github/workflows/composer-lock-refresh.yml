@@ -20,7 +20,7 @@ jobs:
       - name: Checkout the feature branch
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.head_ref }}
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Set up PHP 8.5 and Composer
@@ -41,8 +41,8 @@ jobs:
 
       - name: Commit the Composer-generated manifest and lockfile to this feature branch
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          HEAD_REF: \${{ github.head_ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -53,4 +53,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore: update Laravel and add Sanctum"
-          git push "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git" "HEAD:\${HEAD_REF}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${HEAD_REF}"
