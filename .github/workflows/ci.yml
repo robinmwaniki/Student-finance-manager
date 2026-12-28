@@ -35,6 +35,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: legacy_finance_test
+          MARIADB_USER: legacy_finance
+          MARIADB_PASSWORD: legacy_finance_test_password
+          MARIADB_ROOT_PASSWORD: legacy_finance_root_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,7 +59,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: ctype, curl, dom, fileinfo, filter, hash, mbstring, openssl, pcre, pdo, pdo_pgsql, session, tokenizer, xml
+          extensions: ctype, curl, dom, fileinfo, filter, hash, mbstring, mysqli, openssl, pcre, pdo, pdo_mysql, pdo_pgsql, session, tokenizer, xml
           coverage: none
           tools: composer:v2
 
@@ -88,6 +102,11 @@ jobs:
           DB_DATABASE: student_finance_test
           DB_USERNAME: student_finance
           DB_PASSWORD: student_finance_test_password
+          LEGACY_DB_HOST: 127.0.0.1
+          LEGACY_DB_PORT: 3306
+          LEGACY_DB_DATABASE: legacy_finance_test
+          LEGACY_DB_USERNAME: legacy_finance
+          LEGACY_DB_PASSWORD: legacy_finance_test_password
 
       - name: Check Pint formatting on changed PHP files
         env:

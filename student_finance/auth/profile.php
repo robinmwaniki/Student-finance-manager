@@ -1,6 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/csrf.php';
 include 'config.php';
+finance_require_csrf();
+$csrfToken = finance_csrf_token();
 include 'sidebar.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -34,29 +36,41 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
         $finfo    = finfo_open(FILEINFO_MIME_TYPE);
         $mimeType = finfo_file($finfo, $file['tmp_name']);
         finfo_close($finfo);
+        $extensionByMime = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+        $extension = $extensionByMime[$mimeType] ?? null;
+        $imageInfo = @getimagesize($file['tmp_name']);
 
         if ($file['size'] > $maxSize) {
             $flashMsg  = 'Image must be under 2MB.';
             $flashType = 'error';
-        } elseif (!in_array($mimeType, $allowed)) {
-            $flashMsg  = 'Only JPG, PNG, GIF and WEBP images are allowed.';
+        } elseif (!in_array($mimeType, $allowed, true) || $extension === null || $imageInfo === false || ($imageInfo['mime'] ?? null) !== $mimeType) {
+            $flashMsg  = 'Only valid JPG, PNG, GIF and WEBP images are allowed.';
             $flashType = 'error';
         } else {
-            $ext       = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $filename  = 'avatar_' . $user_id . '_' . time() . '.' . $ext;
+            // Never trust the client-supplied filename or extension.
+            $filename  = 'avatar_' . $user_id . '_' . bin2hex(random_bytes(16)) . '.' . $extension;
             $uploadDir = '../assets/avatars/';
 
             if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-
-            // Delete old avatar
-            if (!empty($user['avatar']) && file_exists($uploadDir . $user['avatar'])) {
-                unlink($uploadDir . $user['avatar']);
-            }
 
             if (move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
                 $stmt = $conn->prepare("UPDATE users SET avatar=? WHERE id=?");
                 $stmt->bind_param("si", $filename, $user_id);
                 $stmt->execute();
+
+                // Remove the previous file only after the new file is stored and referenced.
+                if (!empty($user['avatar'])) {
+                    $oldAvatarPath = $uploadDir . basename((string) $user['avatar']);
+                    if (is_file($oldAvatarPath) && $oldAvatarPath !== $uploadDir . $filename) {
+                        unlink($oldAvatarPath);
+                    }
+                }
+
                 $_SESSION['flash'] = ['msg' => 'Profile photo updated!', 'type' => 'success'];
                 header("Location: profile.php");
                 exit();
@@ -71,7 +85,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'upload_avatar') {
 /* =========================
    REMOVE AVATAR
 ========================= */
-if (isset($_GET['remove_avatar'])) {
+if (isset($_POST['action']) && $_POST['action'] === 'remove_avatar') {
     if (!empty($user['avatar']) && file_exists('../assets/avatars/' . $user['avatar'])) {
         unlink('../assets/avatars/' . $user['avatar']);
     }
@@ -118,17 +132,19 @@ if (isset($_POST['action']) && $_POST['action'] === 'change_password') {
     if (!password_verify($currentPass, $passRow['password'])) {
         $flashMsg  = 'Current password is incorrect.';
         $flashType = 'error';
-    } elseif (strlen($newPass) < 6) {
-        $flashMsg  = 'New password must be at least 6 characters.';
+    } elseif (strlen($newPass) < 12) {
+        $flashMsg  = 'New password must be at least 12 characters.';
         $flashType = 'error';
     } elseif ($newPass !== $confirmPass) {
         $flashMsg  = 'New passwords do not match.';
         $flashType = 'error';
     } else {
         $hash = password_hash($newPass, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("UPDATE users SET password=? WHERE id=?");
+        $stmt = $conn->prepare("UPDATE users SET password=?, reset_token=NULL, token_expiry=NULL WHERE id=?");
         $stmt->bind_param("si", $hash, $user_id);
         $stmt->execute();
+        session_regenerate_id(true);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['flash'] = ['msg' => 'Password changed successfully!', 'type' => 'success'];
         header("Location: profile.php");
         exit();
@@ -138,27 +154,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'change_password') {
 /* =========================
    DELETE ACCOUNT
 ========================= */
-if (isset($_POST['action']) && $_POST['action'] === 'delete_account') {
-    $email    = trim($_POST['email']);
-    $password = $_POST['password'];
-
-    $stmtCheck = $conn->prepare("SELECT password, email FROM users WHERE id=?");
-    $stmtCheck->bind_param("i", $user_id);
-    $stmtCheck->execute();
-    $checkRow = $stmtCheck->get_result()->fetch_assoc();
-
-    if ($checkRow['email'] !== $email || !password_verify($password, $checkRow['password'])) {
-        $flashMsg  = 'Incorrect email or password. Account not deleted.';
-        $flashType = 'error';
-    } else {
-        $stmt = $conn->prepare("DELETE FROM users WHERE id=?");
-        $stmt->bind_param("i", $user_id);
-        $stmt->execute();
-        session_destroy();
-        header("Location: login.php");
-        exit();
-    }
-}
 
 /* =========================
    FLASH MESSAGE
@@ -249,6 +244,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
 
             <!-- Hidden upload form — auto submits on file select -->
             <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="upload_avatar">
                 <input type="file" id="avatarInput" name="avatar"
                        accept="image/jpeg,image/png,image/gif,image/webp"
@@ -257,9 +253,11 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             </form>
 
             <?php if ($avatarUrl): ?>
-                <a href="?remove_avatar=1"
-                   onclick="return confirm('Remove profile photo?')"
-                   class="btn-remove-avatar">🗑 Remove Photo</a>
+                <form method="POST" onsubmit="return confirm('Remove profile photo?')">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="remove_avatar">
+                    <button type="submit" class="btn-remove-avatar">🗑 Remove Photo</button>
+                </form>
             <?php endif; ?>
 
             <p class="avatar-hint">JPG, PNG, GIF or WEBP · Max 2MB<br>Click photo to change</p>
@@ -310,6 +308,7 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
                 <h3>👤 Update Name</h3>
                 <p class="desc">Change how your name appears across the app.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="update_name">
                     <div class="form-row">
                         <input type="text" name="fullname" placeholder="Full Name" required
@@ -322,12 +321,13 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             <!-- CHANGE PASSWORD -->
             <div class="settings-card" style="margin-top:20px;">
                 <h3>🔒 Change Password</h3>
-                <p class="desc">Use a strong password with at least 6 characters.</p>
+                <p class="desc">Use a strong password with at least 12 characters.</p>
                 <form method="POST" class="finance-form">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="change_password">
                     <div class="form-col">
                         <input type="password" name="current_password" placeholder="Current Password" required>
-                        <input type="password" name="new_password"     placeholder="New Password (min 6 chars)" required>
+                        <input type="password" name="new_password"     placeholder="New Password (min 12 chars)" required>
                         <input type="password" name="confirm_password" placeholder="Confirm New Password" required>
                         <button type="submit" style="align-self:flex-start;">🔐 Update Password</button>
                     </div>
@@ -349,9 +349,9 @@ $counts = $stmtCounts->get_result()->fetch_assoc();
             <div class="settings-card danger-zone" style="margin-top:20px;">
                 <h3>⚠️ Delete Account</h3>
                 <p class="desc">This is <strong>permanent and cannot be undone</strong>. All your data will be erased.</p>
-                <form method="POST" class="finance-form"
+                <form method="POST" action="delete_account.php" class="finance-form"
                       onsubmit="return confirm('Are you absolutely sure? This cannot be undone.')">
-                    <input type="hidden" name="action" value="delete_account">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="form-col">
                         <input type="email"    name="email"    placeholder="Confirm your email"    required>
                         <input type="password" name="password" placeholder="Confirm your password" required>

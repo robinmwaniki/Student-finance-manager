@@ -1,4 +1,7 @@
-<?php session_start(); ?>
+<?php require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/csrf.php';
+$csrfToken = finance_csrf_token();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -36,6 +39,8 @@
             <input type="password" id="loginPassword" name="password" placeholder="Password" required autocomplete="current-password">
             <span class="toggle-password" id="toggleLogin">👁️</span>
         </div>
+
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
         <div class="auth-options">
             <label class="remember-me">
