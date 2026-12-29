@@ -72,3 +72,16 @@ The current branch comparison includes legacy PHP authentication, exports, dashb
 - Configure branch protection/rulesets for both `develop` and `main`; the current GitHub integration cannot administer or verify these settings (the protection API returns 403).
 - Confirm the intended release window and staging budget.
 - Explicitly approve any future release PR from `develop` to `main`.
+
+
+## Post-404 validation update — 2026-12-28
+
+PR #404 was squash-merged into `develop` at `e31685c39fc13e78e20efe9c368d6c82d7d71c49`. Its complete post-merge push workflows are green:
+
+- Laravel CI: success. This includes Composer validation, PostgreSQL migrations, PHP tests, browser payload policy tests, Pint, staging Docker build, non-root runtime/health endpoint, authenticated Redis sessions across two PHP-FPM containers, and Redis outage/AOF recovery.
+- Security Scan: success. Trivy v0.77.0 ran vulnerability, misconfiguration and secret scanning; SARIF upload completed.
+- Feature branch policy: success.
+
+This validation applies to the `develop` merge commit only. It does not make `main` release-ready and does not resolve the dependency difference recorded above: `main` remains locked at Laravel v13.43.0 while `develop` is at v13.49.0. The exact Code Scanning alert for CVE-2026-142610 remains unverified because the available GitHub integration cannot read the code-scanning alerts endpoint. No suppression was added; issue #379 remains open pending alert-level verification.
+
+PR #384 and PR #393 are now confirmed merged into `main`; their merge commits and post-merge workflow scope are recorded above. No production deployment, branch rewrite or branch promotion was performed as part of PR #404.
