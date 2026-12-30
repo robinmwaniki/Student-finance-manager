@@ -86,7 +86,7 @@ class MpesaSmsParser
 
             $lower = strtolower($line);
             if (preg_match('/\bsent to\b/i', $line)
-                || (str_contains($lower, 'you have received') && preg_match('/\bfrom .+?\b\\d{9,13}\b/i', $line))) {
+                || (str_contains($lower, 'you have received') && preg_match('/\bfrom .+?\b\d{9,13}\b/i', $line))) {
                 continue;
             }
 
