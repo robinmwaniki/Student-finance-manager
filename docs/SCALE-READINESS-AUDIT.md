@@ -95,3 +95,26 @@ The application uses standard PostgreSQL host/port settings. No measured PgBounc
 - Add fleet-wide metrics/alerts and a repeatable staged baseline.
 - Measure PostgreSQL query plans and validate the documented connection-pool budget with a real staging topology.
 - Run progressively larger isolated-staging tests and publish results/costs.
+
+
+## CI evidence update — 2026-12-29
+
+The post-merge Laravel CI run for PR #404 (run `52316185857`, merge commit `e31685c39fc13e78e20efe9c368d6c82d7d71c49`) and the subsequent documentation PR #406 checks confirm the following bounded correctness results:
+
+- Two independent PHP-FPM/Nginx containers can share authenticated Redis-backed sessions: login on container A remains authenticated when the same session is presented to container B.
+- The multi-container integration test checks private/no-store response headers and rejects anonymous access.
+- Concurrent synthetic income/expense requests submitted through both containers with the same user-scoped UUID token persist one row and return a consistent record ID; conflicting replays are rejected.
+- An isolated Redis integration test exercises outage behavior and AOF-backed recovery.
+- The broader Redis integration suite covers shared cache/locks/rate-limit counters/queue transport and worker retry, acknowledgement, recovery and idempotent synthetic effects.
+
+These are CI correctness and recovery checks, not measured throughput. The Redis outage/AOF recovery test does not establish production Redis high availability or prove that the full application fleet remains available during a Redis outage. No real staging load test, production connection budget, fleet-wide telemetry, or capacity result is recorded here.
+
+### Remaining scale-validation work
+
+- Run the documented read-only smoke and progressive workload only on a separately confirmed, isolated staging deployment with a dedicated synthetic account; the existing Render service is not an approved load-test target.
+- Measure Redis interruption/failover behavior across the complete multi-instance topology, including expected session behavior and recovery.
+- Add or validate fleet-wide metrics and alerts for request latency/errors, DB query timing, PostgreSQL pool waits/connections, Redis health, queue depth/age and worker saturation.
+- Capture representative PostgreSQL query plans and verify the connection budget against actual provider limits.
+- Agree workload mix, SLOs, stop thresholds, topology and paid-resource budget before distributed tests.
+
+No load test was run and no infrastructure was provisioned or changed by this documentation update.
