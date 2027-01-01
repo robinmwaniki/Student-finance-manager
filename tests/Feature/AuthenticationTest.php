@@ -156,7 +156,17 @@ class AuthenticationTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Homepage')
-            ->assertSee('Log out');
+            ->assertSee('Log out')
+            ->assertSee('Transactions')
+            ->assertSee('Planning')
+            ->assertSee('Goals &amp; obligations', false)
+            ->assertSee('Insights')
+            ->assertSee('More tools')
+            ->assertSee('Account')
+            ->assertSee('Import transactions')
+            ->assertSee('Financial insights')
+            ->assertSee('Households')
+            ->assertSee('Journal');
     }
 
     public function test_guests_are_redirected_away_from_the_dashboard(): void
